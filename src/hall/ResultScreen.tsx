@@ -110,7 +110,7 @@ function Other({ locale, answer, canSummarize, lazy, onSummarize }: OtherProps) 
     <details className="other">
       <summary>
         {t("otherRank", { rank: answer.rank, seat: answer.seat + 1 })} ·{" "}
-        {t("median", { n: answer.median })}
+        {t("median", { n: answer.median })} · {t("borda", { n: answer.borda })}
       </summary>
       {lazy?.ok ? (
         <>

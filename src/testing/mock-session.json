@@ -1636,7 +1636,7 @@
       "att": 1,
       "parent": 74,
       "data": {
-        "chars": 27,
+        "chars": 23,
         "latencyMs": 260
       }
     },
@@ -1657,8 +1657,8 @@
       "parent": null,
       "data": {
         "profile": "demo-referee",
-        "text": "Summary: Answer dune in rou",
-        "chars": 27
+        "text": "Summary: Answer dune in",
+        "chars": 23
       }
     },
     {

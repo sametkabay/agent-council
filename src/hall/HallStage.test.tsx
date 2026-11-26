@@ -111,6 +111,19 @@ describe("hall stage markup", () => {
     expect(render(initialStage(3), { refereeName: null })).toContain('data-present="false"');
   });
 
+  it("does not say 'no referee' while the setup form has not decided", () => {
+    const html = render(initialStage(3), { refereeName: null, refereePending: true });
+    expect(html).toContain("Referee not chosen");
+    expect(html).not.toContain("No referee");
+    expect(render(initialStage(3), { refereeName: null, refereePending: true, locale: "tr" })).toContain("Hakem seçilmedi");
+  });
+
+  it("a referee without a known model reads as the plain role, not 'Hakem · Hakem'", () => {
+    const html = render(initialStage(3), { refereeName: null, locale: "tr", state: { ...initialStage(3), referee: "writing" } });
+    expect(html).not.toContain("Hakem · Hakem");
+    expect(html).toContain("Hakem");
+  });
+
   it("draws the pen while a seat writes, and only at 1×", async () => {
     const events = await log();
     const writing = stateAt(events, 3, (e) => e.type === "phase.started" && e.phase === "answer");

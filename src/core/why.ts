@@ -35,8 +35,7 @@ export function summaryFaithful(original: string, summary: string): SummaryGate 
 }
 
 export function whyWinner(seat: number, medianScore: number, locale: "en" | "tr"): string {
-  const who = `Seat ${seat + 1}`;
   const score = Number.isInteger(medianScore) ? String(medianScore) : medianScore.toFixed(1);
-  if (locale === "tr") return `${who} medyan ${score} ile önde.`;
-  return `${who} leads with median ${score}.`;
+  if (locale === "tr") return `Koltuk ${seat + 1} medyan ${score} ile önde.`;
+  return `Seat ${seat + 1} leads with median ${score}.`;
 }

@@ -315,7 +315,8 @@ export class ReplayController {
       this.cancelTimer = this.options.schedule(() => this.advance(), BUSY_POLL_MS);
       return;
     }
-    this.move(stepForward(this.cursor), false);
+    // "Instant" has no beats to wait for: jump to the last step in one move.
+    this.move(this.speed === "instant" ? toEnd(this.cursor) : stepForward(this.cursor), false);
     if (atEnd(this.cursor)) {
       this.playing = false;
       this.changed();

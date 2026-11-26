@@ -13,6 +13,13 @@ function voiceFor(seed: number, seat: number): string {
   return VOICES[(Math.abs(seed) + seat) % VOICES.length] ?? "amber";
 }
 
+/** The first `max` characters, cut back to a word boundary when that leaves something. */
+function wordSlice(text: string, max: number): string {
+  if (text.length <= max || /\s/.test(text.charAt(max))) return text.slice(0, max).trimEnd();
+  const cut = text.slice(0, max).replace(/\s+\S*$/, "");
+  return (cut === "" ? text.slice(0, max) : cut).trimEnd();
+}
+
 /** Deterministic stand-in. It never calls a network and has no default referee model. */
 export function createMockModel(seed: number): ModelClient {
   return {
@@ -44,7 +51,7 @@ export function createMockModel(seed: number): ModelClient {
         return { text, decisions };
       }
       const source = request.sourceText ?? "";
-      const slice = source.slice(0, Math.max(1, Math.floor(source.length * 0.2)));
+      const slice = wordSlice(source, Math.max(1, Math.floor(source.length * 0.2)));
       return { text: request.repair ? slice : `Summary: ${slice}` };
     },
   };

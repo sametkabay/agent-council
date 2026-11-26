@@ -330,7 +330,7 @@ describe("redact and summary gates", () => {
       reason: "too_long",
     });
     expect(whyWinner(0, 8, "en")).toBe("Seat 1 leads with median 8.");
-    expect(whyWinner(1, 7.5, "tr")).toBe("Seat 2 medyan 7.5 ile önde.");
+    expect(whyWinner(1, 7.5, "tr")).toBe("Koltuk 2 medyan 7.5 ile önde.");
   });
 });
 

@@ -139,7 +139,6 @@ describe("replay controller", () => {
     expect(controller.getSnapshot().position).toBe(2);
     controller.setSpeed("instant");
     expect(time.fire()).toBe(STEP_WAIT_MS["1x"]);
-    expect(time.fire()).toBe(STEP_WAIT_MS.instant);
     expect(controller.getSnapshot()).toMatchObject({ position: 4, playing: false });
     expect(time.live()).toBe(0);
   });
@@ -185,6 +184,17 @@ describe("replay controller", () => {
     controller.setSpeed("off");
     expect(stage.stage.floor).toBe("1x");
     expect(controller.getSnapshot().speed).toBe("off");
+  });
+
+  it("'instant' plays to the last step at once, without waiting between steps", () => {
+    const { controller, events, stage, time } = setup();
+    controller.load(events);
+    controller.setSpeed("instant");
+    controller.play();
+    const snap = controller.getSnapshot();
+    expect(snap).toMatchObject({ playing: false, position: snap.total });
+    expect(time.live()).toBe(0);
+    expect(stage.stage.shown).toEqual(reduceAll(events, 3));
   });
 
   it("a live session follows its end and the hall plays each event", () => {
