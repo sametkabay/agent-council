@@ -75,10 +75,12 @@ export class EventLog {
   private readonly sid: string;
   private readonly clock: Clock;
   private readonly origin: number;
+  private readonly listener: ((event: CouncilEvent) => void) | undefined;
 
-  constructor(sid: string, clock: Clock) {
+  constructor(sid: string, clock: Clock, listener?: (event: CouncilEvent) => void) {
     this.sid = sid;
     this.clock = clock;
+    this.listener = listener;
     this.origin = clock.monotonic();
   }
 
@@ -89,7 +91,7 @@ export class EventLog {
       const seq = this.events.length + 1;
       seqs.push(seq);
       const parent = draft.parent === undefined ? undefined : seqs[draft.parent];
-      this.events.push({
+      const event: CouncilEvent = {
         v: 1,
         sid: this.sid,
         seq,
@@ -105,7 +107,9 @@ export class EventLog {
         att: draft.att ?? null,
         parent: parent ?? null,
         data: draft.data,
-      });
+      };
+      this.events.push(event);
+      this.listener?.(event);
     }
     return seqs;
   }

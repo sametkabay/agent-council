@@ -1,0 +1,95 @@
+import { CouncilError, runCouncil } from "@/core/engine";
+import { toCouncilConfig, type CouncilProfileConfig } from "@/core/config";
+import { shortenWithGates, type ShortenOutcome } from "@/core/summary";
+import type { CouncilEvent, ModelClient } from "@/core/types";
+import { createHttpModel } from "@/providers-http";
+import type { SessionRecord } from "@/storage/db";
+import type { KeyVault } from "@/vault/keyVault";
+
+export interface RunInput {
+  config: CouncilProfileConfig;
+  question: string;
+  vault: KeyVault;
+  /** Tests pass a fake fetch. The default is the browser's. */
+  fetch?: typeof fetch;
+  seed?: number;
+  onEvent?: (event: CouncilEvent) => void;
+}
+
+function randomSeed(): number {
+  return globalThis.crypto.getRandomValues(new Uint32Array(1))[0]! >>> 1;
+}
+
+function modelFor(config: CouncilProfileConfig, vault: KeyVault, fetchImpl?: typeof fetch): ModelClient {
+  return createHttpModel({
+    profiles: config.profiles,
+    seats: config.defaults.seats,
+    getKey: (provider) => vault.get(provider),
+    secrets: () => vault.secrets(),
+    timeoutMs: (config.limits?.callTimeoutSec ?? 240) * 1000,
+    concurrency: config.limits?.concurrency.http ?? 4,
+    ...(fetchImpl === undefined ? {} : { fetch: fetchImpl }),
+  });
+}
+
+/**
+ * Runs one council against the user's own providers. The record it returns holds events that
+ * have not been redacted yet: `SessionStore.saveSession` scrubs them with the vault's keys.
+ */
+export async function runSession(input: RunInput): Promise<SessionRecord> {
+  const { config, question, vault } = input;
+  const model = modelFor(config, vault, input.fetch);
+  const councilConfig = toCouncilConfig(config, question, input.seed ?? randomSeed());
+  const createdAt = Date.now();
+  try {
+    const result = await runCouncil(councilConfig, model, {
+      maxRetries: 1,
+      ...(input.onEvent === undefined ? {} : { onEvent: input.onEvent }),
+    });
+    return {
+      sid: result.sid,
+      createdAt,
+      question,
+      status: "completed",
+      winnerSeat: result.winnerSeat,
+      config,
+      events: result.events,
+      lazy: {},
+    };
+  } catch (error) {
+    if (!(error instanceof CouncilError) || error.events.length === 0) throw error;
+    return {
+      sid: error.events[0]!.sid,
+      createdAt,
+      question,
+      status: "failed",
+      winnerSeat: null,
+      config,
+      events: error.events,
+      lazy: {},
+    };
+  }
+}
+
+/**
+ * Shortens one non-winning answer. The user asked for it (lazy), so the cost is theirs to see.
+ * Same call, same fidelity gates, same single repair as the winner's summary. It never throws.
+ */
+export async function summarizeAnswer(input: {
+  config: CouncilProfileConfig;
+  question: string;
+  text: string;
+  vault: KeyVault;
+  fetch?: typeof fetch;
+}): Promise<ShortenOutcome & { profileId: string | null }> {
+  const profileId = input.config.referee.profileId;
+  if (profileId === null) return { ok: false, reason: "call_failed", message: "no referee", calls: 0, profileId };
+  const outcome = await shortenWithGates({
+    model: modelFor(input.config, input.vault, input.fetch),
+    profileId,
+    question: input.question,
+    sourceText: input.text,
+    round: input.config.defaults.rounds,
+  });
+  return { ...outcome, profileId };
+}

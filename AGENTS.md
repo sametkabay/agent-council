@@ -17,7 +17,8 @@ Local git repository. There is no `origin`.
 ## Layout
 
 - `src/core` — headless council engine, fake model, redaction, demo-recording parser.
-- `src/hall`, `src/inspector`, `src/replay` — shell and milestone stubs.
+- `src/providers-http` — direct browser provider clients (BYOK). `src/vault` — key storage. `src/storage` — IndexedDB history.
+- `src/hall` — setup, result screens and session runner. `src/inspector`, `src/replay` — milestone stubs.
 - `src/demo/sample-session.json` — `agent-council/demo-session` v1 fixture.
 
 Specs live outside the repo, in `~/Projects/agentic/docs/agent-council/`.

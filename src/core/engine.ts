@@ -14,6 +14,7 @@ import type {
   Phase,
 } from "./types.ts";
 import { LIMITS } from "./types.ts";
+import { summaryPrompt, summaryRepairPrompt } from "./summary.ts";
 import { summaryFaithful, whyWinner, type SummaryRejection } from "./why.ts";
 
 export class CouncilError extends Error {
@@ -52,6 +53,11 @@ export interface RunOptions {
   monotonic?: () => number;
   /** Extra attempts after a model call throws. Default 0. */
   maxRetries?: number;
+  /**
+   * Called for every event as it is appended, in `seq` order. Events are raw: run them through
+   * `redactEvent` before they are stored or shown outside the process.
+   */
+  onEvent?: (event: CouncilEvent) => void;
 }
 
 function normalizeProfile(value: string | null): string | null {
@@ -140,7 +146,7 @@ export async function runCouncil(
     monotonic: options.monotonic ?? (() => performance.now()),
   };
   const sid = options.sid ?? newSessionId(clock.now());
-  const log = new EventLog(sid, clock);
+  const log = new EventLog(sid, clock, options.onEvent);
   const seats = Array.from({ length: agentCount }, (_, index) => index);
   const texts = new Map<number, string>();
   const critiques = new Map<number, Critique[]>();
@@ -250,9 +256,10 @@ export async function runCouncil(
       round: rounds,
       seat: "hakem",
       question: config.question,
-      prompt: repair
-        ? `Repair the summary (${reason}).\n${winnerText}`
-        : `Shorten this answer. Profile ${profile}.\n${winnerText}`,
+      prompt:
+        repair && reason !== undefined
+          ? summaryRepairPrompt(config.question, winnerText, reason)
+          : summaryPrompt(config.question, winnerText),
       sourceText: winnerText,
       hakemProfileId: profile,
       repair,

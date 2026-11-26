@@ -1,0 +1,30 @@
+import { describe, expect, it } from "vitest";
+import { format, messages, translate } from "./i18n.ts";
+
+describe("i18n", () => {
+  it("Turkish and English have exactly the same keys, none empty", () => {
+    expect(Object.keys(messages.tr).sort()).toEqual(Object.keys(messages.en).sort());
+    for (const locale of ["en", "tr"] as const) {
+      for (const text of Object.values(messages[locale])) expect(text.trim()).not.toBe("");
+    }
+  });
+
+  it("placeholders match across languages", () => {
+    const names = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
+    for (const key of Object.keys(messages.en) as Array<keyof typeof messages.en>) {
+      expect(names(messages.tr[key]), key).toEqual(names(messages.en[key]));
+    }
+  });
+
+  it("fills placeholders and leaves unknown ones", () => {
+    expect(format("Seat {n} of {m}", { n: 2 })).toBe("Seat 2 of {m}");
+    expect(translate("tr", "seat", { n: 3 })).toBe("Koltuk 3");
+    expect(translate("en", "aiSummary")).toBe("AI summary");
+    expect(translate("tr", "aiSummary")).toBe("AI özet");
+  });
+
+  it("states that the referee has no default, in both languages", () => {
+    expect(messages.en.refereeHelp).toMatch(/No model is preselected/);
+    expect(messages.tr.refereeHelp).toMatch(/önceden seçilmez/);
+  });
+});

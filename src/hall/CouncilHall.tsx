@@ -1,27 +1,34 @@
+import { HallStage } from "./HallStage";
+import type { Locale } from "@/i18n";
+import type { UseStage } from "./useStage";
+import { useHallLayout } from "./useStage";
+
 interface CouncilHallProps {
-  agentCount: number;
-  caption: string;
+  stage: UseStage;
+  locale: Locale;
+  seatNames: readonly string[];
+  refereeName: string | null;
+  calls?: number;
+  demo?: boolean;
+  /** Offer "skip animation" while a session plays. */
+  skippable?: boolean;
 }
 
-export function CouncilHall({ agentCount, caption }: CouncilHallProps) {
-  const seats = Array.from({ length: agentCount }, (_, index) => index);
+/** The hall for the app: picks the layout for the viewport and wires the beat queue to the scene. */
+export function CouncilHall({ stage, locale, seatNames, refereeName, calls, demo, skippable }: CouncilHallProps) {
+  const layout = useHallLayout();
   return (
-    <section className="hall-wrap">
-      <div className="hall" aria-hidden="true">
-        <div className="table" />
-        {seats.map((seat) => {
-          const angle = (Math.PI * 2 * seat) / agentCount - Math.PI / 2;
-          const left = 50 + Math.cos(angle) * 36;
-          const top = 50 + Math.sin(angle) * 36;
-          return (
-            <div key={seat} className="seat" style={{ left: `${left}%`, top: `${top}%` }}>
-              <span className="paper" />
-              <span>{seat + 1}</span>
-            </div>
-          );
-        })}
-      </div>
-      <p>{caption}</p>
-    </section>
+    <HallStage
+      state={stage.view.state}
+      speed={stage.view.speed}
+      reduced={stage.reduced}
+      locale={locale}
+      layout={layout}
+      seatNames={seatNames}
+      refereeName={refereeName}
+      {...(calls === undefined ? {} : { calls })}
+      {...(demo === undefined ? {} : { demo })}
+      {...(skippable ? { onSkip: stage.skip } : {})}
+    />
   );
 }
