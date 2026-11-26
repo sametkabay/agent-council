@@ -12,7 +12,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "lint": "oxlint .",
+    "lint": "oxlint . --deny-warnings",
     "test": "vitest run --coverage",
     "prepare": "simple-git-hooks"
   },
