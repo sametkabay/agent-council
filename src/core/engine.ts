@@ -538,7 +538,9 @@ export async function runCouncil(
         };
         let last = await callModel(buffer, request, 1);
         let check = checkScores(last.response, ownLabel, targetLabels);
-        if (check.issues.length > 0) {
+        // A repair call is paid with the user's own key (BYOK), so it only runs when a target
+        // label has no valid vote. Self, unknown, duplicate and extra rows are dropped without one.
+        if (check.votes.length < targetLabels.length) {
           // One repair (analysis §12). Valid votes from the first reply are kept; the repair
           // only fills labels that are still missing. What is still invalid after it is dropped.
           const failed = buffer.push({
@@ -580,9 +582,18 @@ export async function runCouncil(
             ],
           };
         }
+        // The vote set is complete when every target label has a valid vote. Dropped rows stay
+        // visible on the event as a warning.
+        const complete = check.votes.length === targetLabels.length;
         const parsed = buffer.push(
-          check.issues.length === 0
-            ? { ...base, type: "parse.succeeded", att: last.att, parent: last.completed, data: {} }
+          complete
+            ? {
+                ...base,
+                type: "parse.succeeded",
+                att: last.att,
+                parent: last.completed,
+                data: check.issues.length === 0 ? {} : { dropped: check.issues },
+              }
             : {
                 ...base,
                 type: "parse.failed",

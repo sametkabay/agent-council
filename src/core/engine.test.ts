@@ -233,10 +233,56 @@ describe("protocol", () => {
     for (const event of ofType(result.events, "scores.computed")) {
       expect(event.data.voteCount).toBe(3 * 2);
     }
-    const failed = ofType(result.events, "parse.failed").flatMap(
-      (event) => event.data.issues as string[],
+    // Every target has a valid vote: the self row is dropped and noted, with no repair call.
+    expect(ofType(result.events, "parse.repair")).toHaveLength(0);
+    expect(ofType(result.events, "parse.failed").filter((event) => event.phase === "critique")).toHaveLength(0);
+    const dropped = ofType(result.events, "parse.succeeded")
+      .filter((event) => event.phase === "critique")
+      .flatMap((event) => (event.data.dropped as string[] | undefined) ?? []);
+    expect(dropped.some((issue) => issue.startsWith("self:"))).toBe(true);
+  });
+
+  it("does not pay a repair call when only self or extra rows are wrong", async () => {
+    const { model, requests } = recording(1, (request) => {
+      if (request.phase !== "critique") return undefined;
+      const rows = (request.targets ?? []).map((t) => ({ targetLabel: t.label, score: 6, issue: "ok" }));
+      return {
+        text: "",
+        scores: [
+          ...rows,
+          { targetLabel: request.ownLabel ?? "A", score: 9, issue: "me" },
+          { targetLabel: "Z", score: 5, issue: "nobody" },
+          ...rows.slice(0, 1),
+        ],
+      };
+    });
+    const result = await runCouncil(base, model);
+    expect(requests.filter((item) => item.phase === "critique" && item.repair === true)).toHaveLength(0);
+    expect(ofType(result.events, "parse.repair")).toHaveLength(0);
+    const critiqueParse = ofType(result.events, "parse.succeeded").filter(
+      (event) => event.phase === "critique",
     );
-    expect(failed.some((issue) => issue.startsWith("self:"))).toBe(true);
+    expect(critiqueParse).toHaveLength(2 * 3);
+    expect(ofType(result.events, "parse.failed").filter((event) => event.phase === "critique")).toHaveLength(0);
+    for (const event of ofType(result.events, "critique.submitted")) {
+      expect(event.data.votes as unknown[]).toHaveLength(2);
+    }
+  });
+
+  it("still repairs once when a target label has no valid vote", async () => {
+    const { model, requests } = recording(1, (request) => {
+      if (request.phase !== "critique") return undefined;
+      const targets = request.targets ?? [];
+      const keep = request.repair === true ? targets : targets.slice(0, 1);
+      return {
+        text: "",
+        scores: keep.map((t) => ({ targetLabel: t.label, score: 6, issue: "ok" })),
+      };
+    });
+    const result = await runCouncil(base, model);
+    expect(requests.filter((item) => item.phase === "critique" && item.repair === true)).toHaveLength(2 * 3);
+    expect(ofType(result.events, "parse.repair").filter((event) => event.phase === "critique")).toHaveLength(2 * 3);
+    expect(ofType(result.events, "parse.failed").filter((event) => event.phase === "critique" && event.att === 2)).toHaveLength(0);
   });
 
   it("ranks by median, then Borda, then seat", async () => {

@@ -206,6 +206,15 @@ describe("redactValue keys and threshold (AGE-24)", () => {
     expect(dump).toContain("x [REDACTED]");
   });
 
+  it("keeps both entries when two keys scrub to the same name", () => {
+    const out = redactValue({ [KEY]: 1, [`${KEY}${KEY}`]: 2, [`z ${KEY}`]: 3, [`${KEY}!`]: 4 }, [KEY]) as Record<string, unknown>;
+    expect(Object.keys(out)).toEqual(["[REDACTED]", "[REDACTED][REDACTED]", "z [REDACTED]", "[REDACTED]!"]);
+    const dup = redactValue({ [KEY]: "a", "sk-ant-abcdefghij": "b", "sk-ant-klmnopqrst": "c" }, [KEY]) as Record<string, unknown>;
+    expect(Object.keys(dup)).toEqual(["[REDACTED]", "[REDACTED]#2", "[REDACTED]#3"]);
+    expect(Object.values(dup)).toEqual(["a", "b", "c"]);
+    expect(JSON.stringify(dup)).not.toContain(KEY);
+  });
+
   it("masks the whole value of a credential-named field, whatever it looks like", () => {
     const out = redactValue(
       {

@@ -62,7 +62,11 @@ export function redactValue(value: unknown, secrets: readonly string[]): unknown
     const out: Record<string, unknown> = {};
     for (const [key, item] of Object.entries(value)) {
       const masked = SECRET_KEY.test(key) && typeof item === "string" && item !== "";
-      out[redactText(key, secrets)] = masked ? "[REDACTED]" : redactValue(item, secrets);
+      // Two keys can scrub to the same name; the later one must not overwrite the earlier.
+      const clean = redactText(key, secrets);
+      let name = clean;
+      for (let n = 2; Object.hasOwn(out, name); n += 1) name = `${clean}#${n}`;
+      out[name] = masked ? "[REDACTED]" : redactValue(item, secrets);
     }
     return out;
   }
