@@ -1,0 +1,105 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { sampleEvents } from "@/testing/sampleEvents";
+import { InspectorPanel } from "./InspectorPanel";
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+const all = sampleEvents();
+const upTo = (seq: number) => all.filter((event) => event.seq <= seq);
+
+function show(seq: number, started = seq > 0) {
+  return render(<InspectorPanel events={upTo(seq)} seatNames={["Ada", "Bo", "Cy"]} locale="en" started={started} onFilterLog={() => {}} />);
+}
+
+const pickCall = (name: RegExp) => fireEvent.click(screen.getAllByRole("option").find((option) => name.test(option.textContent ?? ""))!);
+const tab = (name: string) => fireEvent.click(screen.getByRole("tab", { name }));
+
+describe("InspectorPanel", () => {
+  it("says the replay has not started before the first event", () => {
+    show(0);
+    expect(screen.getByText(/Replay has not started/)).toBeTruthy();
+    expect(screen.queryAllByRole("option")).toHaveLength(0);
+  });
+
+  it("lists only the calls the position has reached, and follows the one being replayed", () => {
+    const { rerender } = show(18);
+    expect(screen.getAllByRole("option")).toHaveLength(4);
+    expect(screen.getByRole("option", { selected: true }).textContent).toContain("Critique");
+    rerender(<InspectorPanel events={upTo(30)} seatNames={["Ada", "Bo", "Cy"]} locale="en" started onFilterLog={() => {}} />);
+    expect(screen.getAllByRole("option")).toHaveLength(6);
+  });
+
+  it("offers the six tabs of the call inspector and switches between them with the arrow keys", () => {
+    show(50);
+    const tabs = screen.getByRole("tablist", { name: "Call inspector" });
+    expect(within(tabs).getAllByRole("tab").map((item) => item.textContent)).toEqual(["Prompt", "Stream", "JSON", "Decisions", "Scores", "Metrics"]);
+    const first = within(tabs).getAllByRole("tab")[0]!;
+    first.focus();
+    fireEvent.keyDown(first, { key: "ArrowRight" });
+    expect(document.activeElement?.textContent).toBe("Stream");
+    fireEvent.keyDown(document.activeElement!, { key: "End" });
+    expect(document.activeElement?.textContent).toBe("Metrics");
+  });
+
+  it("shows the validation errors and the repair diff of a call that needed a repair", () => {
+    show(49);
+    pickCall(/S2.*Revision/);
+    tab("JSON");
+    expect(screen.getByText(/Validation errors \(\d+\)/)).toBeTruthy();
+    expect(screen.getByText("Repair diff")).toBeTruthy();
+    expect(document.querySelectorAll("ins, del").length).toBeGreaterThan(0);
+  });
+
+  it("a clean call has no validation errors", () => {
+    show(49);
+    pickCall(/S1.*Revision/);
+    tab("JSON");
+    expect(screen.getByText("No validation errors")).toBeTruthy();
+    expect(screen.queryByText("Repair diff")).toBeNull();
+  });
+
+  it("names no author in the score table before the round's scores are computed", () => {
+    show(34);
+    pickCall(/S1.*Critique/);
+    tab("Scores");
+    expect(screen.getByText("Authors are named once the round's scores are computed.")).toBeTruthy();
+    cleanup();
+    show(35);
+    pickCall(/S1.*Critique/);
+    tab("Scores");
+    expect(screen.queryByText("Authors are named once the round's scores are computed.")).toBeNull();
+    expect(screen.getByText("Judge × answer matrix")).toBeTruthy();
+  });
+
+  it("filters the log to the picked call", () => {
+    const onFilterLog = vi.fn();
+    render(<InspectorPanel events={upTo(30)} seatNames={[]} locale="en" started onFilterLog={onFilterLog} />);
+    pickCall(/S2.*Answer/);
+    fireEvent.click(screen.getByRole("button", { name: "Filter log to this call" }));
+    expect(onFilterLog).toHaveBeenCalledWith("answer.1.1");
+  });
+
+  it("is read-only and never reaches for the network", () => {
+    const spy = vi.fn();
+    vi.stubGlobal("fetch", spy);
+    show(77);
+    expect(screen.getByText(/read-only/)).toBeTruthy();
+    for (const name of ["Prompt", "Stream", "JSON", "Decisions", "Scores", "Metrics"]) tab(name);
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it("turns follow off when a call is picked, and back on from the button", () => {
+    show(30);
+    const follow = screen.getByRole("switch", { name: /Follow/ });
+    expect(follow.getAttribute("aria-checked")).toBe("true");
+    pickCall(/S1.*Answer/);
+    expect(screen.getByRole("switch", { name: /Follow/ }).getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(screen.getByRole("switch", { name: /Follow/ }));
+    expect(screen.getByRole("switch", { name: /Follow/ }).getAttribute("aria-checked")).toBe("true");
+  });
+});

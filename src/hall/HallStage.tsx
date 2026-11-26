@@ -30,6 +30,8 @@ export interface HallStageProps {
   demo?: boolean;
   /** Plays everything that is queued at once. Shown while a session runs. */
   onSkip?: () => void;
+  /** Scene and cards only: the replay shell draws the status line and the standing itself. */
+  bare?: boolean;
 }
 
 interface Ctx {
@@ -495,7 +497,7 @@ export function HallStage(props: HallStageProps): ReactElement {
       data-phase={state.phase}
       aria-label={t("hallStage")}
     >
-      <div className="hs-shell">
+      <div className="hs-shell" data-bare={props.bare === true ? "true" : undefined}>
         <div className="hs-main">
           <div className="hs-stage" style={{ aspectRatio: `${geo.width} / ${geo.height}` }}>
             <svg
@@ -713,6 +715,7 @@ export function HallStage(props: HallStageProps): ReactElement {
           </ul>
         </div>
 
+        {props.bare ? null : (
         <aside className="hs-side" aria-label={t("hallSide")}>
           <p className="hs-phase">
             <strong>{t("hallRound", { round: state.round, rounds: state.rounds })}</strong>
@@ -742,6 +745,7 @@ export function HallStage(props: HallStageProps): ReactElement {
             </button>
           ) : null}
         </aside>
+        )}
       </div>
     </section>
   );

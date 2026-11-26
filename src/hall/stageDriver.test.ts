@@ -286,3 +286,51 @@ describe("stage driver", () => {
     run.driver.dispose();
   });
 });
+
+describe("replay controls on the driver", () => {
+  it("flush plays the queue at once and keeps the speed", async () => {
+    const log = await events(3, 2);
+    const run = harness();
+    for (const event of log.slice(0, 12)) run.driver.push(event);
+    expect(run.driver.busy()).toBe(true);
+    const before = run.driver.view().speed;
+    run.driver.flush();
+    expect(run.driver.pending()).toBe(0);
+    expect(run.driver.busy()).toBe(false);
+    expect(run.driver.view().speed).toBe(before);
+    expect(run.driver.view().state).toEqual(reduceAll(log.slice(0, 12), 3));
+  });
+
+  it("restore shows a state with no beats and no timer", async () => {
+    const log = await events(3, 2);
+    const run = harness();
+    for (const event of log.slice(0, 20)) run.driver.push(event);
+    const target = reduceAll(log.slice(0, 5), 3);
+    run.driver.restore(target);
+    expect(run.driver.view().state).toEqual(target);
+    expect(run.driver.busy()).toBe(false);
+    expect(run.tick()).toBe(false);
+  });
+
+  it("restore to a finished log settles once", async () => {
+    const log = await events(2, 2);
+    const run = harness({ count: 2 });
+    run.driver.restore(reduceAll(log, 2));
+    expect(run.settled()).toBe(1);
+  });
+
+  it("a floor keeps the speed from stepping below it", async () => {
+    const log = await events(3, 2);
+    const run = harness();
+    run.driver.setFloor("2x");
+    expect(run.driver.view().speed).toBe("2x");
+    run.driver.push(log[0] as CouncilEvent);
+    run.advance(CALM_MS * 5);
+    run.driver.push(ev("phase.started", "answer"));
+    run.drain();
+    expect(run.driver.view().speed).toBe("2x");
+    run.driver.setFloor("1x");
+    run.driver.reset(3, 2);
+    expect(run.driver.view().speed).toBe("1x");
+  });
+});

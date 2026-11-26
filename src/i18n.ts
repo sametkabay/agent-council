@@ -1,3 +1,5 @@
+import { inspectorEn, inspectorTr } from "./i18nInspector";
+
 export type Locale = "en" | "tr";
 
 const en = {
@@ -7,9 +9,6 @@ const en = {
   dark: "Dark",
   hall: "The council's round table.",
   inspector: "Inspector",
-  inspectorBody: "Call inspector, filtered event log, and step replay are scaffolded for the next milestone.",
-  replay: "Replay",
-  replayBody: "Demo recordings use agent-council/demo-session v1. A cheap-model fixture can replace the sample later.",
 
   navNew: "New session",
   navHistory: "History",
@@ -130,6 +129,7 @@ const en = {
   demoStart: "Play the demo (no keys)",
   demoHelp: "A mock model plays a full session in this tab. No keys, no network.",
   demoBadge: "Demo",
+  ...inspectorEn,
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -142,9 +142,6 @@ const tr: Messages = {
   dark: "Koyu",
   hall: "Kurulun yuvarlak masası.",
   inspector: "Denetçi",
-  inspectorBody: "Çağrı denetçisi, filtreli olay günlüğü ve adım adım oynatma sonraki kilometre taşı için iskelette.",
-  replay: "Oynatma",
-  replayBody: "Demo kayıtları agent-council/demo-session v1 kullanır. Ucuz model kaydı örneğin yerine sonra konabilir.",
 
   navNew: "Yeni oturum",
   navHistory: "Geçmiş",
@@ -265,6 +262,7 @@ const tr: Messages = {
   demoStart: "Demoyu oynat (anahtarsız)",
   demoHelp: "Sahte bir model bu sekmede tam bir oturumu oynatır. Anahtar yok, ağ yok.",
   demoBadge: "Demo",
+  ...inspectorTr,
 };
 
 export const messages: Record<Locale, Messages> = { en, tr };

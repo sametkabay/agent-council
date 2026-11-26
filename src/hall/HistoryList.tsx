@@ -6,9 +6,11 @@ interface HistoryListProps {
   items: SessionListItem[];
   onOpen: (sid: string) => void;
   onDelete: (sid: string) => void;
+  /** Opens the session in the replay. */
+  onReplay?: (sid: string) => void;
 }
 
-export function HistoryList({ locale, items, onOpen, onDelete }: HistoryListProps) {
+export function HistoryList({ locale, items, onOpen, onDelete, onReplay }: HistoryListProps) {
   const t = (key: MessageKey, vars?: Record<string, string | number>) => translate(locale, key, vars);
   return (
     <section className="panel">
@@ -31,6 +33,11 @@ export function HistoryList({ locale, items, onOpen, onDelete }: HistoryListProp
             <button type="button" onClick={() => onOpen(item.sid)}>
               {t("historyOpen")}
             </button>
+            {onReplay ? (
+              <button type="button" onClick={() => onReplay(item.sid)}>
+                {t("histReplay")}
+              </button>
+            ) : null}
             <button type="button" onClick={() => onDelete(item.sid)}>
               {t("historyDelete")}
             </button>

@@ -23,7 +23,8 @@ body {
 }
 
 .app[data-screen="setup"] .topbar,
-.app[data-screen="running"] .topbar { max-width: 1320px; }
+.app[data-screen="running"] .topbar,
+.app[data-screen="replay"] .topbar { max-width: 1320px; }
 
 .panel.winner { background: var(--c-paper); border-color: var(--c-line); }
 

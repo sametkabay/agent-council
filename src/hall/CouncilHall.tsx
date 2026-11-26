@@ -12,10 +12,12 @@ interface CouncilHallProps {
   demo?: boolean;
   /** Offer "skip animation" while a session plays. */
   skippable?: boolean;
+  /** Without the side panel: the replay shell shows progress and standing. */
+  bare?: boolean;
 }
 
 /** The hall for the app: picks the layout for the viewport and wires the beat queue to the scene. */
-export function CouncilHall({ stage, locale, seatNames, refereeName, calls, demo, skippable }: CouncilHallProps) {
+export function CouncilHall({ stage, locale, seatNames, refereeName, calls, demo, skippable, bare }: CouncilHallProps) {
   const layout = useHallLayout();
   return (
     <HallStage
@@ -29,6 +31,7 @@ export function CouncilHall({ stage, locale, seatNames, refereeName, calls, demo
       {...(calls === undefined ? {} : { calls })}
       {...(demo === undefined ? {} : { demo })}
       {...(skippable ? { onSkip: stage.skip } : {})}
+      {...(bare ? { bare } : {})}
     />
   );
 }

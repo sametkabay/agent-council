@@ -2,7 +2,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { DEMO_NAMES, DEMO_REFEREE, runDemo } from "@/hall/demo";
 import { useStage } from "@/hall/useStage";
 import { HistoryList } from "@/hall/HistoryList";
-import { LazyCouncilHall, LazyResultScreen } from "@/hall/lazyScreens";
+import { LazyCouncilHall, LazyReplayView, LazyResultScreen } from "@/hall/lazyScreens";
 import { SetupForm } from "@/hall/SetupForm";
 import { buildResultView } from "@/hall/resultView";
 import { runSession, summarizeAnswer } from "@/hall/runSession";
@@ -13,8 +13,12 @@ import {
   validateSetup,
   type SetupDraft,
 } from "@/hall/setup";
-import { InspectorPanel } from "@/inspector/InspectorPanel";
-import { ReplayView } from "@/replay/ReplayView";
+import { loadDemoRecording } from "@/replay/demoPlayer";
+import { ImportButton } from "@/replay/ImportButton";
+import { buildExport, downloadText, exportFileName, metaFromEvents, readImportFile } from "@/replay/io";
+import { namesFromConfig } from "@/replay/names";
+import type { ReplaySource } from "@/replay/ReplayView";
+import { useReplay } from "@/replay/useReplay";
 import { redactText } from "@/core/redact";
 import type { CouncilEvent } from "@/core/types";
 import { translate, type Locale, type MessageKey } from "@/i18n";
@@ -29,13 +33,7 @@ import {
 } from "@/storage/db";
 import { createBrowserVault } from "@/vault/keyVault";
 
-type View = "setup" | "running" | "result" | "history";
-
-interface Progress {
-  round: number;
-  phase: string;
-  calls: number;
-}
+type View = "setup" | "running" | "result" | "history" | "replay";
 
 export default function App() {
   const initial = useMemo(() => loadPrefs(globalThis.localStorage, globalThis.navigator.language), []);
@@ -45,14 +43,17 @@ export default function App() {
   const [draft, setDraft] = useState<SetupDraft>(createInitialSetup);
   const [question, setQuestion] = useState("");
   const [, setKeysTick] = useState(0);
-  const [progress, setProgress] = useState<Progress>({ round: 1, phase: "idle", calls: 0 });
   const [record, setRecord] = useState<SessionRecord | null>(null);
   const [history, setHistory] = useState<SessionListItem[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [demo, setDemo] = useState(false);
   const [engineDone, setEngineDone] = useState(false);
   const stage = useStage(draft.agentCount, draft.rounds);
-  const { reset: resetStage, push: pushStage, settled } = stage;
+  const { reset: resetStage, settled } = stage;
+  const { controller, snapshot } = useReplay(stage, draft.agentCount, draft.rounds);
+  const [source, setSource] = useState<ReplaySource | null>(null);
+  const [replayNames, setReplayNames] = useState<{ seats: string[]; referee: string | null }>({ seats: [], referee: null });
+  const [replayConfig, setReplayConfig] = useState<unknown>(undefined);
   const vault = useMemo(() => createBrowserVault(), []);
   const storeRef = useRef<SessionStore | null>(null);
   const t = (key: MessageKey, vars?: Record<string, string | number>) => translate(locale, key, vars);
@@ -99,25 +100,17 @@ export default function App() {
   const scrub = (message: string) => redactText(message, vault.secrets());
 
   const onEvent = useCallback((event: CouncilEvent) => {
-    pushStage(event);
-    setProgress((now) => {
-      let phase = now.phase;
-      if (event.type === "phase.started" && event.phase) phase = event.phase;
-      if (event.type === "referee.summary.started") phase = "referee";
-      return {
-        round: event.round ?? now.round,
-        phase,
-        calls: event.type === "call.started" ? now.calls + 1 : now.calls,
-      };
-    });
-  }, [pushStage]);
+    // The controller plays the event in the hall when the cursor follows the live end.
+    controller.pushLive(event);
+  }, [controller]);
 
   const beginRun = (isDemo: boolean) => {
     setError(null);
     setDemo(isDemo);
     setEngineDone(false);
     resetStage(draft.agentCount, draft.rounds);
-    setProgress({ round: 1, phase: "idle", calls: 0 });
+    controller.startLive();
+    setSource(null);
     setView("running");
   };
 
@@ -156,6 +149,61 @@ export default function App() {
       setError(scrub(failure instanceof Error ? failure.message : String(failure)));
       setView("setup");
     }
+  };
+
+  const openReplay = (
+    events: readonly CouncilEvent[],
+    next: ReplaySource,
+    names: { seats: string[]; referee: string | null },
+    config?: unknown,
+  ) => {
+    setError(null);
+    setSource(next);
+    setReplayNames(names);
+    setReplayConfig(config);
+    controller.load(events);
+    setView("replay");
+  };
+
+  const openDemoReplay = async () => {
+    try {
+      const sample = (await import("@/demo/sample-session.json")).default;
+      const playback = loadDemoRecording(sample);
+      const created = playback.events.find((event) => event.type === "session.created");
+      const count = Number(((created?.data.config ?? {}) as Record<string, unknown>).agentCount) || DEMO_NAMES.length;
+      openReplay(
+        playback.events,
+        { kind: "demo", note: playback.generatedWith },
+        { seats: DEMO_NAMES.slice(0, count), referee: DEMO_REFEREE },
+      );
+    } catch {
+      setError(t("rp_demoEmpty"));
+    }
+  };
+
+  const importFile = async (file: File) => {
+    const result = await readImportFile(file, vault.secrets());
+    if (!result.ok) {
+      setError(
+        result.unreadable
+          ? t("io_readFailed")
+          : `${t("io_importError")}${result.issue ? ` ${t("io_importIssue", { issue: result.issue })}` : ""}`,
+      );
+      return;
+    }
+    openReplay(result.events, { kind: "file", name: result.name }, namesFromConfig(result.config), result.config ?? undefined);
+  };
+
+  const replaySaved = async (sid: string) => {
+    const found = await storeRef.current?.getSession(sid);
+    if (!found) return;
+    openReplay(found.events, { kind: "history" }, namesFromConfig(found.config), found.config);
+  };
+
+  const exportRecord = (target: SessionRecord) => {
+    const meta = metaFromEvents(target.events, target.config);
+    if (!meta) return;
+    downloadText(exportFileName(meta.sid), buildExport(meta, target.events, vault.secrets(), false));
   };
 
   const openSession = async (sid: string) => {
@@ -251,9 +299,16 @@ export default function App() {
             </Suspense>
             <section className="panel demo">
               <p className="note">{t("demoHelp")}</p>
-              <button type="button" onClick={playDemo}>
-                {t("demoStart")}
-              </button>
+              <div className="demo-actions">
+                <button type="button" onClick={playDemo}>
+                  {t("demoStart")}
+                </button>
+                <button type="button" onClick={openDemoReplay}>
+                  {t("io_demoReplay")}
+                </button>
+                <ImportButton t={t} onFile={importFile} />
+              </div>
+              <p className="note">{t("io_demoReplayHelp")}</p>
             </section>
             <SetupForm
               locale={locale}
@@ -266,20 +321,25 @@ export default function App() {
               onKeysChanged={() => setKeysTick((tick) => tick + 1)}
               onStart={start}
             />
-            <InspectorPanel title={t("inspector")} body={t("inspectorBody")} />
-            <ReplayView title={t("replay")} body={t("replayBody")} />
           </>
         ) : null}
-        {screen === "running" ? (
+        {screen === "running" || screen === "replay" ? (
           <Suspense fallback={loading}>
-            <LazyCouncilHall
+            <LazyReplayView
+              controller={controller}
+              snapshot={snapshot}
               stage={stage}
               locale={locale}
-              seatNames={seatNames}
-              refereeName={refereeName}
-              calls={progress.calls}
-              demo={inDemo}
-              skippable
+              seatNames={screen === "replay" ? replayNames.seats : seatNames}
+              refereeName={screen === "replay" ? replayNames.referee : refereeName}
+              source={screen === "replay" ? source : null}
+              {...(screen === "replay" ? { onExit: () => setView("setup") } : {})}
+              onImportFile={importFile}
+              importError={null}
+              secrets={() => (screen === "replay" ? [] : vault.secrets())}
+              {...(screen === "replay" && replayConfig !== undefined ? { config: replayConfig } : {})}
+              onDemoReplay={openDemoReplay}
+              demo={screen === "replay" ? source?.kind === "demo" : inDemo}
             />
           </Suspense>
         ) : null}
@@ -291,11 +351,13 @@ export default function App() {
               record={record}
               onSummarize={summarize}
               onNew={() => setView("setup")}
+              onInspect={() => openReplay(record.events, { kind: "history" }, namesFromConfig(record.config), record.config)}
+              onExport={() => exportRecord(record)}
             />
           </Suspense>
         ) : null}
         {screen === "history" ? (
-          <HistoryList locale={locale} items={history} onOpen={openSession} onDelete={deleteSession} />
+          <HistoryList locale={locale} items={history} onOpen={openSession} onDelete={deleteSession} onReplay={replaySaved} />
         ) : null}
       </main>
     </div>

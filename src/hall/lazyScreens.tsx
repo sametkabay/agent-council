@@ -1,5 +1,6 @@
 import { lazy, type ComponentProps } from "react";
 import type { CouncilHall as CouncilHallComponent } from "./CouncilHall";
+import type { ReplayView as ReplayViewComponent } from "@/replay/ReplayView";
 import type { ResultScreen as ResultScreenComponent } from "./ResultScreen";
 
 /**
@@ -24,6 +25,18 @@ export const LazyResultScreen = lazy(async () => {
     default: (props: ComponentProps<typeof ResultScreenComponent>) => (
       <MotionScope>
         <ResultScreen {...props} />
+      </MotionScope>
+    ),
+  };
+});
+
+/** The shell for a live run and for every replay: hall, toolbar and inspector in one chunk. */
+export const LazyReplayView = lazy(async () => {
+  const [{ ReplayView }, { MotionScope }] = await Promise.all([import("@/replay/ReplayView"), import("./MotionScope")]);
+  return {
+    default: (props: ComponentProps<typeof ReplayViewComponent>) => (
+      <MotionScope>
+        <ReplayView {...props} />
       </MotionScope>
     ),
   };

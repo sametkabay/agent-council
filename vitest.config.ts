@@ -21,16 +21,17 @@ export default defineConfig({
         "src/vault/**/*.ts",
         "src/storage/**/*.ts",
         "src/hall/*.ts",
-        "src/inspector/*.ts",
-        "src/replay/*.ts",
+        "src/inspector/*.{ts,tsx}",
+        "src/replay/*.{ts,tsx}",
         "src/hall/Markdown.tsx",
         "src/hall/HallStage.tsx",
         "src/hall/glyphs.tsx",
         "src/i18n.ts",
         "src/prefs.ts",
       ],
-      // `useStage.ts` is the thin React/matchMedia glue around the (tested) driver.
-      exclude: ["src/**/*.test.{ts,tsx}", "src/**/index.ts", "src/core/golden/**", "src/hall/useStage.ts"],
+      // `useStage.ts` is the thin React/matchMedia glue around the (tested) driver; the inspector
+      // and replay hooks are the same kind of glue and run inside the component tests.
+      exclude: ["src/**/*.test.{ts,tsx}", "src/**/index.ts", "src/core/golden/**", "src/hall/useStage.ts", "src/inspector/hooks.ts", "src/replay/useReplay.ts"],
       thresholds: {
         lines: 80,
         functions: 80,
