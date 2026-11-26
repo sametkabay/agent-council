@@ -22,6 +22,7 @@ npm run dev
 - Each round ends with scoring. Agents do not score themselves.
 - Rank is by median, then Borda. The winner is shown first.
 - Orchestration and ranking are code. A referee model only shortens a long winning answer, and only when the user picks that model. There is no default model.
+- Keys are yours: they stay in this browser tab (`sessionStorage`) unless you choose "remember", and go only to the provider you picked. Pick a model for every seat and for the referee yourself; no model is preselected.
 - The command-line tool, CLI-backed seats, and `agent-council serve` are later (v0.2). See `ARCHITECTURE.md`.
 
 ## License

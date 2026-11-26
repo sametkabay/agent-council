@@ -825,3 +825,17 @@ describe("golden leak test", () => {
     expect(result.events[0]?.data.question).toBe(question);
   });
 });
+
+describe("onEvent", () => {
+  it("sees every event once, in seq order, and does not change the log", async () => {
+    const seen: CouncilEvent[] = [];
+    const plain = await runCouncil(base, createMockModel(1), det());
+    const watched = await runCouncil(base, createMockModel(1), {
+      ...det(),
+      onEvent: (event) => seen.push(event),
+    });
+    expect(seen).toEqual(watched.events);
+    expect(seen.map((event) => event.seq)).toEqual(seen.map((_, index) => index + 1));
+    expect(JSON.stringify(watched.events)).toBe(JSON.stringify(plain.events));
+  });
+});
