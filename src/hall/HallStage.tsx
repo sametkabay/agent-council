@@ -26,6 +26,8 @@ export interface HallStageProps {
   seatNames: readonly string[];
   /** The referee model's name. `null` means no referee. */
   refereeName: string | null;
+  /** The setup form has not decided on a referee yet: the chip must not read "No referee". */
+  refereePending?: boolean;
   calls?: number;
   demo?: boolean;
   /** Plays everything that is queued at once. Shown while a session runs. */
@@ -456,7 +458,7 @@ function SeatCard({
 }
 
 export function HallStage(props: HallStageProps): ReactElement {
-  const { state, speed, reduced, locale, layout, seatNames, refereeName } = props;
+  const { state, speed, reduced, locale, layout, seatNames, refereeName, refereePending } = props;
   const t: Translate = (key, vars) => translate(locale, key, vars);
   const geo = seatLayout(state.count, layout);
   const full = speed === "1x" && !reduced;
@@ -671,7 +673,13 @@ export function HallStage(props: HallStageProps): ReactElement {
                 style={overlayPosition(geo.referee.chipAt, geo)}
               >
                 <span className="hs-chip-name" title={refereeName ?? undefined}>
-                  {hasReferee ? t("hallRefereeChip", { model: refereeName ?? t("hallReferee") }) : t("hallNoReferee")}
+                  {refereeName !== null
+                    ? t("hallRefereeChip", { model: refereeName })
+                    : hasReferee
+                      ? t("hallReferee")
+                      : refereePending
+                        ? t("hallRefereeUnset")
+                        : t("hallNoReferee")}
                 </span>
                 {state.referee === "writing" ? <span className="hs-chip-state">{t("hallRefereeWriting")}</span> : null}
               </div>

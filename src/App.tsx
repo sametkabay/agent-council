@@ -209,6 +209,7 @@ export default function App() {
   const openSession = async (sid: string) => {
     const found = await storeRef.current?.getSession(sid);
     if (!found) return;
+    setDemo(false);
     setRecord(found);
     setView("result");
   };
@@ -295,6 +296,7 @@ export default function App() {
                 locale={locale}
                 seatNames={seatNames}
                 refereeName={refereeName}
+                refereePending={draft.referee.mode === "unset"}
               />
             </Suspense>
             <section className="panel demo">
@@ -351,7 +353,15 @@ export default function App() {
               record={record}
               onSummarize={summarize}
               onNew={() => setView("setup")}
-              onInspect={() => openReplay(record.events, { kind: "history" }, namesFromConfig(record.config), record.config)}
+              onInspect={() =>
+                demo
+                  ? openReplay(
+                      record.events,
+                      { kind: "demo" },
+                      { seats: DEMO_NAMES.slice(0, draft.agentCount), referee: DEMO_REFEREE },
+                    )
+                  : openReplay(record.events, { kind: "history" }, namesFromConfig(record.config), record.config)
+              }
               onExport={() => exportRecord(record)}
             />
           </Suspense>

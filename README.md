@@ -4,6 +4,16 @@ Open-source, browser-native council. Several agents answer the same question in 
 
 This repository is local-only until a GitHub remote exists. Do not add a remote, push, tag, publish, or open a GitHub pull request.
 
+## Run it in the morning
+
+1. Install the locked dependencies: `npm ci`
+2. Build and serve the static site: `npm run build && npm run preview`
+3. Open the URL it prints (normally <http://localhost:4173/>). If that port is taken, Vite picks the next free one and prints it.
+4. Click **Play the demo (no keys)** for a full session on the built-in mock model, or **Open demo replay** to step through a real recording in the inspector. Neither needs a key or sends a network request.
+5. Optional, bring your own key: pick a provider and a model for every seat and for the referee, paste your key, and start. The key stays in this browser tab (`sessionStorage`) unless you tick "Remember on this device", and goes only to the provider you chose.
+
+`dist/index.html` does not open from `file://`; use `npm run preview` or any static host.
+
 ## Scripts
 
 ```bash

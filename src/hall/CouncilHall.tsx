@@ -8,6 +8,7 @@ interface CouncilHallProps {
   locale: Locale;
   seatNames: readonly string[];
   refereeName: string | null;
+  refereePending?: boolean;
   calls?: number;
   demo?: boolean;
   /** Offer "skip animation" while a session plays. */
@@ -17,7 +18,7 @@ interface CouncilHallProps {
 }
 
 /** The hall for the app: picks the layout for the viewport and wires the beat queue to the scene. */
-export function CouncilHall({ stage, locale, seatNames, refereeName, calls, demo, skippable, bare }: CouncilHallProps) {
+export function CouncilHall({ stage, locale, seatNames, refereeName, refereePending, calls, demo, skippable, bare }: CouncilHallProps) {
   const layout = useHallLayout();
   return (
     <HallStage
@@ -28,6 +29,7 @@ export function CouncilHall({ stage, locale, seatNames, refereeName, calls, demo
       layout={layout}
       seatNames={seatNames}
       refereeName={refereeName}
+      {...(refereePending ? { refereePending } : {})}
       {...(calls === undefined ? {} : { calls })}
       {...(demo === undefined ? {} : { demo })}
       {...(skippable ? { onSkip: stage.skip } : {})}
