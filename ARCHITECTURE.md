@@ -6,7 +6,9 @@ Agent Council stays a single Vite package for the first milestone so the toolcha
 
 - `runCouncil` drives the protocol with any `ModelClient`.
 - `createMockModel` is deterministic and is what the tests use.
-- Events are in memory. `exportNdjson` redacts secrets before a recording leaves the process.
+- Events are in memory. `exportNdjson` redacts secrets before a recording leaves the process, and leaves out `trace` events unless asked.
+- Event envelope v1: `v, sid, seq, ts, t, type, cls, lvl, round, phase, seat, call, att, parent, data`. `seq` is the only source of order. Parallel calls buffer their events and flush in seat order, so the log does not depend on which call finishes first. `runCouncil(config, model, { sid, now, monotonic })` takes injected ids and clocks for deterministic recordings.
+- Protocol events (`answer|critique|revision.submitted`, `scores.computed`, `ranking.final`, `referee.summary.*`) carry full text. `replaySession` rebuilds a session from `core` events alone and never calls a model.
 - The web shell is a static hall, inspector slot, and replay slot. It does not call a provider.
 - Production builds use base path `/agent-council/` for a later GitHub Pages deploy. Dev server uses `/` on port 5175.
 

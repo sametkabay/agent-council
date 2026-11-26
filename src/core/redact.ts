@@ -49,11 +49,23 @@ function redactValue(value: unknown, secrets: readonly string[]): unknown {
   return null;
 }
 
+export interface ExportOptions {
+  /** Include `trace` events. Default false: replay only needs `core`. */
+  trace?: boolean;
+}
+
+/** One redacted copy of an event. SSE, disk and export all go through this. */
+export function redactEvent(event: CouncilEvent, secrets: readonly string[] = []): CouncilEvent {
+  return redactValue(event, secrets) as CouncilEvent;
+}
+
 /** Redacted NDJSON. Replay and export go through this, not the raw event objects. */
 export function exportNdjson(
   events: readonly CouncilEvent[],
   secrets: readonly string[] = [],
+  options: ExportOptions = {},
 ): string {
-  const lines = events.map((event) => JSON.stringify(redactValue(event, secrets)));
+  const kept = options.trace === true ? events : events.filter((event) => event.cls === "core");
+  const lines = kept.map((event) => JSON.stringify(redactEvent(event, secrets)));
   return `${lines.join("\n")}\n`;
 }

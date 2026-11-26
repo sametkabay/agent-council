@@ -1,18 +1,25 @@
-import { labelAt, mulberry32, assignLabels } from "./prng.ts";
-import { clampScore, readDecisions, readScores } from "./parse.ts";
+import { diffRatio } from "./diff.ts";
+import { EventLog, newSessionId, type Clock, type Draft } from "./events.ts";
+import { checkDecisions, checkScores } from "./parse.ts";
+import { assignLabels, labelAt, mulberry32 } from "./prng.ts";
 import { kendallW, rankSeats, type RankedSeat, type Vote } from "./rank.ts";
 import type {
   CouncilConfig,
   CouncilEvent,
   Critique,
+  CritiqueDecision,
   ModelClient,
+  ModelRequest,
+  ModelResponse,
   Phase,
 } from "./types.ts";
 import { LIMITS } from "./types.ts";
-import { summaryFaithful, whyWinner } from "./why.ts";
+import { summaryFaithful, whyWinner, type SummaryRejection } from "./why.ts";
 
 export class CouncilError extends Error {
   readonly code: string;
+  /** Events written before the run stopped. Filled when the run fails after it started. */
+  events: CouncilEvent[] = [];
   constructor(code: string, message: string) {
     super(message);
     this.name = "CouncilError";
@@ -21,6 +28,7 @@ export class CouncilError extends Error {
 }
 
 export interface CouncilResult {
+  sid: string;
   winnerSeat: number;
   winnerText: string;
   winnerSummary: string | null;
@@ -34,27 +42,56 @@ export interface CouncilResult {
   callCount: number;
 }
 
+/** Runtime knobs. None of these change the protocol; tests inject them for deterministic logs. */
+export interface RunOptions {
+  /** Session id. Default: a fresh ULID. */
+  sid?: string;
+  /** Wall clock for `ts`. Default `Date.now`. */
+  now?: () => number;
+  /** Monotonic clock for `t`. Default `performance.now`. */
+  monotonic?: () => number;
+  /** Extra attempts after a model call throws. Default 0. */
+  maxRetries?: number;
+}
+
 function normalizeProfile(value: string | null): string | null {
   if (value === null) return null;
   const trimmed = value.trim();
   return trimmed === "" ? null : trimmed;
 }
 
+function checkCount(
+  value: number | undefined,
+  fallback: number,
+  min: number,
+  max: number,
+  code: string,
+  label: string,
+): number {
+  const count = value ?? fallback;
+  if (!Number.isInteger(count) || count < min || count > max) {
+    throw new CouncilError(code, `${label} must be an integer from ${min} to ${max}`);
+  }
+  return count;
+}
+
 export function assertCouncilConfig(config: CouncilConfig): void {
-  if (
-    !Number.isInteger(config.agentCount) ||
-    config.agentCount < LIMITS.minAgents ||
-    config.agentCount > LIMITS.maxAgents
-  ) {
-    throw new CouncilError("agent_count", "agentCount must be an integer from 2 to 6");
-  }
-  if (
-    !Number.isInteger(config.rounds) ||
-    config.rounds < LIMITS.minRounds ||
-    config.rounds > LIMITS.maxRounds
-  ) {
-    throw new CouncilError("rounds", "rounds must be an integer from 2 to 4");
-  }
+  checkCount(
+    config.agentCount,
+    LIMITS.defaultAgents,
+    LIMITS.minAgents,
+    LIMITS.maxAgents,
+    "agent_count",
+    "agentCount",
+  );
+  checkCount(
+    config.rounds,
+    LIMITS.defaultRounds,
+    LIMITS.minRounds,
+    LIMITS.maxRounds,
+    "rounds",
+    "rounds",
+  );
   if (!Number.isInteger(config.seed)) {
     throw new CouncilError("seed", "seed must be an integer");
   }
@@ -75,21 +112,39 @@ export function assertCouncilConfig(config: CouncilConfig): void {
   }
 }
 
+function callId(phase: Phase, round: number, seat: number | "hakem"): string {
+  return `${phase}.${round}.${seat}`;
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function listIssues(issues: readonly string[]): string {
+  return issues.join(", ");
+}
+
 export async function runCouncil(
   config: CouncilConfig,
   model: ModelClient,
+  options: RunOptions = {},
 ): Promise<CouncilResult> {
   assertCouncilConfig(config);
-  const agentCount = config.agentCount;
-  const rounds = config.rounds;
+  const agentCount = config.agentCount ?? LIMITS.defaultAgents;
+  const rounds = config.rounds ?? LIMITS.defaultRounds;
   const limit = config.summarizeOverChars ?? LIMITS.summarizeOverChars;
   const profile = normalizeProfile(config.hakemProfileId);
+  const maxRetries = Math.max(0, Math.floor(options.maxRetries ?? 0));
+  const clock: Clock = {
+    now: options.now ?? (() => Date.now()),
+    monotonic: options.monotonic ?? (() => performance.now()),
+  };
+  const sid = options.sid ?? newSessionId(clock.now());
+  const log = new EventLog(sid, clock);
   const seats = Array.from({ length: agentCount }, (_, index) => index);
   const texts = new Map<number, string>();
-  const events: CouncilEvent[] = [];
-  let seq = 0;
-  let callCount = 0;
   const critiques = new Map<number, Critique[]>();
+  let callCount = 0;
   let lastRanking: RankedSeat[] = seats.map((seat) => ({
     seat,
     median: 0,
@@ -97,62 +152,245 @@ export async function runCouncil(
     votes: 0,
   }));
 
-  const emit = (
-    type: string,
-    round: number | null,
-    phase: Phase | null,
-    seat: number | "hakem" | null,
-    data: Record<string, unknown>,
-  ) => {
-    seq += 1;
-    events.push({ v: 1, seq, t: seq, type, round, phase, seat, data });
+  const emit = (draft: Draft) => {
+    log.append([draft]);
   };
 
-  emit("session.created", null, null, null, {
-    question: config.question,
-    agentCount,
-    rounds,
-    seed: config.seed,
-    hakemProfileId: profile,
-    summarizeOverChars: limit,
-  });
-  emit("session.started", null, null, null, {});
+  /**
+   * One model call with retries. Events go to `buffer`, not the log, so that calls running in
+   * parallel can be flushed in seat order and the log stays deterministic.
+   */
+  const callModel = async (
+    buffer: Draft[],
+    request: ModelRequest,
+    firstAttempt: number,
+  ): Promise<{ response: ModelResponse; att: number; completed: number }> => {
+    const call = callId(request.phase, request.round, request.seat);
+    let att = firstAttempt;
+    for (;;) {
+      const base = { round: request.round, phase: request.phase, seat: request.seat, call, att };
+      const started = buffer.push({
+        ...base,
+        type: "call.started",
+        data: { prompt: request.prompt, repair: request.repair === true },
+      });
+      callCount += 1;
+      try {
+        const response = await model.complete(request);
+        const completed = buffer.push({
+          ...base,
+          type: "call.completed",
+          parent: started - 1,
+          data: { chars: response.text.length },
+        });
+        return { response, att, completed: completed - 1 };
+      } catch (error) {
+        const message = messageOf(error);
+        const failed = buffer.push({
+          ...base,
+          type: "call.failed",
+          parent: started - 1,
+          data: { class: "error", message },
+        });
+        if (att - firstAttempt >= maxRetries) {
+          throw new CouncilError("call_failed", `${call} failed: ${message}`);
+        }
+        buffer.push({
+          ...base,
+          type: "call.retry",
+          parent: failed - 1,
+          data: { next: att + 1 },
+        });
+        att += 1;
+      }
+    }
+  };
 
-  for (let round = 1; round <= rounds; round += 1) {
-    const writing: Phase = round === 1 ? "answer" : "revise";
-    emit("phase.started", round, writing, null, {});
-    if (round === 1) {
-      const answers = await Promise.all(
-        seats.map(async (seat) => {
+  /**
+   * Runs one task per seat at the same time. Buffers are flushed in seat order after all tasks
+   * settle, so completion order never leaks into the log. The first failure (by seat) is rethrown.
+   */
+  const perSeat = async <T>(
+    task: (seat: number, buffer: Draft[]) => Promise<T>,
+  ): Promise<T[]> => {
+    const buffers = seats.map((): Draft[] => []);
+    const settled = await Promise.allSettled(
+      seats.map((seat) => task(seat, buffers[seat] as Draft[])),
+    );
+    for (const buffer of buffers) log.append(buffer);
+    const values: T[] = [];
+    for (const outcome of settled) {
+      if (outcome.status === "rejected") throw outcome.reason;
+      values.push(outcome.value);
+    }
+    return values;
+  };
+
+  const runReferee = async (winnerText: string) => {
+    const buffer: Draft[] = [];
+    const base = { round: rounds, phase: "referee" as const, seat: "hakem" as const };
+    if (!profile || winnerText.length <= limit) {
+      buffer.push({
+        ...base,
+        type: "referee.summary.skipped",
+        data: { reason: profile ? "under_threshold" : "no_model" },
+      });
+      log.append(buffer);
+      return null;
+    }
+    const call = callId("referee", rounds, "hakem");
+    buffer.push({
+      ...base,
+      type: "referee.summary.started",
+      call,
+      data: { profile, chars: winnerText.length, threshold: limit },
+    });
+    const request = (repair: boolean, reason?: SummaryRejection): ModelRequest => ({
+      phase: "referee",
+      round: rounds,
+      seat: "hakem",
+      question: config.question,
+      prompt: repair
+        ? `Repair the summary (${reason}).\n${winnerText}`
+        : `Shorten this answer. Profile ${profile}.\n${winnerText}`,
+      sourceText: winnerText,
+      hakemProfileId: profile,
+      repair,
+      ...(reason === undefined ? {} : { repairReason: reason }),
+    });
+    try {
+      const first = await callModel(buffer, request(false), 1);
+      let chosen = first.response.text.trim();
+      let gate = summaryFaithful(winnerText, chosen);
+      if (!gate.ok) {
+        const reason = gate.reason;
+        const failed = buffer.push({
+          ...base,
+          type: "parse.failed",
+          call,
+          att: first.att,
+          parent: first.completed,
+          data: { issues: [reason] },
+        });
+        buffer.push({
+          ...base,
+          type: "parse.repair",
+          call,
+          att: first.att + 1,
+          parent: failed - 1,
+          data: { reason },
+        });
+        const second = await callModel(buffer, request(true, reason), first.att + 1);
+        chosen = second.response.text.trim();
+        gate = summaryFaithful(winnerText, chosen);
+        if (!gate.ok) {
+          buffer.push({
+            ...base,
+            type: "parse.failed",
+            call,
+            att: second.att,
+            parent: second.completed,
+            data: { issues: [gate.reason] },
+          });
+        }
+      }
+      if (gate.ok) {
+        buffer.push({
+          ...base,
+          type: "referee.summary.completed",
+          call,
+          data: { profile, text: chosen, chars: chosen.length },
+        });
+        return chosen;
+      }
+      buffer.push({
+        ...base,
+        type: "referee.summary.failed",
+        call,
+        data: { profile, reason: gate.reason },
+      });
+      return null;
+    } catch (error) {
+      buffer.push({
+        ...base,
+        type: "referee.summary.failed",
+        call,
+        data: { profile, reason: "call_failed", message: messageOf(error) },
+      });
+      return null;
+    } finally {
+      log.append(buffer);
+    }
+  };
+
+  emit({
+    type: "session.created",
+    round: null,
+    phase: null,
+    seat: null,
+    data: {
+      config: {
+        agentCount,
+        rounds,
+        hakemProfileId: profile,
+        summarizeOverChars: limit,
+      },
+      question: config.question,
+      seed: config.seed,
+    },
+  });
+  emit({ type: "session.started", round: null, phase: null, seat: null, data: {} });
+
+  try {
+    for (let round = 1; round <= rounds; round += 1) {
+      const writing: Phase = round === 1 ? "answer" : "revise";
+      emit({ type: "phase.started", round, phase: writing, seat: null, data: {} });
+
+      if (round === 1) {
+        await perSeat(async (seat, buffer) => {
           const prompt = [
             `Question: ${config.question}`,
-            `You are seat ${seat + 1} of ${agentCount}.`,
             "Write your own answer. Do not score anyone.",
           ].join("\n");
-          callCount += 1;
-          const response = await model.complete({
-            phase: "answer",
-            round,
-            seat,
-            question: config.question,
-            prompt,
+          const call = callId("answer", round, seat);
+          const base = { round, phase: "answer" as const, seat, call };
+          const { response, att, completed } = await callModel(
+            buffer,
+            { phase: "answer", round, seat, question: config.question, prompt },
+            1,
+          );
+          const text = response.text.trim();
+          if (!text) {
+            buffer.push({
+              ...base,
+              type: "parse.failed",
+              att,
+              parent: completed,
+              data: { issues: ["empty_answer"] },
+            });
+            throw new CouncilError("empty_answer", `Seat ${seat + 1} returned an empty answer`);
+          }
+          const parsed = buffer.push({
+            ...base,
+            type: "parse.succeeded",
+            att,
+            parent: completed,
+            data: {},
           });
-          return { seat, text: response.text.trim() };
-        }),
-      );
-      for (const answer of answers) {
-        if (!answer.text) {
-          throw new CouncilError("empty_answer", `Seat ${answer.seat + 1} returned an empty answer`);
-        }
-        texts.set(answer.seat, answer.text);
-        emit("call.completed", round, "answer", answer.seat, { phase: "answer" });
-        emit("answer.submitted", round, "answer", answer.seat, { text: answer.text });
-      }
-    } else {
-      const revisions = await Promise.all(
-        seats.map(async (seat) => {
-          const incoming = critiques.get(seat) ?? [];
-          const previousText = texts.get(seat) ?? "";
+          texts.set(seat, text);
+          buffer.push({
+            ...base,
+            type: "answer.submitted",
+            att,
+            parent: parsed - 1,
+            data: { text },
+          });
+        });
+      } else {
+        await perSeat(async (seat, buffer) => {
+          const incoming = critiques.get(seat) as Critique[];
+          const expected = incoming.map((item) => item.fromLabel);
+          const previousText = texts.get(seat) as string;
           const prompt = [
             `Question: ${config.question}`,
             "Your previous answer:",
@@ -161,8 +399,9 @@ export async function runCouncil(
             ...incoming.map((item) => `- ${item.fromLabel} score ${item.score}: ${item.issue}`),
             "Accept, partially accept, or reject each critique with a reason, then revise.",
           ].join("\n");
-          callCount += 1;
-          const response = await model.complete({
+          const call = callId("revise", round, seat);
+          const base = { round, phase: "revise" as const, seat, call };
+          const request: ModelRequest = {
             phase: "revise",
             round,
             seat,
@@ -170,184 +409,246 @@ export async function runCouncil(
             prompt,
             previousText,
             critiques: incoming,
+          };
+          const first = await callModel(buffer, request, 1);
+          let text = first.response.text.trim();
+          let check = checkDecisions(first.response, expected);
+          let last = first;
+          if (check.issues.length > 0) {
+            const failed = buffer.push({
+              ...base,
+              type: "parse.failed",
+              att: first.att,
+              parent: first.completed,
+              data: { issues: check.issues },
+            });
+            buffer.push({
+              ...base,
+              type: "parse.repair",
+              att: first.att + 1,
+              parent: failed - 1,
+              data: { reason: "missing_decisions" },
+            });
+            const reason = listIssues(check.issues);
+            const second = await callModel(
+              buffer,
+              {
+                ...request,
+                prompt: `${prompt}\nYour reply is missing decisions (${reason}). Give accept, partial or reject plus a reason for every critique.`,
+                repair: true,
+                repairReason: reason,
+              },
+              first.att + 1,
+            );
+            last = second;
+            text = second.response.text.trim() || text;
+            const retry = checkDecisions(second.response, expected);
+            const known = new Map<string, CritiqueDecision>();
+            for (const decision of [...check.decisions, ...retry.decisions]) {
+              known.set(decision.targetLabel, decision);
+            }
+            check = {
+              decisions: expected.flatMap((label) => known.get(label) ?? []),
+              issues: expected.filter((label) => !known.has(label)).map((label) => `missing_decision:${label}`),
+            };
+            if (check.issues.length > 0) {
+              buffer.push({
+                ...base,
+                type: "parse.failed",
+                att: second.att,
+                parent: second.completed,
+                data: { issues: check.issues },
+              });
+              throw new CouncilError(
+                "missing_decisions",
+                `Seat ${seat + 1} did not decide on every critique: ${listIssues(check.issues)}`,
+              );
+            }
+          }
+          const parsed = buffer.push({
+            ...base,
+            type: "parse.succeeded",
+            att: last.att,
+            parent: last.completed,
+            data: {},
           });
-          const revised = response.text.trim() || previousText;
-          return { seat, revised, decisions: readDecisions(response) };
-        }),
-      );
-      for (const revision of revisions) {
-        texts.set(revision.seat, revision.revised);
-        emit("call.completed", round, "revise", revision.seat, { phase: "revise" });
-        emit("revision.submitted", round, "revise", revision.seat, {
-          decisions: revision.decisions,
-          text: revision.revised,
+          const revised = text || previousText;
+          texts.set(seat, revised);
+          buffer.push({
+            ...base,
+            type: "revision.submitted",
+            att: last.att,
+            parent: parsed - 1,
+            data: {
+              decisions: check.decisions,
+              text: revised,
+              diffRatio: diffRatio(previousText, revised),
+            },
+          });
         });
       }
-    }
-    emit("phase.completed", round, writing, null, {});
+      emit({ type: "phase.completed", round, phase: writing, seat: null, data: {} });
 
-    const labels = assignLabels(agentCount, mulberry32((config.seed + round * 997) >>> 0));
-    const seatOfLabel = new Map<string, number>();
-    seats.forEach((seat) => seatOfLabel.set(labelAt(labels, seat), seat));
-    emit("phase.started", round, "score", null, {
-      labels: seats.map((seat) => ({ seat, label: labelAt(labels, seat) })),
-    });
+      const labels = assignLabels(agentCount, mulberry32((config.seed + round * 997) >>> 0));
+      const seatOfLabel = new Map<string, number>();
+      seats.forEach((seat) => seatOfLabel.set(labelAt(labels, seat), seat));
+      emit({
+        type: "phase.started",
+        round,
+        phase: "critique",
+        seat: null,
+        data: { labels: seats.map((seat) => ({ seat, label: labelAt(labels, seat) })) },
+      });
 
-    const scored = await Promise.all(
-      seats.map(async (seat) => {
+      const critiqued = await perSeat(async (seat, buffer) => {
+        const ownLabel = labelAt(labels, seat);
         const targets = seats
           .filter((other) => other !== seat)
           .map((other) => ({ seat: other, label: labelAt(labels, other) }));
         const prompt = [
           "Score every other answer from 1 to 10. Do not score yourself.",
-          `Your label is ${labelAt(labels, seat)}.`,
-          ...targets.map((target) => `Label ${target.label}:\n${texts.get(target.seat) ?? ""}`),
+          `Your label is ${ownLabel}.`,
+          ...targets.map((target) => `Label ${target.label}:\n${texts.get(target.seat) as string}`),
           'Reply with a JSON array of {"targetLabel","score","issue"}.',
         ].join("\n");
-        callCount += 1;
-        const response = await model.complete({
-          phase: "score",
-          round,
-          seat,
-          question: config.question,
-          prompt,
-          targets,
-          ownLabel: labelAt(labels, seat),
+        const call = callId("critique", round, seat);
+        const base = { round, phase: "critique" as const, seat, call };
+        const { response, att, completed } = await callModel(
+          buffer,
+          {
+            phase: "critique",
+            round,
+            seat,
+            question: config.question,
+            prompt,
+            targets,
+            ownLabel,
+          },
+          1,
+        );
+        const check = checkScores(
+          response,
+          ownLabel,
+          targets.map((target) => target.label),
+        );
+        const parsed = buffer.push(
+          check.issues.length === 0
+            ? { ...base, type: "parse.succeeded", att, parent: completed, data: {} }
+            : {
+                ...base,
+                type: "parse.failed",
+                att,
+                parent: completed,
+                data: { issues: check.issues },
+              },
+        );
+        buffer.push({
+          ...base,
+          type: "critique.submitted",
+          att,
+          parent: parsed - 1,
+          data: { voterLabel: ownLabel, votes: check.votes },
         });
-        return { seat, response };
-      }),
-    );
+        return { seat, votes: check.votes };
+      });
+      emit({ type: "phase.completed", round, phase: "critique", seat: null, data: {} });
 
-    const votes: Vote[] = [];
-    const nextCritiques = new Map<number, Critique[]>();
-    for (const seat of seats) nextCritiques.set(seat, []);
-    for (const row of scored) {
-      emit("call.completed", round, "score", row.seat, { phase: "score" });
-      for (const vote of readScores(row.response)) {
-        const target = seatOfLabel.get(vote.targetLabel);
-        if (target === undefined) {
-          emit("score.dropped", round, "score", row.seat, {
-            reason: "unknown_label",
-            targetLabel: vote.targetLabel,
+      const votes: Vote[] = [];
+      const nextCritiques = new Map<number, Critique[]>();
+      for (const seat of seats) nextCritiques.set(seat, []);
+      for (const row of critiqued) {
+        for (const vote of row.votes) {
+          const target = seatOfLabel.get(vote.targetLabel) as number;
+          votes.push({ voterSeat: row.seat, targetSeat: target, score: vote.score });
+          nextCritiques.get(target)?.push({
+            fromSeat: row.seat,
+            fromLabel: labelAt(labels, row.seat),
+            score: vote.score,
+            issue: vote.issue || "No specific issue given",
           });
-          continue;
         }
-        if (target === row.seat) {
-          emit("score.dropped", round, "score", row.seat, {
-            reason: "self",
-            targetLabel: vote.targetLabel,
-          });
-          continue;
-        }
-        const score = clampScore(vote.score);
-        if (score === null) {
-          emit("score.dropped", round, "score", row.seat, {
-            reason: "bad_score",
-            targetLabel: vote.targetLabel,
-          });
-          continue;
-        }
-        votes.push({ voterSeat: row.seat, targetSeat: target, score });
-        nextCritiques.get(target)?.push({
-          fromSeat: row.seat,
-          fromLabel: labelAt(labels, row.seat),
-          score,
-          issue: vote.issue || "No specific issue given",
-        });
       }
+      critiques.clear();
+      for (const [seat, list] of nextCritiques) critiques.set(seat, list);
+
+      emit({ type: "phase.started", round, phase: "score", seat: null, data: {} });
+      lastRanking = rankSeats(seats, votes);
+      emit({
+        type: "scores.computed",
+        round,
+        phase: "score",
+        seat: null,
+        data: {
+          round,
+          table: lastRanking,
+          w: kendallW(seats, votes),
+          voteCount: votes.length,
+        },
+      });
+      emit({
+        type: "phase.completed",
+        round,
+        phase: "score",
+        seat: null,
+        data: { survivors: lastRanking.map((row) => row.seat) },
+      });
     }
-    critiques.clear();
-    for (const [seat, list] of nextCritiques) critiques.set(seat, list);
-    lastRanking = rankSeats(seats, votes);
-    emit("scores.computed", round, "score", null, {
-      table: lastRanking,
-      w: kendallW(seats, votes),
-      voteCount: votes.length,
-    });
-    emit("phase.completed", round, "score", null, {
-      survivors: lastRanking.map((row) => row.seat),
-    });
-  }
 
-  const winner = lastRanking[0];
-  if (!winner) throw new CouncilError("ranking", "ranking was empty");
-  const winnerText = texts.get(winner.seat) ?? "";
-  emit("ranking.final", rounds, "score", winner.seat, {
-    ranking: lastRanking,
-    why: whyWinner(winner.seat, winner.median, "en"),
-  });
-
-  let winnerSummary: string | null = null;
-  let summaryUsed = false;
-  if (profile && winnerText.length > limit) {
-    callCount += 1;
-    const first = await model.complete({
-      phase: "summarize",
+    const winner = lastRanking[0] as RankedSeat;
+    const winnerText = texts.get(winner.seat) as string;
+    emit({
+      type: "ranking.final",
       round: rounds,
-      seat: "hakem",
-      question: config.question,
-      prompt: `Shorten this answer. Profile ${profile}.\n${winnerText}`,
-      sourceText: winnerText,
-      hakemProfileId: profile,
-      repair: false,
+      phase: "score",
+      seat: null,
+      data: {
+        ranking: lastRanking,
+        winnerSeat: winner.seat,
+        why: whyWinner(winner.seat, winner.median, "en"),
+      },
     });
-    let gate = summaryFaithful(winnerText, first.text);
-    let chosen = first.text;
-    if (!gate.ok) {
-      callCount += 1;
-      const repair = await model.complete({
-        phase: "summarize",
-        round: rounds,
-        seat: "hakem",
-        question: config.question,
-        prompt: `Repair the summary (${gate.reason ?? "rejected"}).\n${winnerText}`,
-        sourceText: winnerText,
-        hakemProfileId: profile,
-        repair: true,
-        repairReason: gate.reason,
-      });
-      gate = summaryFaithful(winnerText, repair.text);
-      chosen = repair.text;
-    }
-    if (gate.ok) {
-      winnerSummary = chosen;
-      summaryUsed = true;
-      emit("referee.summary.completed", rounds, "summarize", "hakem", {
-        profile,
-        chars: chosen.length,
-      });
-    } else {
-      emit("referee.summary.failed", rounds, "summarize", "hakem", {
-        profile,
-        reason: gate.reason ?? "rejected",
-      });
-    }
-  } else {
-    emit("referee.summary.skipped", rounds, "summarize", "hakem", {
-      reason: profile ? "under_threshold" : "no_model",
+
+    const winnerSummary = await runReferee(winnerText);
+    const summaryUsed = winnerSummary !== null;
+    emit({
+      type: "session.completed",
+      round: rounds,
+      phase: null,
+      seat: null,
+      data: { ranking: lastRanking, winnerSeat: winner.seat, summaryUsed },
     });
+
+    return {
+      sid,
+      winnerSeat: winner.seat,
+      winnerText,
+      winnerSummary,
+      summaryUsed,
+      whyEn: whyWinner(winner.seat, winner.median, "en"),
+      whyTr: whyWinner(winner.seat, winner.median, "tr"),
+      ranking: lastRanking,
+      ordered: lastRanking.map((row) => ({
+        seat: row.seat,
+        text: texts.get(row.seat) as string,
+        median: row.median,
+        borda: row.borda,
+      })),
+      events: log.events,
+      callCount,
+    };
+  } catch (error) {
+    const failure =
+      error instanceof CouncilError
+        ? error
+        : new CouncilError("internal", messageOf(error));
+    emit({
+      type: "session.failed",
+      round: null,
+      phase: null,
+      seat: null,
+      data: { code: failure.code, message: failure.message },
+    });
+    failure.events = log.events;
+    throw failure;
   }
-
-  emit("session.completed", rounds, null, winner.seat, {
-    winnerSeat: winner.seat,
-    summaryUsed,
-  });
-
-  return {
-    winnerSeat: winner.seat,
-    winnerText,
-    winnerSummary,
-    summaryUsed,
-    whyEn: whyWinner(winner.seat, winner.median, "en"),
-    whyTr: whyWinner(winner.seat, winner.median, "tr"),
-    ranking: lastRanking,
-    ordered: lastRanking.map((row) => ({
-      seat: row.seat,
-      text: texts.get(row.seat) ?? "",
-      median: row.median,
-      borda: row.borda,
-    })),
-    events,
-    callCount,
-  };
 }

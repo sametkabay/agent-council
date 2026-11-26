@@ -15,9 +15,9 @@ export function median(values: readonly number[]): number {
   if (values.length === 0) return 0;
   const sorted = [...values].sort((a, b) => a - b);
   const mid = Math.floor(sorted.length / 2);
-  if (sorted.length % 2 === 1) return sorted[mid] ?? 0;
-  const left = sorted[mid - 1] ?? 0;
-  const right = sorted[mid] ?? 0;
+  if (sorted.length % 2 === 1) return sorted[mid] as number;
+  const left = sorted[mid - 1] as number;
+  const right = sorted[mid] as number;
   return (left + right) / 2;
 }
 
@@ -42,16 +42,16 @@ export function rankSeats(seats: readonly number[], votes: readonly Vote[]): Ran
       (a, b) => b.score - a.score || a.targetSeat - b.targetSeat,
     );
     sorted.forEach((vote, index) => {
-      const current = borda.get(vote.targetSeat) ?? 0;
+      const current = borda.get(vote.targetSeat) as number;
       borda.set(vote.targetSeat, current + (sorted.length - 1 - index));
     });
   }
   const ranked = seats.map((seat) => {
-    const seatScores = scores.get(seat) ?? [];
+    const seatScores = scores.get(seat) as number[];
     return {
       seat,
       median: median(seatScores),
-      borda: borda.get(seat) ?? 0,
+      borda: borda.get(seat) as number,
       votes: seatScores.length,
     };
   });
@@ -88,7 +88,7 @@ export function kendallW(seats: readonly number[], votes: readonly Vote[]): numb
     sorted.forEach((vote, index) => ranks.set(vote.targetSeat, index + 1));
     for (const seat of seats) {
       const rank = ranks.get(seat) ?? (n + 1) / 2;
-      rankSums.set(seat, (rankSums.get(seat) ?? 0) + rank);
+      rankSums.set(seat, (rankSums.get(seat) as number) + rank);
     }
   }
   const total = [...rankSums.values()].reduce((sum, value) => sum + value, 0);
@@ -98,6 +98,5 @@ export function kendallW(seats: readonly number[], votes: readonly Vote[]): numb
     dispersion += (value - average) ** 2;
   }
   const denom = (m * m * (n ** 3 - n)) / 12;
-  if (denom === 0) return null;
   return dispersion / denom;
 }

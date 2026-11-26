@@ -8,7 +8,11 @@ export const LIMITS = {
   summarizeOverChars: 2400,
 } as const;
 
-export type Phase = "answer" | "revise" | "score" | "summarize";
+/** Phases that call a model. One call id is `<phase>.<round>.<seat>`. */
+export type Phase = "answer" | "critique" | "revise" | "referee";
+
+/** Phases an event can belong to. `score` is code-only (tally), it never calls a model. */
+export type EventPhase = Phase | "score";
 
 export type Verdict = "accept" | "partial" | "reject";
 
@@ -62,21 +66,69 @@ export interface ModelClient {
   complete(request: ModelRequest): Promise<ModelResponse>;
 }
 
+export type EventClass = "core" | "trace";
+export type EventLevel = "debug" | "info" | "warn" | "error";
+
+/** M1 catalog (analiz §8.2). `call.delta|raw|stderr` are reserved trace types; M1 does not emit them. */
+export type EventType =
+  | "session.created"
+  | "session.started"
+  | "session.completed"
+  | "session.failed"
+  | "phase.started"
+  | "phase.completed"
+  | "call.started"
+  | "call.completed"
+  | "call.failed"
+  | "call.retry"
+  | "call.delta"
+  | "call.raw"
+  | "call.stderr"
+  | "parse.succeeded"
+  | "parse.failed"
+  | "parse.repair"
+  | "answer.submitted"
+  | "critique.submitted"
+  | "revision.submitted"
+  | "scores.computed"
+  | "ranking.final"
+  | "referee.summary.started"
+  | "referee.summary.completed"
+  | "referee.summary.failed"
+  | "referee.summary.skipped"
+  | "log";
+
+/** Event envelope v1 (analiz §8.1). `seq` is the only source of order. */
 export interface CouncilEvent {
   v: 1;
+  /** Session id (ULID). */
+  sid: string;
   seq: number;
+  /** Wall clock, epoch ms. */
+  ts: number;
+  /** Monotonic ms since the session started. */
   t: number;
-  type: string;
+  type: EventType;
+  cls: EventClass;
+  lvl: EventLevel;
   round: number | null;
-  phase: Phase | null;
+  phase: EventPhase | null;
   seat: number | "hakem" | null;
+  /** `<phase>.<round>.<seat>` for events that belong to one model call. */
+  call: string | null;
+  /** Attempt number of that call (retries and parse repairs count). */
+  att: number | null;
+  /** `seq` of the event that caused this one. */
+  parent: number | null;
   data: Record<string, unknown>;
 }
 
 export interface CouncilConfig {
   question: string;
-  agentCount: number;
-  rounds: number;
+  /** 2–6, default 3. */
+  agentCount?: number;
+  /** 2–4, default 2. */
+  rounds?: number;
   seed: number;
   /** User-selected referee profile. `null` means no summary. There is no default model. */
   hakemProfileId: string | null;

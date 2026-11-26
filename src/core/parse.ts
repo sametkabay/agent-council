@@ -11,8 +11,7 @@ function parseArray(text: string): unknown[] {
   const match = text.match(/\[[\s\S]*\]/);
   if (!match) return [];
   try {
-    const parsed: unknown = JSON.parse(match[0]);
-    return Array.isArray(parsed) ? parsed : [];
+    return JSON.parse(match[0]) as unknown[];
   } catch {
     return [];
   }
@@ -79,4 +78,66 @@ function decisionsFromText(text: string): CritiqueDecision[] {
     });
   }
   return decisions;
+}
+
+export interface DecisionCheck {
+  /** One decision per expected label, in the order the critiques arrived. */
+  decisions: CritiqueDecision[];
+  issues: string[];
+}
+
+/** Every critique needs accept|partial|reject plus a reason. Anything missing is an issue. */
+export function checkDecisions(
+  response: ModelResponse,
+  expectedLabels: readonly string[],
+): DecisionCheck {
+  const byLabel = new Map<string, CritiqueDecision>();
+  for (const decision of readDecisions(response)) {
+    if (!byLabel.has(decision.targetLabel)) byLabel.set(decision.targetLabel, decision);
+  }
+  const decisions: CritiqueDecision[] = [];
+  const issues: string[] = [];
+  for (const label of expectedLabels) {
+    const found = byLabel.get(label);
+    if (found) decisions.push(found);
+    else issues.push(`missing_decision:${label}`);
+  }
+  return { decisions, issues };
+}
+
+export interface ScoreCheck {
+  votes: ScoreVote[];
+  issues: string[];
+}
+
+/** Keeps valid votes for other labels. Self, unknown, duplicate and non-finite rows become issues. */
+export function checkScores(
+  response: ModelResponse,
+  ownLabel: string,
+  targetLabels: readonly string[],
+): ScoreCheck {
+  const votes: ScoreVote[] = [];
+  const issues: string[] = [];
+  const seen = new Set<string>();
+  for (const vote of readScores(response)) {
+    if (vote.targetLabel === ownLabel) {
+      issues.push(`self:${vote.targetLabel}`);
+    } else if (!targetLabels.includes(vote.targetLabel)) {
+      issues.push(`unknown_label:${vote.targetLabel}`);
+    } else if (seen.has(vote.targetLabel)) {
+      issues.push(`duplicate:${vote.targetLabel}`);
+    } else {
+      const score = clampScore(vote.score);
+      if (score === null) {
+        issues.push(`bad_score:${vote.targetLabel}`);
+      } else {
+        seen.add(vote.targetLabel);
+        votes.push({ targetLabel: vote.targetLabel, score, issue: vote.issue });
+      }
+    }
+  }
+  for (const label of targetLabels) {
+    if (!seen.has(label)) issues.push(`missing_score:${label}`);
+  }
+  return { votes, issues };
 }
