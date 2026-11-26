@@ -6,7 +6,7 @@ import { classOf, createUlid, levelOf } from "./events.ts";
 import { checkDecisions, checkScores, clampScore, readDecisions, readScores } from "./parse.ts";
 import { assignLabels, labelAt, mulberry32, shuffle } from "./prng.ts";
 import { kendallW, median, rankSeats } from "./rank.ts";
-import { exportNdjson, redactText } from "./redact.ts";
+import { exportNdjson, MIN_SECRET_LENGTH, redactText, redactValue } from "./redact.ts";
 import type { CouncilEvent } from "./types.ts";
 import { numbersIn, summaryFaithful, whyWinner } from "./why.ts";
 
@@ -192,6 +192,51 @@ describe("events and diff", () => {
     expect(diffRatio(`start ${left} end`, `start ${right} end`)).toBeCloseTo(1 - 2 / 5004, 3);
     const shuffled = [...left.split(" ")].reverse().join(" ");
     expect(diffRatio(left, shuffled)).toBeLessThan(0.01);
+  });
+});
+
+describe("redactValue keys and threshold (AGE-24)", () => {
+  const KEY = "plain-vault-key-1234567890";
+
+  it("scrubs object key names, not only values", () => {
+    const out = redactValue({ [KEY]: 1, nested: { [`x ${KEY}`]: "ok" } }, [KEY]) as Record<string, unknown>;
+    const dump = JSON.stringify(out);
+    expect(dump).not.toContain(KEY);
+    expect(out["[REDACTED]"]).toBe(1);
+    expect(dump).toContain("x [REDACTED]");
+  });
+
+  it("masks the whole value of a credential-named field, whatever it looks like", () => {
+    const out = redactValue(
+      {
+        apiKey: "hunter2",
+        headers: { Authorization: "Basic dXNlcjpwYXNz", "x-api-key": "short" },
+        password: "pw",
+        token: "",
+        maxTokens: 512,
+        tokens: "not a credential name",
+        usage: { totalTokens: 9 },
+      },
+      [],
+    );
+    expect(out).toEqual({
+      apiKey: "[REDACTED]",
+      headers: { Authorization: "[REDACTED]", "x-api-key": "[REDACTED]" },
+      password: "[REDACTED]",
+      token: "",
+      maxTokens: 512,
+      tokens: "not a credential name",
+      usage: { totalTokens: 9 },
+    });
+  });
+
+  it("replaces caller secrets of at least MIN_SECRET_LENGTH chars verbatim, shorter ones never", () => {
+    expect(MIN_SECRET_LENGTH).toBe(8);
+    expect(redactText("the cat sat", ["cat"])).toBe("the cat sat");
+    expect(redactText("a 1234567 b", ["1234567"])).toBe("a 1234567 b");
+    expect(redactText("a 12345678 b", ["12345678"])).toBe("a [REDACTED] b");
+    // Known key shapes are caught by pattern whatever the caller passed.
+    expect(redactText("k sk-ant-x", [])).toBe("k [REDACTED]");
   });
 });
 

@@ -1,5 +1,5 @@
 import * as v from "valibot";
-import { redactText } from "./redact.ts";
+import { redactText, SECRET_KEY } from "./redact.ts";
 import type { CouncilConfig } from "./types.ts";
 import { LIMITS } from "./types.ts";
 
@@ -60,7 +60,8 @@ export const ConfigSchema = v.strictObject({
 export type CouncilProfile = v.InferOutput<typeof ProfileSchema>;
 export type CouncilProfileConfig = v.InferOutput<typeof ConfigSchema>;
 
-const SECRET_FIELD = /^(?:api[-_]?key|apikey|token|secret|password|passwd|authorization|bearer)$/i;
+/** Same key-name list `redactValue` masks. */
+const SECRET_FIELD = SECRET_KEY;
 
 /** Secrets never live in a config (analiz §5.5). Finds a field by name or a value that looks like a key. */
 export function findSecret(raw: unknown, path = "config"): string | null {

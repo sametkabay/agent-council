@@ -12,10 +12,14 @@ import type {
   ModelRequest,
   ModelResponse,
   Phase,
+  ScoreVote,
 } from "./types.ts";
 import { LIMITS } from "./types.ts";
 import { summaryPrompt, summaryRepairPrompt } from "./summary.ts";
 import { summaryFaithful, whyWinner, type SummaryRejection } from "./why.ts";
+
+/** Seats with at least one valid vote a round needs before it can be ranked. */
+export const QUORUM = 2;
 
 export class CouncilError extends Error {
   readonly code: string;
@@ -181,13 +185,15 @@ export async function runCouncil(
         data: { prompt: request.prompt, repair: request.repair === true },
       });
       callCount += 1;
+      const startedAt = clock.monotonic();
+      const latency = () => Math.max(0, Math.round(clock.monotonic() - startedAt));
       try {
         const response = await model.complete(request);
         const completed = buffer.push({
           ...base,
           type: "call.completed",
           parent: started - 1,
-          data: { chars: response.text.length },
+          data: { chars: response.text.length, latencyMs: latency() },
         });
         return { response, att, completed: completed - 1 };
       } catch (error) {
@@ -196,7 +202,7 @@ export async function runCouncil(
           ...base,
           type: "call.failed",
           parent: started - 1,
-          data: { class: "error", message },
+          data: { class: "error", message, latencyMs: latency() },
         });
         if (att - firstAttempt >= maxRetries) {
           throw new CouncilError("call_failed", `${call} failed: ${message}`);
@@ -520,39 +526,75 @@ export async function runCouncil(
         ].join("\n");
         const call = callId("critique", round, seat);
         const base = { round, phase: "critique" as const, seat, call };
-        const { response, att, completed } = await callModel(
-          buffer,
-          {
-            phase: "critique",
-            round,
-            seat,
-            question: config.question,
-            prompt,
-            targets,
-            ownLabel,
-          },
-          1,
-        );
-        const check = checkScores(
-          response,
+        const targetLabels = targets.map((target) => target.label);
+        const request: ModelRequest = {
+          phase: "critique",
+          round,
+          seat,
+          question: config.question,
+          prompt,
+          targets,
           ownLabel,
-          targets.map((target) => target.label),
-        );
+        };
+        let last = await callModel(buffer, request, 1);
+        let check = checkScores(last.response, ownLabel, targetLabels);
+        if (check.issues.length > 0) {
+          // One repair (analysis §12). Valid votes from the first reply are kept; the repair
+          // only fills labels that are still missing. What is still invalid after it is dropped.
+          const failed = buffer.push({
+            ...base,
+            type: "parse.failed",
+            att: last.att,
+            parent: last.completed,
+            data: { issues: check.issues },
+          });
+          buffer.push({
+            ...base,
+            type: "parse.repair",
+            att: last.att + 1,
+            parent: failed - 1,
+            data: { reason: "invalid_scores" },
+          });
+          const reason = listIssues(check.issues);
+          last = await callModel(
+            buffer,
+            {
+              ...request,
+              prompt: `${prompt}\nYour reply had invalid scores (${reason}). Give exactly one score from 1 to 10 plus an issue for every other label, and none for your own.`,
+              repair: true,
+              repairReason: reason,
+            },
+            last.att + 1,
+          );
+          const retry = checkScores(last.response, ownLabel, targetLabels);
+          const known = new Map<string, ScoreVote>();
+          for (const vote of [...check.votes, ...retry.votes]) {
+            if (!known.has(vote.targetLabel)) known.set(vote.targetLabel, vote);
+          }
+          const missing = targetLabels.filter((label) => !known.has(label));
+          check = {
+            votes: targetLabels.flatMap((label) => known.get(label) ?? []),
+            issues: [
+              ...retry.issues.filter((issue) => !issue.startsWith("missing_score:")),
+              ...missing.map((label) => `missing_score:${label}`),
+            ],
+          };
+        }
         const parsed = buffer.push(
           check.issues.length === 0
-            ? { ...base, type: "parse.succeeded", att, parent: completed, data: {} }
+            ? { ...base, type: "parse.succeeded", att: last.att, parent: last.completed, data: {} }
             : {
                 ...base,
                 type: "parse.failed",
-                att,
-                parent: completed,
+                att: last.att,
+                parent: last.completed,
                 data: { issues: check.issues },
               },
         );
         buffer.push({
           ...base,
           type: "critique.submitted",
-          att,
+          att: last.att,
           parent: parsed - 1,
           data: { voterLabel: ownLabel, votes: check.votes },
         });
@@ -577,6 +619,16 @@ export async function runCouncil(
       }
       critiques.clear();
       for (const [seat, list] of nextCritiques) critiques.set(seat, list);
+
+      // Quorum: a ranking needs valid votes from at least two seats. Without it every median is
+      // 0 and the order would silently fall back to seat number.
+      const voters = critiqued.filter((row) => row.votes.length > 0).length;
+      if (voters < QUORUM) {
+        throw new CouncilError(
+          "no_quorum",
+          `Round ${round}: only ${voters} of ${agentCount} seats gave valid scores; at least ${QUORUM} are needed`,
+        );
+      }
 
       emit({ type: "phase.started", round, phase: "score", seat: null, data: {} });
       lastRanking = rankSeats(seats, votes);

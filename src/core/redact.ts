@@ -19,12 +19,27 @@ function homeDir(): string | null {
   return home;
 }
 
+/**
+ * Shortest caller-supplied secret that is replaced verbatim. Real provider keys are far longer;
+ * a shorter string (an empty vault slot, a test value, `"sk"`) would rewrite ordinary words in
+ * prompts and answers. Known key shapes are still caught by `SECRET_PATTERNS` at any length.
+ */
+export const MIN_SECRET_LENGTH = 8;
+
+/**
+ * Key names whose value is a credential, whatever it looks like. Their string values are masked
+ * as a whole (analysis §8.4: key names outside the allowlist). Numbers and booleans stay, so a
+ * `maxTokens`-style count is never caught: the match is on the whole name.
+ */
+export const SECRET_KEY =
+  /^(?:x-)?(?:api[-_]?key|apikey|access[-_]?token|refresh[-_]?token|id[-_]?token|token|secret|client[-_]?secret|password|passwd|passphrase|authorization|bearer|cookie|set-cookie|private[-_]?key)$/i;
+
 export function redactText(input: string, secrets: readonly string[] = []): string {
   let out = input;
   const home = homeDir();
   if (home) out = out.split(home).join("~");
   for (const secret of secrets) {
-    if (secret.length >= 8) out = out.split(secret).join("[REDACTED]");
+    if (secret.length >= MIN_SECRET_LENGTH) out = out.split(secret).join("[REDACTED]");
   }
   for (const pattern of SECRET_PATTERNS) {
     out = out.replace(pattern, "[REDACTED]");
@@ -33,7 +48,10 @@ export function redactText(input: string, secrets: readonly string[] = []): stri
   return out;
 }
 
-/** Redacts every string inside a JSON-like value (config, documents). */
+/**
+ * Redacts every string inside a JSON-like value (config, documents, events): values, object key
+ * names too (a key can carry a secret), and the whole value of any `SECRET_KEY` field.
+ */
 export function redactValue(value: unknown, secrets: readonly string[]): unknown {
   if (typeof value === "string") return redactText(value, secrets);
   if (typeof value === "number" || typeof value === "boolean" || value === null) {
@@ -43,7 +61,8 @@ export function redactValue(value: unknown, secrets: readonly string[]): unknown
   if (typeof value === "object") {
     const out: Record<string, unknown> = {};
     for (const [key, item] of Object.entries(value)) {
-      out[key] = redactValue(item, secrets);
+      const masked = SECRET_KEY.test(key) && typeof item === "string" && item !== "";
+      out[redactText(key, secrets)] = masked ? "[REDACTED]" : redactValue(item, secrets);
     }
     return out;
   }
