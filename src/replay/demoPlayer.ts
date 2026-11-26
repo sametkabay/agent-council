@@ -39,3 +39,14 @@ export async function playDemoRecording(raw: unknown, options: DemoPlayOptions =
   });
   return playback;
 }
+
+/**
+ * Names for the seats of a recorded demo. A recording made with `cursor-agent <model>` shows that
+ * model on every seat. Any other recording has no model name to show, so it returns `null`.
+ */
+export function recordedNames(generatedWith: string, count: number): { seats: string[]; referee: string } | null {
+  const match = /^cursor-agent\s+(\S+)$/.exec(generatedWith.trim());
+  const model = match?.[1];
+  if (model === undefined) return null;
+  return { seats: Array.from({ length: count }, (_, seat) => `${model} #${seat + 1}`), referee: model };
+}

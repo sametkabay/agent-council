@@ -1,15 +1,15 @@
 {
   "kind": "agent-council/demo-session",
   "v": 1,
-  "generatedWith": "mock model, seed 7, 3 seats, 2 rounds, one retried call, one parse repair",
-  "note": "Played from this file only: the replay never calls a provider. Replace it with a recording from a cheap Claude or Cursor model.",
+  "generatedWith": "cursor-agent composer-2.5",
+  "note": "Recorded once with the local cursor-agent CLI (composer-2.5): 3 seats, 2 rounds. Played from this file only: the replay never calls a provider.",
   "events": [
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
       "seq": 1,
-      "ts": 1700000000040,
-      "t": 260,
+      "ts": 1795728891492,
+      "t": 0,
       "type": "session.created",
       "cls": "core",
       "lvl": "info",
@@ -24,7 +24,7 @@
           "agentCount": 3,
           "rounds": 2,
           "hakemProfileId": "demo-referee",
-          "summarizeOverChars": 60
+          "summarizeOverChars": 400
         },
         "question": "Should a small team try a four-day work week?",
         "seed": 7
@@ -32,10 +32,10 @@
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
       "seq": 2,
-      "ts": 1700000000080,
-      "t": 520,
+      "ts": 1795728891492,
+      "t": 0,
       "type": "session.started",
       "cls": "core",
       "lvl": "info",
@@ -49,10 +49,10 @@
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
       "seq": 3,
-      "ts": 1700000000120,
-      "t": 780,
+      "ts": 1795728891492,
+      "t": 0,
       "type": "phase.started",
       "cls": "core",
       "lvl": "info",
@@ -66,10 +66,10 @@
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
       "seq": 4,
-      "ts": 1700000000160,
-      "t": 1040,
+      "ts": 1795728901955,
+      "t": 10463,
       "type": "call.started",
       "cls": "core",
       "lvl": "info",
@@ -86,10 +86,10 @@
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
       "seq": 5,
-      "ts": 1700000000200,
-      "t": 1300,
+      "ts": 1795728901955,
+      "t": 10463,
       "type": "call.completed",
       "cls": "core",
       "lvl": "info",
@@ -100,15 +100,15 @@
       "att": 1,
       "parent": 4,
       "data": {
-        "chars": 78
+        "chars": 748
       }
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
       "seq": 6,
-      "ts": 1700000000240,
-      "t": 1560,
+      "ts": 1795728901955,
+      "t": 10463,
       "type": "parse.succeeded",
       "cls": "core",
       "lvl": "info",
@@ -122,10 +122,10 @@
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
       "seq": 7,
-      "ts": 1700000000280,
-      "t": 1820,
+      "ts": 1795728901955,
+      "t": 10463,
       "type": "answer.submitted",
       "cls": "core",
       "lvl": "info",
@@ -136,15 +136,15 @@
       "att": 1,
       "parent": 6,
       "data": {
-        "text": "Answer birch in round 1, seed 7. Should a small team try a four-day work week?"
+        "text": "## Should a small team try a four-day work week?\n\n**Yes, often worth a time-boxed trial** — if output is measured by outcomes, not hours.\n\n**Pros:** Stronger retention and recruiting, less burnout, sharper focus on high-value work. Many teams hold or improve productivity when they cut meetings and scope creep.\n\n**Risks:** Coverage gaps (support, deadlines), client expectations, uneven load across roles.\n\n**Practical approach:** Run a **90-day pilot** with clear KPIs (delivery, quality, customer SLA). Pick a model (e.g. four×10, or five days at 80% pay for 100% output). Document handoffs. Review with the team and adjust.\n\n**Bottom line:** Small teams can experiment cheaply; a structured pilot beats a permanent policy change on faith alone."
       }
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
       "seq": 8,
-      "ts": 1700000000320,
-      "t": 2080,
+      "ts": 1795728901955,
+      "t": 10463,
       "type": "call.started",
       "cls": "core",
       "lvl": "info",
@@ -161,10 +161,10 @@
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
       "seq": 9,
-      "ts": 1700000000360,
-      "t": 2340,
+      "ts": 1795728901955,
+      "t": 10463,
       "type": "call.completed",
       "cls": "core",
       "lvl": "info",
@@ -175,15 +175,15 @@
       "att": 1,
       "parent": 8,
       "data": {
-        "chars": 78
+        "chars": 893
       }
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
       "seq": 10,
-      "ts": 1700000000400,
-      "t": 2600,
+      "ts": 1795728901955,
+      "t": 10463,
       "type": "parse.succeeded",
       "cls": "core",
       "lvl": "info",
@@ -197,10 +197,10 @@
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
       "seq": 11,
-      "ts": 1700000000440,
-      "t": 2860,
+      "ts": 1795728901955,
+      "t": 10463,
       "type": "answer.submitted",
       "cls": "core",
       "lvl": "info",
@@ -211,15 +211,15 @@
       "att": 1,
       "parent": 10,
       "data": {
-        "text": "Answer cedar in round 1, seed 7. Should a small team try a four-day work week?"
+        "text": "**Four-day week for a small team**\n\nFor many small teams, a **time-boxed pilot** (e.g. 8–12 weeks) is reasonable if you define success up front: output, customer SLAs, and team wellbeing.\n\n**Pros:** Stronger retention and hiring, fewer burnout-related drops in quality, and forced focus on what actually matters.\n\n**Cons:** Coverage gaps if you serve customers five days; uneven workload if roles don’t compress well; risk of “four days paid, five days worked” without clear norms.\n\n**Fit:** Works better with async-friendly work, documented handoffs, and measurable outcomes than with always-on support or heavy meeting culture.\n\n**Recommendation:** Try it as an experiment with explicit boundaries (core hours, on-call rotation, “no-meeting” day), compare baseline metrics before/after, and keep a revert plan. Skip a permanent switch until the pilot proves service and delivery hold steady."
       }
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
       "seq": 12,
-      "ts": 1700000000480,
-      "t": 3120,
+      "ts": 1795728901955,
+      "t": 10463,
       "type": "call.started",
       "cls": "core",
       "lvl": "info",
@@ -236,10 +236,10 @@
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
       "seq": 13,
-      "ts": 1700000000520,
-      "t": 3380,
+      "ts": 1795728901955,
+      "t": 10463,
       "type": "call.completed",
       "cls": "core",
       "lvl": "info",
@@ -250,15 +250,15 @@
       "att": 1,
       "parent": 12,
       "data": {
-        "chars": 77
+        "chars": 705
       }
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
       "seq": 14,
-      "ts": 1700000000560,
-      "t": 3640,
+      "ts": 1795728901955,
+      "t": 10463,
       "type": "parse.succeeded",
       "cls": "core",
       "lvl": "info",
@@ -272,10 +272,10 @@
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
       "seq": 15,
-      "ts": 1700000000600,
-      "t": 3900,
+      "ts": 1795728901955,
+      "t": 10463,
       "type": "answer.submitted",
       "cls": "core",
       "lvl": "info",
@@ -286,15 +286,15 @@
       "att": 1,
       "parent": 14,
       "data": {
-        "text": "Answer dune in round 1, seed 7. Should a small team try a four-day work week?"
+        "text": "## Four-day work week (small team)\n\n**Verdict:** Worth a time-boxed trial if the team can protect focus and delivery.\n\n**Pros:** Better retention and recruiting, less burnout, often similar output when meetings and context-switching are trimmed.\n\n**Risks:** Coverage gaps with customers or on-call duties; “compressed” weeks that feel like four long days instead of four normal ones.\n\n**Prerequisites:** Clear definition of “done” for the week, async norms, and explicit handoffs for Fridays off.\n\n**Recommendation:** Run a **8–12 week pilot** with measurable goals (throughput, incidents, satisfaction), not an open-ended policy change. If metrics hold or improve, keep it; if not, revert without stigma."
       }
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
       "seq": 16,
-      "ts": 1700000000640,
-      "t": 4160,
+      "ts": 1795728901955,
+      "t": 10463,
       "type": "phase.completed",
       "cls": "core",
       "lvl": "info",
@@ -308,10 +308,10 @@
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
       "seq": 17,
-      "ts": 1700000000680,
-      "t": 4420,
+      "ts": 1795728901955,
+      "t": 10463,
       "type": "phase.started",
       "cls": "core",
       "lvl": "info",
@@ -340,10 +340,10 @@
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
       "seq": 18,
-      "ts": 1700000000720,
-      "t": 4680,
+      "ts": 1795728912707,
+      "t": 21215,
       "type": "call.started",
       "cls": "core",
       "lvl": "info",
@@ -354,19 +354,19 @@
       "att": 1,
       "parent": null,
       "data": {
-        "prompt": "Score every other answer from 1 to 10. Do not score yourself.\nYour label is B.\nLabel C:\nAnswer cedar in round 1, seed 7. Should a small team try a four-day work week?\nLabel A:\nAnswer dune in round 1, seed 7. Should a small team try a four-day work week?\nReply with a JSON array of {\"targetLabel\",\"score\",\"issue\"}.",
+        "prompt": "Score every other answer from 1 to 10. Do not score yourself.\nYour label is B.\nLabel C:\n**Four-day week for a small team**\n\nFor many small teams, a **time-boxed pilot** (e.g. 8–12 weeks) is reasonable if you define success up front: output, customer SLAs, and team wellbeing.\n\n**Pros:** Stronger retention and hiring, fewer burnout-related drops in quality, and forced focus on what actually matters.\n\n**Cons:** Coverage gaps if you serve customers five days; uneven workload if roles don’t compress well; risk of “four days paid, five days worked” without clear norms.\n\n**Fit:** Works better with async-friendly work, documented handoffs, and measurable outcomes than with always-on support or heavy meeting culture.\n\n**Recommendation:** Try it as an experiment with explicit boundaries (core hours, on-call rotation, “no-meeting” day), compare baseline metrics before/after, and keep a revert plan. Skip a permanent switch until the pilot proves service and delivery hold steady.\nLabel A:\n## Four-day work week (small team)\n\n**Verdict:** Worth a time-boxed trial if the team can protect focus and delivery.\n\n**Pros:** Better retention and recruiting, less burnout, often similar output when meetings and context-switching are trimmed.\n\n**Risks:** Coverage gaps with customers or on-call duties; “compressed” weeks that feel like four long days instead of four normal ones.\n\n**Prerequisites:** Clear definition of “done” for the week, async norms, and explicit handoffs for Fridays off.\n\n**Recommendation:** Run a **8–12 week pilot** with measurable goals (throughput, incidents, satisfaction), not an open-ended policy change. If metrics hold or improve, keep it; if not, revert without stigma.\nReply with a JSON array of {\"targetLabel\",\"score\",\"issue\"}.",
         "repair": false
       }
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
       "seq": 19,
-      "ts": 1700000000760,
-      "t": 4940,
-      "type": "call.failed",
+      "ts": 1795728912707,
+      "t": 21215,
+      "type": "call.completed",
       "cls": "core",
-      "lvl": "error",
+      "lvl": "info",
       "round": 1,
       "phase": "critique",
       "seat": 0,
@@ -374,91 +374,32 @@
       "att": 1,
       "parent": 18,
       "data": {
-        "class": "error",
-        "message": "simulated provider timeout"
+        "chars": 321
       }
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
       "seq": 20,
-      "ts": 1700000000800,
-      "t": 5200,
-      "type": "call.retry",
+      "ts": 1795728912707,
+      "t": 21215,
+      "type": "parse.succeeded",
       "cls": "core",
-      "lvl": "warn",
+      "lvl": "info",
       "round": 1,
       "phase": "critique",
       "seat": 0,
       "call": "critique.1.0",
       "att": 1,
       "parent": 19,
-      "data": {
-        "next": 2
-      }
-    },
-    {
-      "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
-      "seq": 21,
-      "ts": 1700000000840,
-      "t": 5460,
-      "type": "call.started",
-      "cls": "core",
-      "lvl": "info",
-      "round": 1,
-      "phase": "critique",
-      "seat": 0,
-      "call": "critique.1.0",
-      "att": 2,
-      "parent": null,
-      "data": {
-        "prompt": "Score every other answer from 1 to 10. Do not score yourself.\nYour label is B.\nLabel C:\nAnswer cedar in round 1, seed 7. Should a small team try a four-day work week?\nLabel A:\nAnswer dune in round 1, seed 7. Should a small team try a four-day work week?\nReply with a JSON array of {\"targetLabel\",\"score\",\"issue\"}.",
-        "repair": false
-      }
-    },
-    {
-      "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
-      "seq": 22,
-      "ts": 1700000000880,
-      "t": 5720,
-      "type": "call.completed",
-      "cls": "core",
-      "lvl": "info",
-      "round": 1,
-      "phase": "critique",
-      "seat": 0,
-      "call": "critique.1.0",
-      "att": 2,
-      "parent": 21,
-      "data": {
-        "chars": 124
-      }
-    },
-    {
-      "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
-      "seq": 23,
-      "ts": 1700000000920,
-      "t": 5980,
-      "type": "parse.succeeded",
-      "cls": "core",
-      "lvl": "info",
-      "round": 1,
-      "phase": "critique",
-      "seat": 0,
-      "call": "critique.1.0",
-      "att": 2,
-      "parent": 22,
       "data": {}
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
-      "seq": 24,
-      "ts": 1700000000960,
-      "t": 6240,
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
+      "seq": 21,
+      "ts": 1795728912707,
+      "t": 21215,
       "type": "critique.submitted",
       "cls": "core",
       "lvl": "info",
@@ -466,30 +407,30 @@
       "phase": "critique",
       "seat": 0,
       "call": "critique.1.0",
-      "att": 2,
-      "parent": 23,
+      "att": 1,
+      "parent": 20,
       "data": {
         "voterLabel": "B",
         "votes": [
           {
-            "targetLabel": "C",
-            "score": 10,
-            "issue": "Clarify claim 1 on C"
+            "targetLabel": "A",
+            "score": 8,
+            "issue": "Solid pilot framing but light on when it fits (async vs always-on) and explicit ops boundaries like core hours and on-meeting day."
           },
           {
-            "targetLabel": "A",
-            "score": 7,
-            "issue": "Clarify claim 2 on A"
+            "targetLabel": "C",
+            "score": 9,
+            "issue": "Most complete on risks, fit, and guardrails; slightly wordy and repeats pilot-before-permanent point."
           }
         ]
       }
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
-      "seq": 25,
-      "ts": 1700000001000,
-      "t": 6500,
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
+      "seq": 22,
+      "ts": 1795728912707,
+      "t": 21215,
       "type": "call.started",
       "cls": "core",
       "lvl": "info",
@@ -500,16 +441,16 @@
       "att": 1,
       "parent": null,
       "data": {
-        "prompt": "Score every other answer from 1 to 10. Do not score yourself.\nYour label is C.\nLabel B:\nAnswer birch in round 1, seed 7. Should a small team try a four-day work week?\nLabel A:\nAnswer dune in round 1, seed 7. Should a small team try a four-day work week?\nReply with a JSON array of {\"targetLabel\",\"score\",\"issue\"}.",
+        "prompt": "Score every other answer from 1 to 10. Do not score yourself.\nYour label is C.\nLabel B:\n## Should a small team try a four-day work week?\n\n**Yes, often worth a time-boxed trial** — if output is measured by outcomes, not hours.\n\n**Pros:** Stronger retention and recruiting, less burnout, sharper focus on high-value work. Many teams hold or improve productivity when they cut meetings and scope creep.\n\n**Risks:** Coverage gaps (support, deadlines), client expectations, uneven load across roles.\n\n**Practical approach:** Run a **90-day pilot** with clear KPIs (delivery, quality, customer SLA). Pick a model (e.g. four×10, or five days at 80% pay for 100% output). Document handoffs. Review with the team and adjust.\n\n**Bottom line:** Small teams can experiment cheaply; a structured pilot beats a permanent policy change on faith alone.\nLabel A:\n## Four-day work week (small team)\n\n**Verdict:** Worth a time-boxed trial if the team can protect focus and delivery.\n\n**Pros:** Better retention and recruiting, less burnout, often similar output when meetings and context-switching are trimmed.\n\n**Risks:** Coverage gaps with customers or on-call duties; “compressed” weeks that feel like four long days instead of four normal ones.\n\n**Prerequisites:** Clear definition of “done” for the week, async norms, and explicit handoffs for Fridays off.\n\n**Recommendation:** Run a **8–12 week pilot** with measurable goals (throughput, incidents, satisfaction), not an open-ended policy change. If metrics hold or improve, keep it; if not, revert without stigma.\nReply with a JSON array of {\"targetLabel\",\"score\",\"issue\"}.",
         "repair": false
       }
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
-      "seq": 26,
-      "ts": 1700000001040,
-      "t": 6760,
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
+      "seq": 23,
+      "ts": 1795728912707,
+      "t": 21215,
       "type": "call.completed",
       "cls": "core",
       "lvl": "info",
@@ -518,17 +459,17 @@
       "seat": 1,
       "call": "critique.1.1",
       "att": 1,
-      "parent": 25,
+      "parent": 22,
       "data": {
-        "chars": 124
+        "chars": 315
       }
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
-      "seq": 27,
-      "ts": 1700000001080,
-      "t": 7020,
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
+      "seq": 24,
+      "ts": 1795728912707,
+      "t": 21215,
       "type": "parse.succeeded",
       "cls": "core",
       "lvl": "info",
@@ -537,15 +478,15 @@
       "seat": 1,
       "call": "critique.1.1",
       "att": 1,
-      "parent": 26,
+      "parent": 23,
       "data": {}
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
-      "seq": 28,
-      "ts": 1700000001120,
-      "t": 7280,
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
+      "seq": 25,
+      "ts": 1795728912707,
+      "t": 21215,
       "type": "critique.submitted",
       "cls": "core",
       "lvl": "info",
@@ -554,29 +495,29 @@
       "seat": 1,
       "call": "critique.1.1",
       "att": 1,
-      "parent": 27,
+      "parent": 24,
       "data": {
         "voterLabel": "C",
         "votes": [
           {
-            "targetLabel": "B",
-            "score": 10,
-            "issue": "Clarify claim 1 on B"
-          },
-          {
             "targetLabel": "A",
             "score": 8,
-            "issue": "Clarify claim 2 on A"
+            "issue": "Omits pay or hour models and client SLA framing; pilot length range is less crisp than a fixed window."
+          },
+          {
+            "targetLabel": "B",
+            "score": 8,
+            "issue": "Light on prerequisites (async norms, Friday handoffs) and the four long-days trap; 90-day pilot may delay early correction."
           }
         ]
       }
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
-      "seq": 29,
-      "ts": 1700000001160,
-      "t": 7540,
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
+      "seq": 26,
+      "ts": 1795728912707,
+      "t": 21215,
       "type": "call.started",
       "cls": "core",
       "lvl": "info",
@@ -587,16 +528,16 @@
       "att": 1,
       "parent": null,
       "data": {
-        "prompt": "Score every other answer from 1 to 10. Do not score yourself.\nYour label is A.\nLabel B:\nAnswer birch in round 1, seed 7. Should a small team try a four-day work week?\nLabel C:\nAnswer cedar in round 1, seed 7. Should a small team try a four-day work week?\nReply with a JSON array of {\"targetLabel\",\"score\",\"issue\"}.",
+        "prompt": "Score every other answer from 1 to 10. Do not score yourself.\nYour label is A.\nLabel B:\n## Should a small team try a four-day work week?\n\n**Yes, often worth a time-boxed trial** — if output is measured by outcomes, not hours.\n\n**Pros:** Stronger retention and recruiting, less burnout, sharper focus on high-value work. Many teams hold or improve productivity when they cut meetings and scope creep.\n\n**Risks:** Coverage gaps (support, deadlines), client expectations, uneven load across roles.\n\n**Practical approach:** Run a **90-day pilot** with clear KPIs (delivery, quality, customer SLA). Pick a model (e.g. four×10, or five days at 80% pay for 100% output). Document handoffs. Review with the team and adjust.\n\n**Bottom line:** Small teams can experiment cheaply; a structured pilot beats a permanent policy change on faith alone.\nLabel C:\n**Four-day week for a small team**\n\nFor many small teams, a **time-boxed pilot** (e.g. 8–12 weeks) is reasonable if you define success up front: output, customer SLAs, and team wellbeing.\n\n**Pros:** Stronger retention and hiring, fewer burnout-related drops in quality, and forced focus on what actually matters.\n\n**Cons:** Coverage gaps if you serve customers five days; uneven workload if roles don’t compress well; risk of “four days paid, five days worked” without clear norms.\n\n**Fit:** Works better with async-friendly work, documented handoffs, and measurable outcomes than with always-on support or heavy meeting culture.\n\n**Recommendation:** Try it as an experiment with explicit boundaries (core hours, on-call rotation, “no-meeting” day), compare baseline metrics before/after, and keep a revert plan. Skip a permanent switch until the pilot proves service and delivery hold steady.\nReply with a JSON array of {\"targetLabel\",\"score\",\"issue\"}.",
         "repair": false
       }
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
-      "seq": 30,
-      "ts": 1700000001200,
-      "t": 7800,
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
+      "seq": 27,
+      "ts": 1795728912707,
+      "t": 21215,
       "type": "call.completed",
       "cls": "core",
       "lvl": "info",
@@ -605,17 +546,17 @@
       "seat": 2,
       "call": "critique.1.2",
       "att": 1,
-      "parent": 29,
+      "parent": 26,
       "data": {
-        "chars": 123
+        "chars": 318
       }
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
-      "seq": 31,
-      "ts": 1700000001240,
-      "t": 8060,
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
+      "seq": 28,
+      "ts": 1795728912707,
+      "t": 21215,
       "type": "parse.succeeded",
       "cls": "core",
       "lvl": "info",
@@ -624,15 +565,15 @@
       "seat": 2,
       "call": "critique.1.2",
       "att": 1,
-      "parent": 30,
+      "parent": 27,
       "data": {}
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
-      "seq": 32,
-      "ts": 1700000001280,
-      "t": 8320,
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
+      "seq": 29,
+      "ts": 1795728912707,
+      "t": 21215,
       "type": "critique.submitted",
       "cls": "core",
       "lvl": "info",
@@ -641,29 +582,29 @@
       "seat": 2,
       "call": "critique.1.2",
       "att": 1,
-      "parent": 31,
+      "parent": 28,
       "data": {
         "voterLabel": "A",
         "votes": [
           {
             "targetLabel": "B",
-            "score": 6,
-            "issue": "Clarify claim 1 on B"
+            "score": 8,
+            "issue": "Strong on KPIs and pilot length but thin on work-context fit and explicit guardrails (on-call, core hours, revert plan)."
           },
           {
             "targetLabel": "C",
-            "score": 8,
-            "issue": "Clarify claim 2 on C"
+            "score": 9,
+            "issue": "Best on fit and boundaries; 8–12 weeks may be short for SLA cycles, and pay/scheduling models are barely addressed."
           }
         ]
       }
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
-      "seq": 33,
-      "ts": 1700000001320,
-      "t": 8580,
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
+      "seq": 30,
+      "ts": 1795728912707,
+      "t": 21215,
       "type": "phase.completed",
       "cls": "core",
       "lvl": "info",
@@ -677,10 +618,10 @@
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
-      "seq": 34,
-      "ts": 1700000001360,
-      "t": 8840,
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
+      "seq": 31,
+      "ts": 1795728912707,
+      "t": 21215,
       "type": "phase.started",
       "cls": "core",
       "lvl": "info",
@@ -694,10 +635,10 @@
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
-      "seq": 35,
-      "ts": 1700000001400,
-      "t": 9100,
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
+      "seq": 32,
+      "ts": 1795728912708,
+      "t": 21216,
       "type": "scores.computed",
       "cls": "core",
       "lvl": "info",
@@ -724,7 +665,7 @@
           },
           {
             "seat": 2,
-            "median": 7.5,
+            "median": 8,
             "borda": 0,
             "votes": 2
           }
@@ -735,10 +676,10 @@
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
-      "seq": 36,
-      "ts": 1700000001440,
-      "t": 9360,
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
+      "seq": 33,
+      "ts": 1795728912708,
+      "t": 21216,
       "type": "phase.completed",
       "cls": "core",
       "lvl": "info",
@@ -758,10 +699,10 @@
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
-      "seq": 37,
-      "ts": 1700000001480,
-      "t": 9620,
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
+      "seq": 34,
+      "ts": 1795728912708,
+      "t": 21216,
       "type": "phase.started",
       "cls": "core",
       "lvl": "info",
@@ -775,10 +716,10 @@
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
-      "seq": 38,
-      "ts": 1700000001520,
-      "t": 9880,
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
+      "seq": 35,
+      "ts": 1795728926247,
+      "t": 34755,
       "type": "call.started",
       "cls": "core",
       "lvl": "info",
@@ -789,16 +730,16 @@
       "att": 1,
       "parent": null,
       "data": {
-        "prompt": "Question: Should a small team try a four-day work week?\nYour previous answer:\nAnswer birch in round 1, seed 7. Should a small team try a four-day work week?\nCritiques:\n- C score 10: Clarify claim 1 on B\n- A score 6: Clarify claim 1 on B\nAccept, partially accept, or reject each critique with a reason, then revise.",
+        "prompt": "Question: Should a small team try a four-day work week?\nYour previous answer:\n## Should a small team try a four-day work week?\n\n**Yes, often worth a time-boxed trial** — if output is measured by outcomes, not hours.\n\n**Pros:** Stronger retention and recruiting, less burnout, sharper focus on high-value work. Many teams hold or improve productivity when they cut meetings and scope creep.\n\n**Risks:** Coverage gaps (support, deadlines), client expectations, uneven load across roles.\n\n**Practical approach:** Run a **90-day pilot** with clear KPIs (delivery, quality, customer SLA). Pick a model (e.g. four×10, or five days at 80% pay for 100% output). Document handoffs. Review with the team and adjust.\n\n**Bottom line:** Small teams can experiment cheaply; a structured pilot beats a permanent policy change on faith alone.\nCritiques:\n- C score 8: Light on prerequisites (async norms, Friday handoffs) and the four long-days trap; 90-day pilot may delay early correction.\n- A score 8: Strong on KPIs and pilot length but thin on work-context fit and explicit guardrails (on-call, core hours, revert plan).\nAccept, partially accept, or reject each critique with a reason, then revise.",
         "repair": false
       }
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
-      "seq": 39,
-      "ts": 1700000001560,
-      "t": 10140,
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
+      "seq": 36,
+      "ts": 1795728926247,
+      "t": 34755,
       "type": "call.completed",
       "cls": "core",
       "lvl": "info",
@@ -807,17 +748,17 @@
       "seat": 0,
       "call": "revise.2.0",
       "att": 1,
-      "parent": 38,
+      "parent": 35,
       "data": {
-        "chars": 95
+        "chars": 741
       }
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
-      "seq": 40,
-      "ts": 1700000001600,
-      "t": 10400,
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
+      "seq": 37,
+      "ts": 1795728926247,
+      "t": 34755,
       "type": "parse.succeeded",
       "cls": "core",
       "lvl": "info",
@@ -826,15 +767,15 @@
       "seat": 0,
       "call": "revise.2.0",
       "att": 1,
-      "parent": 39,
+      "parent": 36,
       "data": {}
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
-      "seq": 41,
-      "ts": 1700000001640,
-      "t": 10660,
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
+      "seq": 38,
+      "ts": 1795728926247,
+      "t": 34755,
       "type": "revision.submitted",
       "cls": "core",
       "lvl": "info",
@@ -843,30 +784,30 @@
       "seat": 0,
       "call": "revise.2.0",
       "att": 1,
-      "parent": 40,
+      "parent": 37,
       "data": {
         "decisions": [
           {
             "targetLabel": "C",
-            "verdict": "accept",
-            "reason": "The critique is specific enough to apply"
+            "verdict": "partial",
+            "reason": "Async norms, handoffs, and avoiding four×10 burnout are valid; 90 days is fine with a 30-day review, not a shorter pilot alone."
           },
           {
             "targetLabel": "A",
-            "verdict": "reject",
-            "reason": "The critique does not change the claim"
+            "verdict": "accept",
+            "reason": "Work-context fit and explicit on-call, core hours, and revert guardrails should be in the recommendation."
           }
         ],
-        "text": "Answer birch in round 1, seed 7. Should a small team try a four-day work week?\nRevised round 2.",
-        "diffRatio": 0.0857
+        "text": "## Should a small team try a four-day work week?\n\n**Yes—time-boxed trial** when success is measured by outcomes, not hours, and the work allows it (limited always-on support without a coverage plan).\n\n**Pros:** Retention, recruiting, less burnout, sharper priorities. **Risks:** SLA gaps, client pushback, uneven roles, **four long days** wearing people out.\n\n**Pilot:** ~12 weeks plus **30-day checkpoint**. KPIs: delivery, quality, customer SLA. **Before start:** async norms, **Thursday handoffs**. **Guardrails:** core hours, on-call rotation, **revert trigger**. Prefer models that protect recovery, not endless 10-hour days.\n\n**Bottom line:** Small teams can test cheaply; prerequisites and a revert plan beat a permanent cut on faith.",
+        "diffRatio": 0.6682
       }
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
-      "seq": 42,
-      "ts": 1700000001680,
-      "t": 10920,
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
+      "seq": 39,
+      "ts": 1795728926247,
+      "t": 34755,
       "type": "call.started",
       "cls": "core",
       "lvl": "info",
@@ -877,16 +818,16 @@
       "att": 1,
       "parent": null,
       "data": {
-        "prompt": "Question: Should a small team try a four-day work week?\nYour previous answer:\nAnswer cedar in round 1, seed 7. Should a small team try a four-day work week?\nCritiques:\n- B score 10: Clarify claim 1 on C\n- A score 8: Clarify claim 2 on C\nAccept, partially accept, or reject each critique with a reason, then revise.",
+        "prompt": "Question: Should a small team try a four-day work week?\nYour previous answer:\n**Four-day week for a small team**\n\nFor many small teams, a **time-boxed pilot** (e.g. 8–12 weeks) is reasonable if you define success up front: output, customer SLAs, and team wellbeing.\n\n**Pros:** Stronger retention and hiring, fewer burnout-related drops in quality, and forced focus on what actually matters.\n\n**Cons:** Coverage gaps if you serve customers five days; uneven workload if roles don’t compress well; risk of “four days paid, five days worked” without clear norms.\n\n**Fit:** Works better with async-friendly work, documented handoffs, and measurable outcomes than with always-on support or heavy meeting culture.\n\n**Recommendation:** Try it as an experiment with explicit boundaries (core hours, on-call rotation, “no-meeting” day), compare baseline metrics before/after, and keep a revert plan. Skip a permanent switch until the pilot proves service and delivery hold steady.\nCritiques:\n- B score 9: Most complete on risks, fit, and guardrails; slightly wordy and repeats pilot-before-permanent point.\n- A score 9: Best on fit and boundaries; 8–12 weeks may be short for SLA cycles, and pay/scheduling models are barely addressed.\nAccept, partially accept, or reject each critique with a reason, then revise.",
         "repair": false
       }
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
-      "seq": 43,
-      "ts": 1700000001720,
-      "t": 11180,
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
+      "seq": 40,
+      "ts": 1795728926247,
+      "t": 34755,
       "type": "call.completed",
       "cls": "core",
       "lvl": "info",
@@ -895,234 +836,154 @@
       "seat": 1,
       "call": "revise.2.1",
       "att": 1,
-      "parent": 42,
+      "parent": 39,
       "data": {
-        "chars": 95
+        "chars": 754
       }
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
-      "seq": 44,
-      "ts": 1700000001760,
-      "t": 11440,
-      "type": "parse.failed",
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
+      "seq": 41,
+      "ts": 1795728926247,
+      "t": 34755,
+      "type": "parse.succeeded",
       "cls": "core",
-      "lvl": "warn",
+      "lvl": "info",
       "round": 2,
       "phase": "revise",
       "seat": 1,
       "call": "revise.2.1",
+      "att": 1,
+      "parent": 40,
+      "data": {}
+    },
+    {
+      "v": 1,
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
+      "seq": 42,
+      "ts": 1795728926247,
+      "t": 34755,
+      "type": "revision.submitted",
+      "cls": "core",
+      "lvl": "info",
+      "round": 2,
+      "phase": "revise",
+      "seat": 1,
+      "call": "revise.2.1",
+      "att": 1,
+      "parent": 41,
+      "data": {
+        "decisions": [
+          {
+            "targetLabel": "B",
+            "verdict": "partial",
+            "reason": "Repetition is fair to cut; keeping a pilot and revert plan is core advice, not filler."
+          },
+          {
+            "targetLabel": "A",
+            "verdict": "partial",
+            "reason": "One quarter better matches many SLA windows; pay model (4×10 vs 32h full pay) and staggered schedules need a line."
+          }
+        ],
+        "text": "**Four-day week (small team)**\n\nRun a **time-boxed pilot** (~one quarter) with pre-agreed metrics: delivery, customer SLAs, wellbeing.\n\n**Pros:** Hiring and retention, less burnout, sharper prioritization.\n\n**Cons:** Five-day coverage gaps, roles that don’t compress cleanly, and “four days paid, five worked” without norms. Clarify **pay** (e.g. four tens vs 32h at full pay) and **scheduling** (staggered days or on-call).\n\n**Fit:** Stronger with async work, documented handoffs, and measurable outcomes than always-on support or meeting-heavy culture.\n\n**Recommendation:** Pilot with boundaries—core hours, on-call rotation, protected focus time—baseline vs. pilot metrics, written revert plan. Make permanent only if service and delivery stay steady.",
+        "diffRatio": 0.5983
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
+      "seq": 43,
+      "ts": 1795728926247,
+      "t": 34755,
+      "type": "call.started",
+      "cls": "core",
+      "lvl": "info",
+      "round": 2,
+      "phase": "revise",
+      "seat": 2,
+      "call": "revise.2.2",
+      "att": 1,
+      "parent": null,
+      "data": {
+        "prompt": "Question: Should a small team try a four-day work week?\nYour previous answer:\n## Four-day work week (small team)\n\n**Verdict:** Worth a time-boxed trial if the team can protect focus and delivery.\n\n**Pros:** Better retention and recruiting, less burnout, often similar output when meetings and context-switching are trimmed.\n\n**Risks:** Coverage gaps with customers or on-call duties; “compressed” weeks that feel like four long days instead of four normal ones.\n\n**Prerequisites:** Clear definition of “done” for the week, async norms, and explicit handoffs for Fridays off.\n\n**Recommendation:** Run a **8–12 week pilot** with measurable goals (throughput, incidents, satisfaction), not an open-ended policy change. If metrics hold or improve, keep it; if not, revert without stigma.\nCritiques:\n- B score 8: Solid pilot framing but light on when it fits (async vs always-on) and explicit ops boundaries like core hours and on-meeting day.\n- C score 8: Omits pay or hour models and client SLA framing; pilot length range is less crisp than a fixed window.\nAccept, partially accept, or reject each critique with a reason, then revise.",
+        "repair": false
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
+      "seq": 44,
+      "ts": 1795728926247,
+      "t": 34755,
+      "type": "call.completed",
+      "cls": "core",
+      "lvl": "info",
+      "round": 2,
+      "phase": "revise",
+      "seat": 2,
+      "call": "revise.2.2",
       "att": 1,
       "parent": 43,
       "data": {
-        "issues": [
-          "missing_decision:B",
-          "missing_decision:A"
-        ]
+        "chars": 647
       }
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
       "seq": 45,
-      "ts": 1700000001800,
-      "t": 11700,
-      "type": "parse.repair",
+      "ts": 1795728926247,
+      "t": 34755,
+      "type": "parse.succeeded",
       "cls": "core",
-      "lvl": "warn",
+      "lvl": "info",
       "round": 2,
       "phase": "revise",
-      "seat": 1,
-      "call": "revise.2.1",
-      "att": 2,
+      "seat": 2,
+      "call": "revise.2.2",
+      "att": 1,
       "parent": 44,
-      "data": {
-        "reason": "missing_decisions"
-      }
+      "data": {}
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
       "seq": 46,
-      "ts": 1700000001840,
-      "t": 11960,
-      "type": "call.started",
-      "cls": "core",
-      "lvl": "info",
-      "round": 2,
-      "phase": "revise",
-      "seat": 1,
-      "call": "revise.2.1",
-      "att": 2,
-      "parent": null,
-      "data": {
-        "prompt": "Question: Should a small team try a four-day work week?\nYour previous answer:\nAnswer cedar in round 1, seed 7. Should a small team try a four-day work week?\nCritiques:\n- B score 10: Clarify claim 1 on C\n- A score 8: Clarify claim 2 on C\nAccept, partially accept, or reject each critique with a reason, then revise.\nYour reply is missing decisions (missing_decision:B, missing_decision:A). Give accept, partial or reject plus a reason for every critique.",
-        "repair": true
-      }
-    },
-    {
-      "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
-      "seq": 47,
-      "ts": 1700000001880,
-      "t": 12220,
-      "type": "call.completed",
-      "cls": "core",
-      "lvl": "info",
-      "round": 2,
-      "phase": "revise",
-      "seat": 1,
-      "call": "revise.2.1",
-      "att": 2,
-      "parent": 46,
-      "data": {
-        "chars": 95
-      }
-    },
-    {
-      "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
-      "seq": 48,
-      "ts": 1700000001920,
-      "t": 12480,
-      "type": "parse.succeeded",
-      "cls": "core",
-      "lvl": "info",
-      "round": 2,
-      "phase": "revise",
-      "seat": 1,
-      "call": "revise.2.1",
-      "att": 2,
-      "parent": 47,
-      "data": {}
-    },
-    {
-      "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
-      "seq": 49,
-      "ts": 1700000001960,
-      "t": 12740,
+      "ts": 1795728926247,
+      "t": 34755,
       "type": "revision.submitted",
       "cls": "core",
       "lvl": "info",
       "round": 2,
       "phase": "revise",
-      "seat": 1,
-      "call": "revise.2.1",
-      "att": 2,
-      "parent": 48,
+      "seat": 2,
+      "call": "revise.2.2",
+      "att": 1,
+      "parent": 45,
       "data": {
         "decisions": [
           {
             "targetLabel": "B",
-            "verdict": "accept",
-            "reason": "The critique is specific enough to apply"
-          },
-          {
-            "targetLabel": "A",
             "verdict": "partial",
-            "reason": "The critique is specific enough to apply"
-          }
-        ],
-        "text": "Answer cedar in round 1, seed 7. Should a small team try a four-day work week?\nRevised round 2.",
-        "diffRatio": 0.0857
-      }
-    },
-    {
-      "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
-      "seq": 50,
-      "ts": 1700000002000,
-      "t": 13000,
-      "type": "call.started",
-      "cls": "core",
-      "lvl": "info",
-      "round": 2,
-      "phase": "revise",
-      "seat": 2,
-      "call": "revise.2.2",
-      "att": 1,
-      "parent": null,
-      "data": {
-        "prompt": "Question: Should a small team try a four-day work week?\nYour previous answer:\nAnswer dune in round 1, seed 7. Should a small team try a four-day work week?\nCritiques:\n- B score 7: Clarify claim 2 on A\n- C score 8: Clarify claim 2 on A\nAccept, partially accept, or reject each critique with a reason, then revise.",
-        "repair": false
-      }
-    },
-    {
-      "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
-      "seq": 51,
-      "ts": 1700000002040,
-      "t": 13260,
-      "type": "call.completed",
-      "cls": "core",
-      "lvl": "info",
-      "round": 2,
-      "phase": "revise",
-      "seat": 2,
-      "call": "revise.2.2",
-      "att": 1,
-      "parent": 50,
-      "data": {
-        "chars": 94
-      }
-    },
-    {
-      "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
-      "seq": 52,
-      "ts": 1700000002080,
-      "t": 13520,
-      "type": "parse.succeeded",
-      "cls": "core",
-      "lvl": "info",
-      "round": 2,
-      "phase": "revise",
-      "seat": 2,
-      "call": "revise.2.2",
-      "att": 1,
-      "parent": 51,
-      "data": {}
-    },
-    {
-      "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
-      "seq": 53,
-      "ts": 1700000002120,
-      "t": 13780,
-      "type": "revision.submitted",
-      "cls": "core",
-      "lvl": "info",
-      "round": 2,
-      "phase": "revise",
-      "seat": 2,
-      "call": "revise.2.2",
-      "att": 1,
-      "parent": 52,
-      "data": {
-        "decisions": [
-          {
-            "targetLabel": "B",
-            "verdict": "reject",
-            "reason": "The critique does not change the claim"
+            "reason": "Async-heavy teams fit best; always-on roles need core hours and a shared meeting day—worth stating explicitly."
           },
           {
             "targetLabel": "C",
             "verdict": "partial",
-            "reason": "The critique is specific enough to apply"
+            "reason": "Compensation (four days at full pay vs compressed hours) and client SLAs should be in scope; a fixed 10-week pilot is clearer than 8–12."
           }
         ],
-        "text": "Answer dune in round 1, seed 7. Should a small team try a four-day work week?\nRevised round 2.",
-        "diffRatio": 0.0857
+        "text": "## Four-day work week (small team)\n\n**Verdict:** Trial if delivery and coverage stay defined.\n\n**Fit:** Works best with async norms; customer-facing or always-on teams need **core hours**, an **on-meeting day**, and Friday handoffs.\n\n**Pros:** Retention, less burnout; output often holds when meetings are cut.\n\n**Risks:** SLA gaps, on-call strain, four long days if hours aren’t bounded.\n\n**Prerequisites:** Agree **pay/hours** (e.g. 32h at full pay vs 4×10), **client SLAs**, weekly “done,” async defaults.\n\n**Recommendation:** Run a **10-week pilot** with throughput, incidents, and satisfaction metrics; keep, adjust, or revert without stigma.",
+        "diffRatio": 0.6632
       }
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
-      "seq": 54,
-      "ts": 1700000002160,
-      "t": 14040,
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
+      "seq": 47,
+      "ts": 1795728926247,
+      "t": 34755,
       "type": "phase.completed",
       "cls": "core",
       "lvl": "info",
@@ -1136,10 +997,10 @@
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
-      "seq": 55,
-      "ts": 1700000002200,
-      "t": 14300,
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
+      "seq": 48,
+      "ts": 1795728926247,
+      "t": 34755,
       "type": "phase.started",
       "cls": "core",
       "lvl": "info",
@@ -1168,10 +1029,10 @@
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
-      "seq": 56,
-      "ts": 1700000002240,
-      "t": 14560,
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
+      "seq": 49,
+      "ts": 1795728937633,
+      "t": 46141,
       "type": "call.started",
       "cls": "core",
       "lvl": "info",
@@ -1182,16 +1043,16 @@
       "att": 1,
       "parent": null,
       "data": {
-        "prompt": "Score every other answer from 1 to 10. Do not score yourself.\nYour label is B.\nLabel C:\nAnswer cedar in round 1, seed 7. Should a small team try a four-day work week?\nRevised round 2.\nLabel A:\nAnswer dune in round 1, seed 7. Should a small team try a four-day work week?\nRevised round 2.\nReply with a JSON array of {\"targetLabel\",\"score\",\"issue\"}.",
+        "prompt": "Score every other answer from 1 to 10. Do not score yourself.\nYour label is B.\nLabel C:\n**Four-day week (small team)**\n\nRun a **time-boxed pilot** (~one quarter) with pre-agreed metrics: delivery, customer SLAs, wellbeing.\n\n**Pros:** Hiring and retention, less burnout, sharper prioritization.\n\n**Cons:** Five-day coverage gaps, roles that don’t compress cleanly, and “four days paid, five worked” without norms. Clarify **pay** (e.g. four tens vs 32h at full pay) and **scheduling** (staggered days or on-call).\n\n**Fit:** Stronger with async work, documented handoffs, and measurable outcomes than always-on support or meeting-heavy culture.\n\n**Recommendation:** Pilot with boundaries—core hours, on-call rotation, protected focus time—baseline vs. pilot metrics, written revert plan. Make permanent only if service and delivery stay steady.\nLabel A:\n## Four-day work week (small team)\n\n**Verdict:** Trial if delivery and coverage stay defined.\n\n**Fit:** Works best with async norms; customer-facing or always-on teams need **core hours**, an **on-meeting day**, and Friday handoffs.\n\n**Pros:** Retention, less burnout; output often holds when meetings are cut.\n\n**Risks:** SLA gaps, on-call strain, four long days if hours aren’t bounded.\n\n**Prerequisites:** Agree **pay/hours** (e.g. 32h at full pay vs 4×10), **client SLAs**, weekly “done,” async defaults.\n\n**Recommendation:** Run a **10-week pilot** with throughput, incidents, and satisfaction metrics; keep, adjust, or revert without stigma.\nReply with a JSON array of {\"targetLabel\",\"score\",\"issue\"}.",
         "repair": false
       }
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
-      "seq": 57,
-      "ts": 1700000002280,
-      "t": 14820,
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
+      "seq": 50,
+      "ts": 1795728937633,
+      "t": 46141,
       "type": "call.completed",
       "cls": "core",
       "lvl": "info",
@@ -1200,17 +1061,17 @@
       "seat": 0,
       "call": "critique.2.0",
       "att": 1,
-      "parent": 56,
+      "parent": 49,
       "data": {
-        "chars": 123
+        "chars": 354
       }
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
-      "seq": 58,
-      "ts": 1700000002320,
-      "t": 15080,
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
+      "seq": 51,
+      "ts": 1795728937633,
+      "t": 46141,
       "type": "parse.succeeded",
       "cls": "core",
       "lvl": "info",
@@ -1219,15 +1080,15 @@
       "seat": 0,
       "call": "critique.2.0",
       "att": 1,
-      "parent": 57,
+      "parent": 50,
       "data": {}
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
-      "seq": 59,
-      "ts": 1700000002360,
-      "t": 15340,
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
+      "seq": 52,
+      "ts": 1795728937633,
+      "t": 46141,
       "type": "critique.submitted",
       "cls": "core",
       "lvl": "info",
@@ -1236,29 +1097,29 @@
       "seat": 0,
       "call": "critique.2.0",
       "att": 1,
-      "parent": 58,
+      "parent": 51,
       "data": {
         "voterLabel": "B",
         "votes": [
           {
-            "targetLabel": "C",
-            "score": 6,
-            "issue": "Clarify claim 1 on C"
-          },
-          {
             "targetLabel": "A",
             "score": 8,
-            "issue": "Clarify claim 2 on A"
+            "issue": "Strong pilot and prerequisites but no written revert plan or staggered scheduling; pay/hours noted without 4×10 vs 32h tradeoffs."
+          },
+          {
+            "targetLabel": "C",
+            "score": 9,
+            "issue": "Most complete on metrics, revert, and coverage norms; \"~one quarter\" is less operational than a fixed week count and prose is denser."
           }
         ]
       }
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
-      "seq": 60,
-      "ts": 1700000002400,
-      "t": 15600,
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
+      "seq": 53,
+      "ts": 1795728937633,
+      "t": 46141,
       "type": "call.started",
       "cls": "core",
       "lvl": "info",
@@ -1269,16 +1130,16 @@
       "att": 1,
       "parent": null,
       "data": {
-        "prompt": "Score every other answer from 1 to 10. Do not score yourself.\nYour label is C.\nLabel B:\nAnswer birch in round 1, seed 7. Should a small team try a four-day work week?\nRevised round 2.\nLabel A:\nAnswer dune in round 1, seed 7. Should a small team try a four-day work week?\nRevised round 2.\nReply with a JSON array of {\"targetLabel\",\"score\",\"issue\"}.",
+        "prompt": "Score every other answer from 1 to 10. Do not score yourself.\nYour label is C.\nLabel B:\n## Should a small team try a four-day work week?\n\n**Yes—time-boxed trial** when success is measured by outcomes, not hours, and the work allows it (limited always-on support without a coverage plan).\n\n**Pros:** Retention, recruiting, less burnout, sharper priorities. **Risks:** SLA gaps, client pushback, uneven roles, **four long days** wearing people out.\n\n**Pilot:** ~12 weeks plus **30-day checkpoint**. KPIs: delivery, quality, customer SLA. **Before start:** async norms, **Thursday handoffs**. **Guardrails:** core hours, on-call rotation, **revert trigger**. Prefer models that protect recovery, not endless 10-hour days.\n\n**Bottom line:** Small teams can test cheaply; prerequisites and a revert plan beat a permanent cut on faith.\nLabel A:\n## Four-day work week (small team)\n\n**Verdict:** Trial if delivery and coverage stay defined.\n\n**Fit:** Works best with async norms; customer-facing or always-on teams need **core hours**, an **on-meeting day**, and Friday handoffs.\n\n**Pros:** Retention, less burnout; output often holds when meetings are cut.\n\n**Risks:** SLA gaps, on-call strain, four long days if hours aren’t bounded.\n\n**Prerequisites:** Agree **pay/hours** (e.g. 32h at full pay vs 4×10), **client SLAs**, weekly “done,” async defaults.\n\n**Recommendation:** Run a **10-week pilot** with throughput, incidents, and satisfaction metrics; keep, adjust, or revert without stigma.\nReply with a JSON array of {\"targetLabel\",\"score\",\"issue\"}.",
         "repair": false
       }
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
-      "seq": 61,
-      "ts": 1700000002440,
-      "t": 15860,
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
+      "seq": 54,
+      "ts": 1795728937633,
+      "t": 46141,
       "type": "call.completed",
       "cls": "core",
       "lvl": "info",
@@ -1287,17 +1148,17 @@
       "seat": 1,
       "call": "critique.2.1",
       "att": 1,
-      "parent": 60,
+      "parent": 53,
       "data": {
-        "chars": 123
+        "chars": 280
       }
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
-      "seq": 62,
-      "ts": 1700000002480,
-      "t": 16120,
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
+      "seq": 55,
+      "ts": 1795728937633,
+      "t": 46141,
       "type": "parse.succeeded",
       "cls": "core",
       "lvl": "info",
@@ -1306,15 +1167,15 @@
       "seat": 1,
       "call": "critique.2.1",
       "att": 1,
-      "parent": 61,
+      "parent": 54,
       "data": {}
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
-      "seq": 63,
-      "ts": 1700000002520,
-      "t": 16380,
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
+      "seq": 56,
+      "ts": 1795728937633,
+      "t": 46141,
       "type": "critique.submitted",
       "cls": "core",
       "lvl": "info",
@@ -1323,29 +1184,29 @@
       "seat": 1,
       "call": "critique.2.1",
       "att": 1,
-      "parent": 62,
+      "parent": 55,
       "data": {
         "voterLabel": "C",
         "votes": [
           {
             "targetLabel": "B",
-            "score": 6,
-            "issue": "Clarify claim 1 on B"
+            "score": 8,
+            "issue": "Strong pilot mechanics but light on pay/hours choices and client buy-in before launch."
           },
           {
             "targetLabel": "A",
-            "score": 9,
-            "issue": "Clarify claim 2 on A"
+            "score": 8,
+            "issue": "Clear prerequisites and metrics; weaker on mid-pilot checkpoints and explicit revert triggers."
           }
         ]
       }
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
-      "seq": 64,
-      "ts": 1700000002560,
-      "t": 16640,
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
+      "seq": 57,
+      "ts": 1795728937633,
+      "t": 46141,
       "type": "call.started",
       "cls": "core",
       "lvl": "info",
@@ -1356,16 +1217,16 @@
       "att": 1,
       "parent": null,
       "data": {
-        "prompt": "Score every other answer from 1 to 10. Do not score yourself.\nYour label is A.\nLabel B:\nAnswer birch in round 1, seed 7. Should a small team try a four-day work week?\nRevised round 2.\nLabel C:\nAnswer cedar in round 1, seed 7. Should a small team try a four-day work week?\nRevised round 2.\nReply with a JSON array of {\"targetLabel\",\"score\",\"issue\"}.",
+        "prompt": "Score every other answer from 1 to 10. Do not score yourself.\nYour label is A.\nLabel B:\n## Should a small team try a four-day work week?\n\n**Yes—time-boxed trial** when success is measured by outcomes, not hours, and the work allows it (limited always-on support without a coverage plan).\n\n**Pros:** Retention, recruiting, less burnout, sharper priorities. **Risks:** SLA gaps, client pushback, uneven roles, **four long days** wearing people out.\n\n**Pilot:** ~12 weeks plus **30-day checkpoint**. KPIs: delivery, quality, customer SLA. **Before start:** async norms, **Thursday handoffs**. **Guardrails:** core hours, on-call rotation, **revert trigger**. Prefer models that protect recovery, not endless 10-hour days.\n\n**Bottom line:** Small teams can test cheaply; prerequisites and a revert plan beat a permanent cut on faith.\nLabel C:\n**Four-day week (small team)**\n\nRun a **time-boxed pilot** (~one quarter) with pre-agreed metrics: delivery, customer SLAs, wellbeing.\n\n**Pros:** Hiring and retention, less burnout, sharper prioritization.\n\n**Cons:** Five-day coverage gaps, roles that don’t compress cleanly, and “four days paid, five worked” without norms. Clarify **pay** (e.g. four tens vs 32h at full pay) and **scheduling** (staggered days or on-call).\n\n**Fit:** Stronger with async work, documented handoffs, and measurable outcomes than always-on support or meeting-heavy culture.\n\n**Recommendation:** Pilot with boundaries—core hours, on-call rotation, protected focus time—baseline vs. pilot metrics, written revert plan. Make permanent only if service and delivery stay steady.\nReply with a JSON array of {\"targetLabel\",\"score\",\"issue\"}.",
         "repair": false
       }
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
-      "seq": 65,
-      "ts": 1700000002600,
-      "t": 16900,
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
+      "seq": 58,
+      "ts": 1795728937633,
+      "t": 46141,
       "type": "call.completed",
       "cls": "core",
       "lvl": "info",
@@ -1374,17 +1235,17 @@
       "seat": 2,
       "call": "critique.2.2",
       "att": 1,
-      "parent": 64,
+      "parent": 57,
       "data": {
-        "chars": 123
+        "chars": 280
       }
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
-      "seq": 66,
-      "ts": 1700000002640,
-      "t": 17160,
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
+      "seq": 59,
+      "ts": 1795728937633,
+      "t": 46141,
       "type": "parse.succeeded",
       "cls": "core",
       "lvl": "info",
@@ -1393,15 +1254,15 @@
       "seat": 2,
       "call": "critique.2.2",
       "att": 1,
-      "parent": 65,
+      "parent": 58,
       "data": {}
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
-      "seq": 67,
-      "ts": 1700000002680,
-      "t": 17420,
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
+      "seq": 60,
+      "ts": 1795728937633,
+      "t": 46141,
       "type": "critique.submitted",
       "cls": "core",
       "lvl": "info",
@@ -1410,29 +1271,29 @@
       "seat": 2,
       "call": "critique.2.2",
       "att": 1,
-      "parent": 66,
+      "parent": 59,
       "data": {
         "voterLabel": "A",
         "votes": [
           {
             "targetLabel": "B",
-            "score": 7,
-            "issue": "Clarify claim 1 on B"
+            "score": 9,
+            "issue": "Strong pilot design (checkpoint, handoffs, revert) but skips pay model (four tens vs 32h full pay)."
           },
           {
             "targetLabel": "C",
-            "score": 9,
-            "issue": "Clarify claim 2 on C"
+            "score": 8,
+            "issue": "Clear on pay and scheduling fit; less specific on pilot cadence and handoff rituals than B."
           }
         ]
       }
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
-      "seq": 68,
-      "ts": 1700000002720,
-      "t": 17680,
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
+      "seq": 61,
+      "ts": 1795728937633,
+      "t": 46141,
       "type": "phase.completed",
       "cls": "core",
       "lvl": "info",
@@ -1446,10 +1307,10 @@
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
-      "seq": 69,
-      "ts": 1700000002760,
-      "t": 17940,
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
+      "seq": 62,
+      "ts": 1795728937633,
+      "t": 46141,
       "type": "phase.started",
       "cls": "core",
       "lvl": "info",
@@ -1463,10 +1324,10 @@
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
-      "seq": 70,
-      "ts": 1700000002800,
-      "t": 18200,
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
+      "seq": 63,
+      "ts": 1795728937633,
+      "t": 46141,
       "type": "scores.computed",
       "cls": "core",
       "lvl": "info",
@@ -1480,20 +1341,20 @@
         "round": 2,
         "table": [
           {
-            "seat": 2,
+            "seat": 0,
             "median": 8.5,
             "borda": 2,
             "votes": 2
           },
           {
             "seat": 1,
-            "median": 7.5,
+            "median": 8.5,
             "borda": 1,
             "votes": 2
           },
           {
-            "seat": 0,
-            "median": 6.5,
+            "seat": 2,
+            "median": 8,
             "borda": 0,
             "votes": 2
           }
@@ -1504,10 +1365,10 @@
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
-      "seq": 71,
-      "ts": 1700000002840,
-      "t": 18460,
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
+      "seq": 64,
+      "ts": 1795728937633,
+      "t": 46141,
       "type": "phase.completed",
       "cls": "core",
       "lvl": "info",
@@ -1519,18 +1380,18 @@
       "parent": null,
       "data": {
         "survivors": [
-          2,
+          0,
           1,
-          0
+          2
         ]
       }
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
-      "seq": 72,
-      "ts": 1700000002880,
-      "t": 18720,
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
+      "seq": 65,
+      "ts": 1795728937633,
+      "t": 46141,
       "type": "ranking.final",
       "cls": "core",
       "lvl": "info",
@@ -1543,34 +1404,34 @@
       "data": {
         "ranking": [
           {
-            "seat": 2,
+            "seat": 0,
             "median": 8.5,
             "borda": 2,
             "votes": 2
           },
           {
             "seat": 1,
-            "median": 7.5,
+            "median": 8.5,
             "borda": 1,
             "votes": 2
           },
           {
-            "seat": 0,
-            "median": 6.5,
+            "seat": 2,
+            "median": 8,
             "borda": 0,
             "votes": 2
           }
         ],
-        "winnerSeat": 2,
-        "why": "Seat 3 leads with median 8.5."
+        "winnerSeat": 0,
+        "why": "Seat 1 leads with median 8.5."
       }
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
-      "seq": 73,
-      "ts": 1700000002920,
-      "t": 18980,
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
+      "seq": 66,
+      "ts": 1795728955335,
+      "t": 63843,
       "type": "referee.summary.started",
       "cls": "core",
       "lvl": "info",
@@ -1582,16 +1443,16 @@
       "parent": null,
       "data": {
         "profile": "demo-referee",
-        "chars": 94,
-        "threshold": 60
+        "chars": 741,
+        "threshold": 400
       }
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
-      "seq": 74,
-      "ts": 1700000002960,
-      "t": 19240,
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
+      "seq": 67,
+      "ts": 1795728955335,
+      "t": 63843,
       "type": "call.started",
       "cls": "core",
       "lvl": "info",
@@ -1602,16 +1463,16 @@
       "att": 1,
       "parent": null,
       "data": {
-        "prompt": "Shorten the answer below for a reader who wants the gist.\nWrite plain text, at most 40% as long as the answer.\nUse only facts, numbers and dates that already appear in the answer. Do not add anything new.\n\nQuestion: Should a small team try a four-day work week?\n\nAnswer:\nAnswer dune in round 1, seed 7. Should a small team try a four-day work week?\nRevised round 2.",
+        "prompt": "Shorten the answer below for a reader who wants the gist.\nWrite plain text, at most 40% as long as the answer.\nUse only facts, numbers and dates that already appear in the answer. Do not add anything new.\n\nQuestion: Should a small team try a four-day work week?\n\nAnswer:\n## Should a small team try a four-day work week?\n\n**Yes—time-boxed trial** when success is measured by outcomes, not hours, and the work allows it (limited always-on support without a coverage plan).\n\n**Pros:** Retention, recruiting, less burnout, sharper priorities. **Risks:** SLA gaps, client pushback, uneven roles, **four long days** wearing people out.\n\n**Pilot:** ~12 weeks plus **30-day checkpoint**. KPIs: delivery, quality, customer SLA. **Before start:** async norms, **Thursday handoffs**. **Guardrails:** core hours, on-call rotation, **revert trigger**. Prefer models that protect recovery, not endless 10-hour days.\n\n**Bottom line:** Small teams can test cheaply; prerequisites and a revert plan beat a permanent cut on faith.",
         "repair": false
       }
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
-      "seq": 75,
-      "ts": 1700000003000,
-      "t": 19500,
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
+      "seq": 68,
+      "ts": 1795728955335,
+      "t": 63843,
       "type": "call.completed",
       "cls": "core",
       "lvl": "info",
@@ -1620,17 +1481,96 @@
       "seat": "hakem",
       "call": "referee.2.hakem",
       "att": 1,
-      "parent": 74,
+      "parent": 67,
       "data": {
-        "chars": 27
+        "chars": 341
       }
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
-      "seq": 76,
-      "ts": 1700000003040,
-      "t": 19760,
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
+      "seq": 69,
+      "ts": 1795728955335,
+      "t": 63843,
+      "type": "parse.failed",
+      "cls": "core",
+      "lvl": "warn",
+      "round": 2,
+      "phase": "referee",
+      "seat": "hakem",
+      "call": "referee.2.hakem",
+      "att": 1,
+      "parent": 68,
+      "data": {
+        "issues": [
+          "too_long"
+        ]
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
+      "seq": 70,
+      "ts": 1795728955335,
+      "t": 63843,
+      "type": "parse.repair",
+      "cls": "core",
+      "lvl": "warn",
+      "round": 2,
+      "phase": "referee",
+      "seat": "hakem",
+      "call": "referee.2.hakem",
+      "att": 2,
+      "parent": 69,
+      "data": {
+        "reason": "too_long"
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
+      "seq": 71,
+      "ts": 1795728955335,
+      "t": 63843,
+      "type": "call.started",
+      "cls": "core",
+      "lvl": "info",
+      "round": 2,
+      "phase": "referee",
+      "seat": "hakem",
+      "call": "referee.2.hakem",
+      "att": 2,
+      "parent": null,
+      "data": {
+        "prompt": "The summary was longer than 40% of the answer. Try again.\n\nShorten the answer below for a reader who wants the gist.\nWrite plain text, at most 40% as long as the answer.\nUse only facts, numbers and dates that already appear in the answer. Do not add anything new.\n\nQuestion: Should a small team try a four-day work week?\n\nAnswer:\n## Should a small team try a four-day work week?\n\n**Yes—time-boxed trial** when success is measured by outcomes, not hours, and the work allows it (limited always-on support without a coverage plan).\n\n**Pros:** Retention, recruiting, less burnout, sharper priorities. **Risks:** SLA gaps, client pushback, uneven roles, **four long days** wearing people out.\n\n**Pilot:** ~12 weeks plus **30-day checkpoint**. KPIs: delivery, quality, customer SLA. **Before start:** async norms, **Thursday handoffs**. **Guardrails:** core hours, on-call rotation, **revert trigger**. Prefer models that protect recovery, not endless 10-hour days.\n\n**Bottom line:** Small teams can test cheaply; prerequisites and a revert plan beat a permanent cut on faith.",
+        "repair": true
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
+      "seq": 72,
+      "ts": 1795728955335,
+      "t": 63843,
+      "type": "call.completed",
+      "cls": "core",
+      "lvl": "info",
+      "round": 2,
+      "phase": "referee",
+      "seat": "hakem",
+      "call": "referee.2.hakem",
+      "att": 2,
+      "parent": 71,
+      "data": {
+        "chars": 214
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
+      "seq": 73,
+      "ts": 1795728955335,
+      "t": 63843,
       "type": "referee.summary.completed",
       "cls": "core",
       "lvl": "info",
@@ -1642,16 +1582,16 @@
       "parent": null,
       "data": {
         "profile": "demo-referee",
-        "text": "Summary: Answer dune in rou",
-        "chars": 27
+        "text": "Yes—run a ~12-week pilot with a 30-day checkpoint if success is measured by outcomes, not hours; set async norms, Thursday handoffs, on-call coverage, and a revert trigger, and avoid models built on four long days.",
+        "chars": 214
       }
     },
     {
       "v": 1,
-      "sid": "01JD0000000000000000SAMPLE",
-      "seq": 77,
-      "ts": 1700000003080,
-      "t": 20020,
+      "sid": "01M8CWGQK39YHGJ1Y4QNVKSQHG",
+      "seq": 74,
+      "ts": 1795728955335,
+      "t": 63843,
       "type": "session.completed",
       "cls": "core",
       "lvl": "info",
@@ -1664,25 +1604,25 @@
       "data": {
         "ranking": [
           {
-            "seat": 2,
+            "seat": 0,
             "median": 8.5,
             "borda": 2,
             "votes": 2
           },
           {
             "seat": 1,
-            "median": 7.5,
+            "median": 8.5,
             "borda": 1,
             "votes": 2
           },
           {
-            "seat": 0,
-            "median": 6.5,
+            "seat": 2,
+            "median": 8,
             "borda": 0,
             "votes": 2
           }
         ],
-        "winnerSeat": 2,
+        "winnerSeat": 0,
         "summaryUsed": true
       }
     }

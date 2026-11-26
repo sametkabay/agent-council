@@ -1,8 +1,8 @@
-import sample from "@/demo/sample-session.json";
+import sample from "./mock-session.json";
 import { loadDemoRecording } from "@/replay/demoPlayer";
 import type { CouncilEvent, EventType } from "@/core/types";
 
-/** The committed demo recording, validated. Test helper. */
+/** The deterministic mock session (`mock-session.json`), validated. Test helper. */
 export function sampleEvents(): CouncilEvent[] {
   return loadDemoRecording(sample).events;
 }

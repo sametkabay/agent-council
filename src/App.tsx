@@ -13,7 +13,7 @@ import {
   validateSetup,
   type SetupDraft,
 } from "@/hall/setup";
-import { loadDemoRecording } from "@/replay/demoPlayer";
+import { loadDemoRecording, recordedNames } from "@/replay/demoPlayer";
 import { ImportButton } from "@/replay/ImportButton";
 import { buildExport, downloadText, exportFileName, metaFromEvents, readImportFile } from "@/replay/io";
 import { namesFromConfig } from "@/replay/names";
@@ -174,7 +174,7 @@ export default function App() {
       openReplay(
         playback.events,
         { kind: "demo", note: playback.generatedWith },
-        { seats: DEMO_NAMES.slice(0, count), referee: DEMO_REFEREE },
+        recordedNames(playback.generatedWith, count) ?? { seats: DEMO_NAMES.slice(0, count), referee: DEMO_REFEREE },
       );
     } catch {
       setError(t("rp_demoEmpty"));
