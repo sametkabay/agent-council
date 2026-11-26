@@ -176,9 +176,16 @@ describe("protocol", () => {
         if (typeof request.seat === "number") await sleep(order(request.seat) * 4);
         return fallback.complete(request);
       }).model;
+    // latencyMs is a measured duration, so it is the one field that may differ between orders.
+    const timeless = (events: readonly CouncilEvent[]) =>
+      events.map((event) => {
+        if (!("latencyMs" in event.data)) return event;
+        const { latencyMs: _latency, ...data } = event.data;
+        return { ...event, data };
+      });
     const forward = await runCouncil(base, delayed((seat) => seat), det());
     const backward = await runCouncil(base, delayed((seat) => 3 - seat), det());
-    expect(backward.events).toEqual(forward.events);
+    expect(timeless(backward.events)).toEqual(timeless(forward.events));
     expect(backward.winnerSeat).toBe(forward.winnerSeat);
   });
 
@@ -418,6 +425,81 @@ describe("protocol", () => {
       issue: string;
     }>;
     expect(votes).toEqual([expect.objectContaining({ score: 1, issue: "" })]);
+  });
+
+  it("repairs an invalid critique once and keeps the valid votes of the first reply", async () => {
+    const { model, requests } = recording(1, async (request, fallback) => {
+      if (request.phase !== "critique" || request.round !== 1 || request.seat !== 0) return undefined;
+      const reply = await fallback.complete(request);
+      const scores = reply.scores ?? [];
+      // First reply: one good vote, one garbage. The repair gives the missing one.
+      return request.repair ? { text: "", scores: scores.slice(1) } : { text: "", scores: [scores[0]!, { ...scores[1]!, score: Number.NaN }] };
+    });
+    const result = await runCouncil(base, model, det());
+    const repairs = requests.filter((request) => request.phase === "critique" && request.repair === true);
+    expect(repairs).toHaveLength(1);
+    expect(repairs[0]?.repairReason).toContain("bad_score:");
+    expect(result.callCount).toBe(2 * 3 * 2 + 1);
+    const call = result.events.filter((event) => event.call === "critique.1.0");
+    expect(call.map((event) => event.type)).toEqual([
+      "call.started",
+      "call.completed",
+      "parse.failed",
+      "parse.repair",
+      "call.started",
+      "call.completed",
+      "parse.succeeded",
+      "critique.submitted",
+    ]);
+    expect(call.at(-1)?.data.votes).toHaveLength(2);
+    expect(ofType(result.events, "scores.computed")[0]?.data.voteCount).toBe(6);
+  });
+
+  it("fails with no_quorum instead of ranking by seat when every vote is invalid", async () => {
+    const { model } = recording(1, (request) =>
+      request.phase === "critique" ? { text: "not json at all" } : undefined,
+    );
+    const failure = await runCouncil(base, model, det()).catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(CouncilError);
+    expect((failure as CouncilError).code).toBe("no_quorum");
+    const events = (failure as CouncilError).events;
+    expect(ofType(events, "parse.repair")).toHaveLength(3);
+    expect(ofType(events, "scores.computed")).toHaveLength(0);
+    expect(ofType(events, "ranking.final")).toHaveLength(0);
+    expect(ofType(events, "session.failed")[0]?.data.code).toBe("no_quorum");
+  });
+
+  it("fails with no_quorum when only one seat gives valid scores", async () => {
+    const { model } = recording(1, (request) =>
+      request.phase === "critique" && request.seat !== 0 ? { text: "[]" } : undefined,
+    );
+    await expect(runCouncil(base, model, det())).rejects.toMatchObject({ code: "no_quorum" });
+  });
+
+  it("goes on with a partial vote set when quorum holds after the repair", async () => {
+    const { model } = recording(1, (request) =>
+      request.phase === "critique" && request.seat === 2 ? { text: "[]" } : undefined,
+    );
+    const result = await runCouncil(base, model, det());
+    for (const event of ofType(result.events, "scores.computed")) expect(event.data.voteCount).toBe(4);
+  });
+
+  it("logs latencyMs on every completed and failed call", async () => {
+    let failOnce = true;
+    const { model } = recording(1, (request) => {
+      if (request.phase === "answer" && request.seat === 1 && failOnce) {
+        failOnce = false;
+        throw new Error("flaky");
+      }
+      return undefined;
+    });
+    const result = await runCouncil(base, model, { ...det(), maxRetries: 1 });
+    const ends = result.events.filter((event) => event.type === "call.completed" || event.type === "call.failed");
+    expect(ofType(ends, "call.failed")).toHaveLength(1);
+    for (const event of ends) {
+      expect(Number.isInteger(event.data.latencyMs)).toBe(true);
+      expect(event.data.latencyMs as number).toBeGreaterThanOrEqual(0);
+    }
   });
 
   it("keeps the previous text when a revision comes back empty", async () => {

@@ -1,9 +1,10 @@
 import { CouncilError, runCouncil } from "@/core/engine";
+import { redactEvent } from "@/core/redact";
 import { toCouncilConfig, type CouncilProfileConfig } from "@/core/config";
 import { shortenWithGates, type ShortenOutcome } from "@/core/summary";
 import type { CouncilEvent, ModelClient } from "@/core/types";
 import { createHttpModel } from "@/providers-http";
-import type { SessionRecord } from "@/storage/db";
+import { redactRecord, type SessionRecord } from "@/storage/db";
 import type { KeyVault } from "@/vault/keyVault";
 
 export interface RunInput {
@@ -33,18 +34,25 @@ function modelFor(config: CouncilProfileConfig, vault: KeyVault, fetchImpl?: typ
 }
 
 /**
- * Runs one council against the user's own providers. The record it returns holds events that
- * have not been redacted yet: `SessionStore.saveSession` scrubs them with the vault's keys.
+ * Runs one council against the user's own providers. Nothing raw leaves here (analysis §8.4):
+ * every live event goes through `redactEvent` before `onEvent`, and the returned record, failed
+ * or not, is `redactRecord`ed with the vault's keys. `saveSession` scrubs again; that is a no-op.
  */
 export async function runSession(input: RunInput): Promise<SessionRecord> {
+  const record = await runRaw(input);
+  return redactRecord(record, input.vault.secrets());
+}
+
+async function runRaw(input: RunInput): Promise<SessionRecord> {
   const { config, question, vault } = input;
   const model = modelFor(config, vault, input.fetch);
   const councilConfig = toCouncilConfig(config, question, input.seed ?? randomSeed());
   const createdAt = Date.now();
+  const onEvent = input.onEvent;
   try {
     const result = await runCouncil(councilConfig, model, {
       maxRetries: 1,
-      ...(input.onEvent === undefined ? {} : { onEvent: input.onEvent }),
+      ...(onEvent === undefined ? {} : { onEvent: (event: CouncilEvent) => onEvent(redactEvent(event, vault.secrets())) }),
     });
     return {
       sid: result.sid,

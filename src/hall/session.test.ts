@@ -215,7 +215,8 @@ describe("a key never leaves the vault", () => {
       configFor(),
       vault,
     );
-    expect(JSON.stringify(record.events)).toContain(PLAIN); // raw events do hold the echo
+    // runSession hands back a scrubbed record: nothing raw reaches the result screen.
+    expect(JSON.stringify(record.events)).not.toContain(PLAIN);
     const dump = await everything(record, vault);
     expect(dump).not.toContain(PLAIN);
     expect(dump).not.toContain(PREFIXED);
@@ -237,6 +238,33 @@ describe("a key never leaves the vault", () => {
     const dump = await everything(record, vault);
     expect(dump).not.toContain(PLAIN);
     expect(dump).not.toContain(PREFIXED);
+  });
+
+  it("not in a live event, a failed call or the record, whatever the provider echoes (§8.4)", async () => {
+    const vault = vaultWith(PLAIN, PREFIXED);
+    const live: CouncilEvent[] = [];
+    let n = 0;
+    const server = createCouncilServer({
+      answer: () => `echo ${PLAIN} ${PREFIXED}`,
+      // The first answer call fails with the key in its body; the retry then succeeds and the
+      // run goes on, so both a call.failed and model text that echoes the key go through.
+      override: () => (n++ === 0 ? { status: 500, text: `upstream saw ${PLAIN}` } : undefined),
+    });
+    const record = await runSession({
+      config: configFor(),
+      question: "Q?",
+      vault,
+      fetch: server.fetch,
+      seed: 5,
+      onEvent: (event) => live.push(event),
+    });
+    expect(types(live, "call.failed").length).toBeGreaterThan(0);
+    expect(types(live, "answer.submitted").length).toBeGreaterThan(0);
+    for (const dump of [JSON.stringify(live), JSON.stringify(record)]) {
+      expect(dump).not.toContain(PLAIN);
+      expect(dump).not.toContain(PREFIXED);
+      expect(dump).toContain("[REDACTED]");
+    }
   });
 
   it("not in a 401 body, and not in the question the user typed", async () => {
