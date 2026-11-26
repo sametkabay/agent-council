@@ -1,7 +1,1690 @@
 {
   "kind": "agent-council/demo-session",
   "v": 1,
-  "generatedWith": "fixture",
-  "note": "Replace this sample with a recording from a cheap Claude or Cursor model. The player must not call a provider while replaying.",
-  "events": []
+  "generatedWith": "mock model, seed 7, 3 seats, 2 rounds, one retried call, one parse repair",
+  "note": "Played from this file only: the replay never calls a provider. Replace it with a recording from a cheap Claude or Cursor model.",
+  "events": [
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 1,
+      "ts": 1700000000040,
+      "t": 260,
+      "type": "session.created",
+      "cls": "core",
+      "lvl": "info",
+      "round": null,
+      "phase": null,
+      "seat": null,
+      "call": null,
+      "att": null,
+      "parent": null,
+      "data": {
+        "config": {
+          "agentCount": 3,
+          "rounds": 2,
+          "hakemProfileId": "demo-referee",
+          "summarizeOverChars": 60
+        },
+        "question": "Should a small team try a four-day work week?",
+        "seed": 7
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 2,
+      "ts": 1700000000080,
+      "t": 520,
+      "type": "session.started",
+      "cls": "core",
+      "lvl": "info",
+      "round": null,
+      "phase": null,
+      "seat": null,
+      "call": null,
+      "att": null,
+      "parent": null,
+      "data": {}
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 3,
+      "ts": 1700000000120,
+      "t": 780,
+      "type": "phase.started",
+      "cls": "core",
+      "lvl": "info",
+      "round": 1,
+      "phase": "answer",
+      "seat": null,
+      "call": null,
+      "att": null,
+      "parent": null,
+      "data": {}
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 4,
+      "ts": 1700000000160,
+      "t": 1040,
+      "type": "call.started",
+      "cls": "core",
+      "lvl": "info",
+      "round": 1,
+      "phase": "answer",
+      "seat": 0,
+      "call": "answer.1.0",
+      "att": 1,
+      "parent": null,
+      "data": {
+        "prompt": "Question: Should a small team try a four-day work week?\nWrite your own answer. Do not score anyone.",
+        "repair": false
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 5,
+      "ts": 1700000000200,
+      "t": 1300,
+      "type": "call.completed",
+      "cls": "core",
+      "lvl": "info",
+      "round": 1,
+      "phase": "answer",
+      "seat": 0,
+      "call": "answer.1.0",
+      "att": 1,
+      "parent": 4,
+      "data": {
+        "chars": 78
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 6,
+      "ts": 1700000000240,
+      "t": 1560,
+      "type": "parse.succeeded",
+      "cls": "core",
+      "lvl": "info",
+      "round": 1,
+      "phase": "answer",
+      "seat": 0,
+      "call": "answer.1.0",
+      "att": 1,
+      "parent": 5,
+      "data": {}
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 7,
+      "ts": 1700000000280,
+      "t": 1820,
+      "type": "answer.submitted",
+      "cls": "core",
+      "lvl": "info",
+      "round": 1,
+      "phase": "answer",
+      "seat": 0,
+      "call": "answer.1.0",
+      "att": 1,
+      "parent": 6,
+      "data": {
+        "text": "Answer birch in round 1, seed 7. Should a small team try a four-day work week?"
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 8,
+      "ts": 1700000000320,
+      "t": 2080,
+      "type": "call.started",
+      "cls": "core",
+      "lvl": "info",
+      "round": 1,
+      "phase": "answer",
+      "seat": 1,
+      "call": "answer.1.1",
+      "att": 1,
+      "parent": null,
+      "data": {
+        "prompt": "Question: Should a small team try a four-day work week?\nWrite your own answer. Do not score anyone.",
+        "repair": false
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 9,
+      "ts": 1700000000360,
+      "t": 2340,
+      "type": "call.completed",
+      "cls": "core",
+      "lvl": "info",
+      "round": 1,
+      "phase": "answer",
+      "seat": 1,
+      "call": "answer.1.1",
+      "att": 1,
+      "parent": 8,
+      "data": {
+        "chars": 78
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 10,
+      "ts": 1700000000400,
+      "t": 2600,
+      "type": "parse.succeeded",
+      "cls": "core",
+      "lvl": "info",
+      "round": 1,
+      "phase": "answer",
+      "seat": 1,
+      "call": "answer.1.1",
+      "att": 1,
+      "parent": 9,
+      "data": {}
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 11,
+      "ts": 1700000000440,
+      "t": 2860,
+      "type": "answer.submitted",
+      "cls": "core",
+      "lvl": "info",
+      "round": 1,
+      "phase": "answer",
+      "seat": 1,
+      "call": "answer.1.1",
+      "att": 1,
+      "parent": 10,
+      "data": {
+        "text": "Answer cedar in round 1, seed 7. Should a small team try a four-day work week?"
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 12,
+      "ts": 1700000000480,
+      "t": 3120,
+      "type": "call.started",
+      "cls": "core",
+      "lvl": "info",
+      "round": 1,
+      "phase": "answer",
+      "seat": 2,
+      "call": "answer.1.2",
+      "att": 1,
+      "parent": null,
+      "data": {
+        "prompt": "Question: Should a small team try a four-day work week?\nWrite your own answer. Do not score anyone.",
+        "repair": false
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 13,
+      "ts": 1700000000520,
+      "t": 3380,
+      "type": "call.completed",
+      "cls": "core",
+      "lvl": "info",
+      "round": 1,
+      "phase": "answer",
+      "seat": 2,
+      "call": "answer.1.2",
+      "att": 1,
+      "parent": 12,
+      "data": {
+        "chars": 77
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 14,
+      "ts": 1700000000560,
+      "t": 3640,
+      "type": "parse.succeeded",
+      "cls": "core",
+      "lvl": "info",
+      "round": 1,
+      "phase": "answer",
+      "seat": 2,
+      "call": "answer.1.2",
+      "att": 1,
+      "parent": 13,
+      "data": {}
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 15,
+      "ts": 1700000000600,
+      "t": 3900,
+      "type": "answer.submitted",
+      "cls": "core",
+      "lvl": "info",
+      "round": 1,
+      "phase": "answer",
+      "seat": 2,
+      "call": "answer.1.2",
+      "att": 1,
+      "parent": 14,
+      "data": {
+        "text": "Answer dune in round 1, seed 7. Should a small team try a four-day work week?"
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 16,
+      "ts": 1700000000640,
+      "t": 4160,
+      "type": "phase.completed",
+      "cls": "core",
+      "lvl": "info",
+      "round": 1,
+      "phase": "answer",
+      "seat": null,
+      "call": null,
+      "att": null,
+      "parent": null,
+      "data": {}
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 17,
+      "ts": 1700000000680,
+      "t": 4420,
+      "type": "phase.started",
+      "cls": "core",
+      "lvl": "info",
+      "round": 1,
+      "phase": "critique",
+      "seat": null,
+      "call": null,
+      "att": null,
+      "parent": null,
+      "data": {
+        "labels": [
+          {
+            "seat": 0,
+            "label": "B"
+          },
+          {
+            "seat": 1,
+            "label": "C"
+          },
+          {
+            "seat": 2,
+            "label": "A"
+          }
+        ]
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 18,
+      "ts": 1700000000720,
+      "t": 4680,
+      "type": "call.started",
+      "cls": "core",
+      "lvl": "info",
+      "round": 1,
+      "phase": "critique",
+      "seat": 0,
+      "call": "critique.1.0",
+      "att": 1,
+      "parent": null,
+      "data": {
+        "prompt": "Score every other answer from 1 to 10. Do not score yourself.\nYour label is B.\nLabel C:\nAnswer cedar in round 1, seed 7. Should a small team try a four-day work week?\nLabel A:\nAnswer dune in round 1, seed 7. Should a small team try a four-day work week?\nReply with a JSON array of {\"targetLabel\",\"score\",\"issue\"}.",
+        "repair": false
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 19,
+      "ts": 1700000000760,
+      "t": 4940,
+      "type": "call.failed",
+      "cls": "core",
+      "lvl": "error",
+      "round": 1,
+      "phase": "critique",
+      "seat": 0,
+      "call": "critique.1.0",
+      "att": 1,
+      "parent": 18,
+      "data": {
+        "class": "error",
+        "message": "simulated provider timeout"
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 20,
+      "ts": 1700000000800,
+      "t": 5200,
+      "type": "call.retry",
+      "cls": "core",
+      "lvl": "warn",
+      "round": 1,
+      "phase": "critique",
+      "seat": 0,
+      "call": "critique.1.0",
+      "att": 1,
+      "parent": 19,
+      "data": {
+        "next": 2
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 21,
+      "ts": 1700000000840,
+      "t": 5460,
+      "type": "call.started",
+      "cls": "core",
+      "lvl": "info",
+      "round": 1,
+      "phase": "critique",
+      "seat": 0,
+      "call": "critique.1.0",
+      "att": 2,
+      "parent": null,
+      "data": {
+        "prompt": "Score every other answer from 1 to 10. Do not score yourself.\nYour label is B.\nLabel C:\nAnswer cedar in round 1, seed 7. Should a small team try a four-day work week?\nLabel A:\nAnswer dune in round 1, seed 7. Should a small team try a four-day work week?\nReply with a JSON array of {\"targetLabel\",\"score\",\"issue\"}.",
+        "repair": false
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 22,
+      "ts": 1700000000880,
+      "t": 5720,
+      "type": "call.completed",
+      "cls": "core",
+      "lvl": "info",
+      "round": 1,
+      "phase": "critique",
+      "seat": 0,
+      "call": "critique.1.0",
+      "att": 2,
+      "parent": 21,
+      "data": {
+        "chars": 124
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 23,
+      "ts": 1700000000920,
+      "t": 5980,
+      "type": "parse.succeeded",
+      "cls": "core",
+      "lvl": "info",
+      "round": 1,
+      "phase": "critique",
+      "seat": 0,
+      "call": "critique.1.0",
+      "att": 2,
+      "parent": 22,
+      "data": {}
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 24,
+      "ts": 1700000000960,
+      "t": 6240,
+      "type": "critique.submitted",
+      "cls": "core",
+      "lvl": "info",
+      "round": 1,
+      "phase": "critique",
+      "seat": 0,
+      "call": "critique.1.0",
+      "att": 2,
+      "parent": 23,
+      "data": {
+        "voterLabel": "B",
+        "votes": [
+          {
+            "targetLabel": "C",
+            "score": 10,
+            "issue": "Clarify claim 1 on C"
+          },
+          {
+            "targetLabel": "A",
+            "score": 7,
+            "issue": "Clarify claim 2 on A"
+          }
+        ]
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 25,
+      "ts": 1700000001000,
+      "t": 6500,
+      "type": "call.started",
+      "cls": "core",
+      "lvl": "info",
+      "round": 1,
+      "phase": "critique",
+      "seat": 1,
+      "call": "critique.1.1",
+      "att": 1,
+      "parent": null,
+      "data": {
+        "prompt": "Score every other answer from 1 to 10. Do not score yourself.\nYour label is C.\nLabel B:\nAnswer birch in round 1, seed 7. Should a small team try a four-day work week?\nLabel A:\nAnswer dune in round 1, seed 7. Should a small team try a four-day work week?\nReply with a JSON array of {\"targetLabel\",\"score\",\"issue\"}.",
+        "repair": false
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 26,
+      "ts": 1700000001040,
+      "t": 6760,
+      "type": "call.completed",
+      "cls": "core",
+      "lvl": "info",
+      "round": 1,
+      "phase": "critique",
+      "seat": 1,
+      "call": "critique.1.1",
+      "att": 1,
+      "parent": 25,
+      "data": {
+        "chars": 124
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 27,
+      "ts": 1700000001080,
+      "t": 7020,
+      "type": "parse.succeeded",
+      "cls": "core",
+      "lvl": "info",
+      "round": 1,
+      "phase": "critique",
+      "seat": 1,
+      "call": "critique.1.1",
+      "att": 1,
+      "parent": 26,
+      "data": {}
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 28,
+      "ts": 1700000001120,
+      "t": 7280,
+      "type": "critique.submitted",
+      "cls": "core",
+      "lvl": "info",
+      "round": 1,
+      "phase": "critique",
+      "seat": 1,
+      "call": "critique.1.1",
+      "att": 1,
+      "parent": 27,
+      "data": {
+        "voterLabel": "C",
+        "votes": [
+          {
+            "targetLabel": "B",
+            "score": 10,
+            "issue": "Clarify claim 1 on B"
+          },
+          {
+            "targetLabel": "A",
+            "score": 8,
+            "issue": "Clarify claim 2 on A"
+          }
+        ]
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 29,
+      "ts": 1700000001160,
+      "t": 7540,
+      "type": "call.started",
+      "cls": "core",
+      "lvl": "info",
+      "round": 1,
+      "phase": "critique",
+      "seat": 2,
+      "call": "critique.1.2",
+      "att": 1,
+      "parent": null,
+      "data": {
+        "prompt": "Score every other answer from 1 to 10. Do not score yourself.\nYour label is A.\nLabel B:\nAnswer birch in round 1, seed 7. Should a small team try a four-day work week?\nLabel C:\nAnswer cedar in round 1, seed 7. Should a small team try a four-day work week?\nReply with a JSON array of {\"targetLabel\",\"score\",\"issue\"}.",
+        "repair": false
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 30,
+      "ts": 1700000001200,
+      "t": 7800,
+      "type": "call.completed",
+      "cls": "core",
+      "lvl": "info",
+      "round": 1,
+      "phase": "critique",
+      "seat": 2,
+      "call": "critique.1.2",
+      "att": 1,
+      "parent": 29,
+      "data": {
+        "chars": 123
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 31,
+      "ts": 1700000001240,
+      "t": 8060,
+      "type": "parse.succeeded",
+      "cls": "core",
+      "lvl": "info",
+      "round": 1,
+      "phase": "critique",
+      "seat": 2,
+      "call": "critique.1.2",
+      "att": 1,
+      "parent": 30,
+      "data": {}
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 32,
+      "ts": 1700000001280,
+      "t": 8320,
+      "type": "critique.submitted",
+      "cls": "core",
+      "lvl": "info",
+      "round": 1,
+      "phase": "critique",
+      "seat": 2,
+      "call": "critique.1.2",
+      "att": 1,
+      "parent": 31,
+      "data": {
+        "voterLabel": "A",
+        "votes": [
+          {
+            "targetLabel": "B",
+            "score": 6,
+            "issue": "Clarify claim 1 on B"
+          },
+          {
+            "targetLabel": "C",
+            "score": 8,
+            "issue": "Clarify claim 2 on C"
+          }
+        ]
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 33,
+      "ts": 1700000001320,
+      "t": 8580,
+      "type": "phase.completed",
+      "cls": "core",
+      "lvl": "info",
+      "round": 1,
+      "phase": "critique",
+      "seat": null,
+      "call": null,
+      "att": null,
+      "parent": null,
+      "data": {}
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 34,
+      "ts": 1700000001360,
+      "t": 8840,
+      "type": "phase.started",
+      "cls": "core",
+      "lvl": "info",
+      "round": 1,
+      "phase": "score",
+      "seat": null,
+      "call": null,
+      "att": null,
+      "parent": null,
+      "data": {}
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 35,
+      "ts": 1700000001400,
+      "t": 9100,
+      "type": "scores.computed",
+      "cls": "core",
+      "lvl": "info",
+      "round": 1,
+      "phase": "score",
+      "seat": null,
+      "call": null,
+      "att": null,
+      "parent": null,
+      "data": {
+        "round": 1,
+        "table": [
+          {
+            "seat": 1,
+            "median": 9,
+            "borda": 2,
+            "votes": 2
+          },
+          {
+            "seat": 0,
+            "median": 8,
+            "borda": 1,
+            "votes": 2
+          },
+          {
+            "seat": 2,
+            "median": 7.5,
+            "borda": 0,
+            "votes": 2
+          }
+        ],
+        "w": 0.1111111111111111,
+        "voteCount": 6
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 36,
+      "ts": 1700000001440,
+      "t": 9360,
+      "type": "phase.completed",
+      "cls": "core",
+      "lvl": "info",
+      "round": 1,
+      "phase": "score",
+      "seat": null,
+      "call": null,
+      "att": null,
+      "parent": null,
+      "data": {
+        "survivors": [
+          1,
+          0,
+          2
+        ]
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 37,
+      "ts": 1700000001480,
+      "t": 9620,
+      "type": "phase.started",
+      "cls": "core",
+      "lvl": "info",
+      "round": 2,
+      "phase": "revise",
+      "seat": null,
+      "call": null,
+      "att": null,
+      "parent": null,
+      "data": {}
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 38,
+      "ts": 1700000001520,
+      "t": 9880,
+      "type": "call.started",
+      "cls": "core",
+      "lvl": "info",
+      "round": 2,
+      "phase": "revise",
+      "seat": 0,
+      "call": "revise.2.0",
+      "att": 1,
+      "parent": null,
+      "data": {
+        "prompt": "Question: Should a small team try a four-day work week?\nYour previous answer:\nAnswer birch in round 1, seed 7. Should a small team try a four-day work week?\nCritiques:\n- C score 10: Clarify claim 1 on B\n- A score 6: Clarify claim 1 on B\nAccept, partially accept, or reject each critique with a reason, then revise.",
+        "repair": false
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 39,
+      "ts": 1700000001560,
+      "t": 10140,
+      "type": "call.completed",
+      "cls": "core",
+      "lvl": "info",
+      "round": 2,
+      "phase": "revise",
+      "seat": 0,
+      "call": "revise.2.0",
+      "att": 1,
+      "parent": 38,
+      "data": {
+        "chars": 95
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 40,
+      "ts": 1700000001600,
+      "t": 10400,
+      "type": "parse.succeeded",
+      "cls": "core",
+      "lvl": "info",
+      "round": 2,
+      "phase": "revise",
+      "seat": 0,
+      "call": "revise.2.0",
+      "att": 1,
+      "parent": 39,
+      "data": {}
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 41,
+      "ts": 1700000001640,
+      "t": 10660,
+      "type": "revision.submitted",
+      "cls": "core",
+      "lvl": "info",
+      "round": 2,
+      "phase": "revise",
+      "seat": 0,
+      "call": "revise.2.0",
+      "att": 1,
+      "parent": 40,
+      "data": {
+        "decisions": [
+          {
+            "targetLabel": "C",
+            "verdict": "accept",
+            "reason": "The critique is specific enough to apply"
+          },
+          {
+            "targetLabel": "A",
+            "verdict": "reject",
+            "reason": "The critique does not change the claim"
+          }
+        ],
+        "text": "Answer birch in round 1, seed 7. Should a small team try a four-day work week?\nRevised round 2.",
+        "diffRatio": 0.0857
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 42,
+      "ts": 1700000001680,
+      "t": 10920,
+      "type": "call.started",
+      "cls": "core",
+      "lvl": "info",
+      "round": 2,
+      "phase": "revise",
+      "seat": 1,
+      "call": "revise.2.1",
+      "att": 1,
+      "parent": null,
+      "data": {
+        "prompt": "Question: Should a small team try a four-day work week?\nYour previous answer:\nAnswer cedar in round 1, seed 7. Should a small team try a four-day work week?\nCritiques:\n- B score 10: Clarify claim 1 on C\n- A score 8: Clarify claim 2 on C\nAccept, partially accept, or reject each critique with a reason, then revise.",
+        "repair": false
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 43,
+      "ts": 1700000001720,
+      "t": 11180,
+      "type": "call.completed",
+      "cls": "core",
+      "lvl": "info",
+      "round": 2,
+      "phase": "revise",
+      "seat": 1,
+      "call": "revise.2.1",
+      "att": 1,
+      "parent": 42,
+      "data": {
+        "chars": 95
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 44,
+      "ts": 1700000001760,
+      "t": 11440,
+      "type": "parse.failed",
+      "cls": "core",
+      "lvl": "warn",
+      "round": 2,
+      "phase": "revise",
+      "seat": 1,
+      "call": "revise.2.1",
+      "att": 1,
+      "parent": 43,
+      "data": {
+        "issues": [
+          "missing_decision:B",
+          "missing_decision:A"
+        ]
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 45,
+      "ts": 1700000001800,
+      "t": 11700,
+      "type": "parse.repair",
+      "cls": "core",
+      "lvl": "warn",
+      "round": 2,
+      "phase": "revise",
+      "seat": 1,
+      "call": "revise.2.1",
+      "att": 2,
+      "parent": 44,
+      "data": {
+        "reason": "missing_decisions"
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 46,
+      "ts": 1700000001840,
+      "t": 11960,
+      "type": "call.started",
+      "cls": "core",
+      "lvl": "info",
+      "round": 2,
+      "phase": "revise",
+      "seat": 1,
+      "call": "revise.2.1",
+      "att": 2,
+      "parent": null,
+      "data": {
+        "prompt": "Question: Should a small team try a four-day work week?\nYour previous answer:\nAnswer cedar in round 1, seed 7. Should a small team try a four-day work week?\nCritiques:\n- B score 10: Clarify claim 1 on C\n- A score 8: Clarify claim 2 on C\nAccept, partially accept, or reject each critique with a reason, then revise.\nYour reply is missing decisions (missing_decision:B, missing_decision:A). Give accept, partial or reject plus a reason for every critique.",
+        "repair": true
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 47,
+      "ts": 1700000001880,
+      "t": 12220,
+      "type": "call.completed",
+      "cls": "core",
+      "lvl": "info",
+      "round": 2,
+      "phase": "revise",
+      "seat": 1,
+      "call": "revise.2.1",
+      "att": 2,
+      "parent": 46,
+      "data": {
+        "chars": 95
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 48,
+      "ts": 1700000001920,
+      "t": 12480,
+      "type": "parse.succeeded",
+      "cls": "core",
+      "lvl": "info",
+      "round": 2,
+      "phase": "revise",
+      "seat": 1,
+      "call": "revise.2.1",
+      "att": 2,
+      "parent": 47,
+      "data": {}
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 49,
+      "ts": 1700000001960,
+      "t": 12740,
+      "type": "revision.submitted",
+      "cls": "core",
+      "lvl": "info",
+      "round": 2,
+      "phase": "revise",
+      "seat": 1,
+      "call": "revise.2.1",
+      "att": 2,
+      "parent": 48,
+      "data": {
+        "decisions": [
+          {
+            "targetLabel": "B",
+            "verdict": "accept",
+            "reason": "The critique is specific enough to apply"
+          },
+          {
+            "targetLabel": "A",
+            "verdict": "partial",
+            "reason": "The critique is specific enough to apply"
+          }
+        ],
+        "text": "Answer cedar in round 1, seed 7. Should a small team try a four-day work week?\nRevised round 2.",
+        "diffRatio": 0.0857
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 50,
+      "ts": 1700000002000,
+      "t": 13000,
+      "type": "call.started",
+      "cls": "core",
+      "lvl": "info",
+      "round": 2,
+      "phase": "revise",
+      "seat": 2,
+      "call": "revise.2.2",
+      "att": 1,
+      "parent": null,
+      "data": {
+        "prompt": "Question: Should a small team try a four-day work week?\nYour previous answer:\nAnswer dune in round 1, seed 7. Should a small team try a four-day work week?\nCritiques:\n- B score 7: Clarify claim 2 on A\n- C score 8: Clarify claim 2 on A\nAccept, partially accept, or reject each critique with a reason, then revise.",
+        "repair": false
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 51,
+      "ts": 1700000002040,
+      "t": 13260,
+      "type": "call.completed",
+      "cls": "core",
+      "lvl": "info",
+      "round": 2,
+      "phase": "revise",
+      "seat": 2,
+      "call": "revise.2.2",
+      "att": 1,
+      "parent": 50,
+      "data": {
+        "chars": 94
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 52,
+      "ts": 1700000002080,
+      "t": 13520,
+      "type": "parse.succeeded",
+      "cls": "core",
+      "lvl": "info",
+      "round": 2,
+      "phase": "revise",
+      "seat": 2,
+      "call": "revise.2.2",
+      "att": 1,
+      "parent": 51,
+      "data": {}
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 53,
+      "ts": 1700000002120,
+      "t": 13780,
+      "type": "revision.submitted",
+      "cls": "core",
+      "lvl": "info",
+      "round": 2,
+      "phase": "revise",
+      "seat": 2,
+      "call": "revise.2.2",
+      "att": 1,
+      "parent": 52,
+      "data": {
+        "decisions": [
+          {
+            "targetLabel": "B",
+            "verdict": "reject",
+            "reason": "The critique does not change the claim"
+          },
+          {
+            "targetLabel": "C",
+            "verdict": "partial",
+            "reason": "The critique is specific enough to apply"
+          }
+        ],
+        "text": "Answer dune in round 1, seed 7. Should a small team try a four-day work week?\nRevised round 2.",
+        "diffRatio": 0.0857
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 54,
+      "ts": 1700000002160,
+      "t": 14040,
+      "type": "phase.completed",
+      "cls": "core",
+      "lvl": "info",
+      "round": 2,
+      "phase": "revise",
+      "seat": null,
+      "call": null,
+      "att": null,
+      "parent": null,
+      "data": {}
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 55,
+      "ts": 1700000002200,
+      "t": 14300,
+      "type": "phase.started",
+      "cls": "core",
+      "lvl": "info",
+      "round": 2,
+      "phase": "critique",
+      "seat": null,
+      "call": null,
+      "att": null,
+      "parent": null,
+      "data": {
+        "labels": [
+          {
+            "seat": 0,
+            "label": "B"
+          },
+          {
+            "seat": 1,
+            "label": "C"
+          },
+          {
+            "seat": 2,
+            "label": "A"
+          }
+        ]
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 56,
+      "ts": 1700000002240,
+      "t": 14560,
+      "type": "call.started",
+      "cls": "core",
+      "lvl": "info",
+      "round": 2,
+      "phase": "critique",
+      "seat": 0,
+      "call": "critique.2.0",
+      "att": 1,
+      "parent": null,
+      "data": {
+        "prompt": "Score every other answer from 1 to 10. Do not score yourself.\nYour label is B.\nLabel C:\nAnswer cedar in round 1, seed 7. Should a small team try a four-day work week?\nRevised round 2.\nLabel A:\nAnswer dune in round 1, seed 7. Should a small team try a four-day work week?\nRevised round 2.\nReply with a JSON array of {\"targetLabel\",\"score\",\"issue\"}.",
+        "repair": false
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 57,
+      "ts": 1700000002280,
+      "t": 14820,
+      "type": "call.completed",
+      "cls": "core",
+      "lvl": "info",
+      "round": 2,
+      "phase": "critique",
+      "seat": 0,
+      "call": "critique.2.0",
+      "att": 1,
+      "parent": 56,
+      "data": {
+        "chars": 123
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 58,
+      "ts": 1700000002320,
+      "t": 15080,
+      "type": "parse.succeeded",
+      "cls": "core",
+      "lvl": "info",
+      "round": 2,
+      "phase": "critique",
+      "seat": 0,
+      "call": "critique.2.0",
+      "att": 1,
+      "parent": 57,
+      "data": {}
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 59,
+      "ts": 1700000002360,
+      "t": 15340,
+      "type": "critique.submitted",
+      "cls": "core",
+      "lvl": "info",
+      "round": 2,
+      "phase": "critique",
+      "seat": 0,
+      "call": "critique.2.0",
+      "att": 1,
+      "parent": 58,
+      "data": {
+        "voterLabel": "B",
+        "votes": [
+          {
+            "targetLabel": "C",
+            "score": 6,
+            "issue": "Clarify claim 1 on C"
+          },
+          {
+            "targetLabel": "A",
+            "score": 8,
+            "issue": "Clarify claim 2 on A"
+          }
+        ]
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 60,
+      "ts": 1700000002400,
+      "t": 15600,
+      "type": "call.started",
+      "cls": "core",
+      "lvl": "info",
+      "round": 2,
+      "phase": "critique",
+      "seat": 1,
+      "call": "critique.2.1",
+      "att": 1,
+      "parent": null,
+      "data": {
+        "prompt": "Score every other answer from 1 to 10. Do not score yourself.\nYour label is C.\nLabel B:\nAnswer birch in round 1, seed 7. Should a small team try a four-day work week?\nRevised round 2.\nLabel A:\nAnswer dune in round 1, seed 7. Should a small team try a four-day work week?\nRevised round 2.\nReply with a JSON array of {\"targetLabel\",\"score\",\"issue\"}.",
+        "repair": false
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 61,
+      "ts": 1700000002440,
+      "t": 15860,
+      "type": "call.completed",
+      "cls": "core",
+      "lvl": "info",
+      "round": 2,
+      "phase": "critique",
+      "seat": 1,
+      "call": "critique.2.1",
+      "att": 1,
+      "parent": 60,
+      "data": {
+        "chars": 123
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 62,
+      "ts": 1700000002480,
+      "t": 16120,
+      "type": "parse.succeeded",
+      "cls": "core",
+      "lvl": "info",
+      "round": 2,
+      "phase": "critique",
+      "seat": 1,
+      "call": "critique.2.1",
+      "att": 1,
+      "parent": 61,
+      "data": {}
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 63,
+      "ts": 1700000002520,
+      "t": 16380,
+      "type": "critique.submitted",
+      "cls": "core",
+      "lvl": "info",
+      "round": 2,
+      "phase": "critique",
+      "seat": 1,
+      "call": "critique.2.1",
+      "att": 1,
+      "parent": 62,
+      "data": {
+        "voterLabel": "C",
+        "votes": [
+          {
+            "targetLabel": "B",
+            "score": 6,
+            "issue": "Clarify claim 1 on B"
+          },
+          {
+            "targetLabel": "A",
+            "score": 9,
+            "issue": "Clarify claim 2 on A"
+          }
+        ]
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 64,
+      "ts": 1700000002560,
+      "t": 16640,
+      "type": "call.started",
+      "cls": "core",
+      "lvl": "info",
+      "round": 2,
+      "phase": "critique",
+      "seat": 2,
+      "call": "critique.2.2",
+      "att": 1,
+      "parent": null,
+      "data": {
+        "prompt": "Score every other answer from 1 to 10. Do not score yourself.\nYour label is A.\nLabel B:\nAnswer birch in round 1, seed 7. Should a small team try a four-day work week?\nRevised round 2.\nLabel C:\nAnswer cedar in round 1, seed 7. Should a small team try a four-day work week?\nRevised round 2.\nReply with a JSON array of {\"targetLabel\",\"score\",\"issue\"}.",
+        "repair": false
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 65,
+      "ts": 1700000002600,
+      "t": 16900,
+      "type": "call.completed",
+      "cls": "core",
+      "lvl": "info",
+      "round": 2,
+      "phase": "critique",
+      "seat": 2,
+      "call": "critique.2.2",
+      "att": 1,
+      "parent": 64,
+      "data": {
+        "chars": 123
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 66,
+      "ts": 1700000002640,
+      "t": 17160,
+      "type": "parse.succeeded",
+      "cls": "core",
+      "lvl": "info",
+      "round": 2,
+      "phase": "critique",
+      "seat": 2,
+      "call": "critique.2.2",
+      "att": 1,
+      "parent": 65,
+      "data": {}
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 67,
+      "ts": 1700000002680,
+      "t": 17420,
+      "type": "critique.submitted",
+      "cls": "core",
+      "lvl": "info",
+      "round": 2,
+      "phase": "critique",
+      "seat": 2,
+      "call": "critique.2.2",
+      "att": 1,
+      "parent": 66,
+      "data": {
+        "voterLabel": "A",
+        "votes": [
+          {
+            "targetLabel": "B",
+            "score": 7,
+            "issue": "Clarify claim 1 on B"
+          },
+          {
+            "targetLabel": "C",
+            "score": 9,
+            "issue": "Clarify claim 2 on C"
+          }
+        ]
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 68,
+      "ts": 1700000002720,
+      "t": 17680,
+      "type": "phase.completed",
+      "cls": "core",
+      "lvl": "info",
+      "round": 2,
+      "phase": "critique",
+      "seat": null,
+      "call": null,
+      "att": null,
+      "parent": null,
+      "data": {}
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 69,
+      "ts": 1700000002760,
+      "t": 17940,
+      "type": "phase.started",
+      "cls": "core",
+      "lvl": "info",
+      "round": 2,
+      "phase": "score",
+      "seat": null,
+      "call": null,
+      "att": null,
+      "parent": null,
+      "data": {}
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 70,
+      "ts": 1700000002800,
+      "t": 18200,
+      "type": "scores.computed",
+      "cls": "core",
+      "lvl": "info",
+      "round": 2,
+      "phase": "score",
+      "seat": null,
+      "call": null,
+      "att": null,
+      "parent": null,
+      "data": {
+        "round": 2,
+        "table": [
+          {
+            "seat": 2,
+            "median": 8.5,
+            "borda": 2,
+            "votes": 2
+          },
+          {
+            "seat": 1,
+            "median": 7.5,
+            "borda": 1,
+            "votes": 2
+          },
+          {
+            "seat": 0,
+            "median": 6.5,
+            "borda": 0,
+            "votes": 2
+          }
+        ],
+        "w": 0.1111111111111111,
+        "voteCount": 6
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 71,
+      "ts": 1700000002840,
+      "t": 18460,
+      "type": "phase.completed",
+      "cls": "core",
+      "lvl": "info",
+      "round": 2,
+      "phase": "score",
+      "seat": null,
+      "call": null,
+      "att": null,
+      "parent": null,
+      "data": {
+        "survivors": [
+          2,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 72,
+      "ts": 1700000002880,
+      "t": 18720,
+      "type": "ranking.final",
+      "cls": "core",
+      "lvl": "info",
+      "round": 2,
+      "phase": "score",
+      "seat": null,
+      "call": null,
+      "att": null,
+      "parent": null,
+      "data": {
+        "ranking": [
+          {
+            "seat": 2,
+            "median": 8.5,
+            "borda": 2,
+            "votes": 2
+          },
+          {
+            "seat": 1,
+            "median": 7.5,
+            "borda": 1,
+            "votes": 2
+          },
+          {
+            "seat": 0,
+            "median": 6.5,
+            "borda": 0,
+            "votes": 2
+          }
+        ],
+        "winnerSeat": 2,
+        "why": "Seat 3 leads with median 8.5."
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 73,
+      "ts": 1700000002920,
+      "t": 18980,
+      "type": "referee.summary.started",
+      "cls": "core",
+      "lvl": "info",
+      "round": 2,
+      "phase": "referee",
+      "seat": "hakem",
+      "call": "referee.2.hakem",
+      "att": null,
+      "parent": null,
+      "data": {
+        "profile": "demo-referee",
+        "chars": 94,
+        "threshold": 60
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 74,
+      "ts": 1700000002960,
+      "t": 19240,
+      "type": "call.started",
+      "cls": "core",
+      "lvl": "info",
+      "round": 2,
+      "phase": "referee",
+      "seat": "hakem",
+      "call": "referee.2.hakem",
+      "att": 1,
+      "parent": null,
+      "data": {
+        "prompt": "Shorten the answer below for a reader who wants the gist.\nWrite plain text, at most 40% as long as the answer.\nUse only facts, numbers and dates that already appear in the answer. Do not add anything new.\n\nQuestion: Should a small team try a four-day work week?\n\nAnswer:\nAnswer dune in round 1, seed 7. Should a small team try a four-day work week?\nRevised round 2.",
+        "repair": false
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 75,
+      "ts": 1700000003000,
+      "t": 19500,
+      "type": "call.completed",
+      "cls": "core",
+      "lvl": "info",
+      "round": 2,
+      "phase": "referee",
+      "seat": "hakem",
+      "call": "referee.2.hakem",
+      "att": 1,
+      "parent": 74,
+      "data": {
+        "chars": 27
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 76,
+      "ts": 1700000003040,
+      "t": 19760,
+      "type": "referee.summary.completed",
+      "cls": "core",
+      "lvl": "info",
+      "round": 2,
+      "phase": "referee",
+      "seat": "hakem",
+      "call": "referee.2.hakem",
+      "att": null,
+      "parent": null,
+      "data": {
+        "profile": "demo-referee",
+        "text": "Summary: Answer dune in rou",
+        "chars": 27
+      }
+    },
+    {
+      "v": 1,
+      "sid": "01JD0000000000000000SAMPLE",
+      "seq": 77,
+      "ts": 1700000003080,
+      "t": 20020,
+      "type": "session.completed",
+      "cls": "core",
+      "lvl": "info",
+      "round": 2,
+      "phase": null,
+      "seat": null,
+      "call": null,
+      "att": null,
+      "parent": null,
+      "data": {
+        "ranking": [
+          {
+            "seat": 2,
+            "median": 8.5,
+            "borda": 2,
+            "votes": 2
+          },
+          {
+            "seat": 1,
+            "median": 7.5,
+            "borda": 1,
+            "votes": 2
+          },
+          {
+            "seat": 0,
+            "median": 6.5,
+            "borda": 0,
+            "votes": 2
+          }
+        ],
+        "winnerSeat": 2,
+        "summaryUsed": true
+      }
+    }
+  ]
 }

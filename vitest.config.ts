@@ -21,6 +21,8 @@ export default defineConfig({
         "src/vault/**/*.ts",
         "src/storage/**/*.ts",
         "src/hall/*.ts",
+        "src/inspector/*.ts",
+        "src/replay/*.ts",
         "src/hall/Markdown.tsx",
         "src/hall/HallStage.tsx",
         "src/hall/glyphs.tsx",

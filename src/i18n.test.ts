@@ -28,3 +28,11 @@ describe("i18n", () => {
     expect(messages.tr.refereeHelp).toMatch(/önceden seçilmez/);
   });
 });
+
+describe("plain-text key warning", () => {
+  it("is shown in both languages and names the storage it warns about", () => {
+    expect(messages.en.keyRememberWarning).toMatch(/plain text/);
+    expect(messages.tr.keyRememberWarning).toMatch(/düz metin/);
+    for (const locale of ["en", "tr"] as const) expect(messages[locale].keyRememberWarning).toMatch(/localStorage/);
+  });
+});

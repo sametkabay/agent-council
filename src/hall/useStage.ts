@@ -1,4 +1,3 @@
-import { useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { CouncilEvent } from "@/core/types";
 import { ARC_BELOW_PX, type HallLayout } from "./geometry";
@@ -15,9 +14,24 @@ export interface UseStage {
   settled: boolean;
 }
 
+/** Follows `prefers-reduced-motion` without pulling the animation library into the app shell. */
+export function usePrefersReducedMotion(): boolean {
+  const query = "(prefers-reduced-motion: reduce)";
+  const [reduced, setReduced] = useState(() => globalThis.matchMedia?.(query).matches ?? false);
+  useEffect(() => {
+    const media = globalThis.matchMedia?.(query);
+    if (!media) return;
+    const update = () => setReduced(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+  return reduced;
+}
+
 /** Owns the beat queue. The engine pushes events; the hall plays them at its own pace. */
 export function useStage(count: number, rounds?: number): UseStage {
-  const reduced = useReducedMotion() ?? false;
+  const reduced = usePrefersReducedMotion();
   const [view, setView] = useState<StageView>(() => ({ state: initialStage(count, rounds), speed: "1x" }));
   const [settled, setSettled] = useState(false);
   const driver = useMemo(

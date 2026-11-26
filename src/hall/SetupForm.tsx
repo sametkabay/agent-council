@@ -107,6 +107,9 @@ function KeyField({ locale, provider, vault, onChanged }: KeyFieldProps) {
         />
         <span>{translate(locale, "keyRemember")}</span>
       </label>
+      <p className="note key-warning" role="note">
+        {translate(locale, "keyRememberWarning")}
+      </p>
       <button type="button" onClick={() => save("", false)} disabled={value === ""}>
         {translate(locale, "keyForget")}
       </button>

@@ -1,10 +1,8 @@
-import { MotionConfig } from "motion/react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CouncilHall } from "@/hall/CouncilHall";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DEMO_NAMES, DEMO_REFEREE, runDemo } from "@/hall/demo";
 import { useStage } from "@/hall/useStage";
 import { HistoryList } from "@/hall/HistoryList";
-import { ResultScreen } from "@/hall/ResultScreen";
+import { LazyCouncilHall, LazyResultScreen } from "@/hall/lazyScreens";
 import { SetupForm } from "@/hall/SetupForm";
 import { buildResultView } from "@/hall/resultView";
 import { runSession, summarizeAnswer } from "@/hall/runSession";
@@ -144,7 +142,7 @@ export default function App() {
     try {
       const config = draftToConfig(draft, { lang: locale, theme });
       beginRun(false);
-      await storeRef.current?.saveConfig(config).catch(() => undefined);
+      await storeRef.current?.saveConfig(config).catch(() => setError(t("storageError")));
       const run = await runSession({ config, question: question.trim(), vault, onEvent });
       const secrets = vault.secrets();
       setRecord(redactRecord(run, secrets));
@@ -184,7 +182,7 @@ export default function App() {
       vault.secrets(),
     );
     setRecord(next);
-    await storeRef.current?.saveSession(next, vault.secrets()).catch(() => undefined);
+    await storeRef.current?.saveSession(next, vault.secrets()).catch(() => setError(t("storageError")));
     return lazy;
   };
 
@@ -200,9 +198,13 @@ export default function App() {
       ? draft.referee.model.trim()
       : null;
   const view_ = record ? buildResultView(record.events) : null;
+  const loading = (
+    <p className="panel note" role="status">
+      {t("loading")}
+    </p>
+  );
 
   return (
-    <MotionConfig reducedMotion="user">
     <div className="app" data-theme={theme} data-screen={screen}>
       <header className="topbar">
         <div>
@@ -239,12 +241,14 @@ export default function App() {
         ) : null}
         {screen === "setup" ? (
           <>
-            <CouncilHall
-              stage={stage}
-              locale={locale}
-              seatNames={seatNames}
-              refereeName={refereeName}
-            />
+            <Suspense fallback={loading}>
+              <LazyCouncilHall
+                stage={stage}
+                locale={locale}
+                seatNames={seatNames}
+                refereeName={refereeName}
+              />
+            </Suspense>
             <section className="panel demo">
               <p className="note">{t("demoHelp")}</p>
               <button type="button" onClick={playDemo}>
@@ -267,30 +271,33 @@ export default function App() {
           </>
         ) : null}
         {screen === "running" ? (
-          <CouncilHall
-            stage={stage}
-            locale={locale}
-            seatNames={seatNames}
-            refereeName={refereeName}
-            calls={progress.calls}
-            demo={inDemo}
-            skippable
-          />
+          <Suspense fallback={loading}>
+            <LazyCouncilHall
+              stage={stage}
+              locale={locale}
+              seatNames={seatNames}
+              refereeName={refereeName}
+              calls={progress.calls}
+              demo={inDemo}
+              skippable
+            />
+          </Suspense>
         ) : null}
         {screen === "result" && record && view_ ? (
-          <ResultScreen
-            locale={locale}
-            view={view_}
-            record={record}
-            onSummarize={summarize}
-            onNew={() => setView("setup")}
-          />
+          <Suspense fallback={loading}>
+            <LazyResultScreen
+              locale={locale}
+              view={view_}
+              record={record}
+              onSummarize={summarize}
+              onNew={() => setView("setup")}
+            />
+          </Suspense>
         ) : null}
         {screen === "history" ? (
           <HistoryList locale={locale} items={history} onOpen={openSession} onDelete={deleteSession} />
         ) : null}
       </main>
     </div>
-    </MotionConfig>
   );
 }
