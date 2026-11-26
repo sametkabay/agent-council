@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { MAX_IMPORT_CHARS } from "@/core/session";
 import { makeEvent, sampleEvents } from "@/testing/sampleEvents";
 import { buildExport, exportFileName, metaFromEvents, readImportFile, type FileLike } from "./io";
 
@@ -56,6 +57,8 @@ describe("export and import", () => {
     const bad = await readImportFile(file("x.json", risingSeq), []);
     expect(bad.ok).toBe(false);
     if (!bad.ok) expect(bad.issue).toMatch(/seq/);
+    const huge = await readImportFile({ name: "big.json", size: MAX_IMPORT_CHARS + 1, text: async () => Promise.reject(new Error("read")) }, []);
+    expect(huge).toEqual({ ok: false, issue: "the file is too large", unreadable: false });
     const unreadable = await readImportFile({ name: "x", size: 1, text: async () => Promise.reject(new Error("boom")) }, []);
     expect(unreadable).toMatchObject({ ok: false, unreadable: true });
   });

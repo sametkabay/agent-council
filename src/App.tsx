@@ -336,7 +336,7 @@ export default function App() {
               {...(screen === "replay" ? { onExit: () => setView("setup") } : {})}
               onImportFile={importFile}
               importError={null}
-              secrets={() => (screen === "replay" ? [] : vault.secrets())}
+              secrets={() => vault.secrets()}
               {...(screen === "replay" && replayConfig !== undefined ? { config: replayConfig } : {})}
               onDemoReplay={openDemoReplay}
               demo={screen === "replay" ? source?.kind === "demo" : inDemo}

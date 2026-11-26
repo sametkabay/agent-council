@@ -3,8 +3,8 @@ import type { CouncilProfileConfig } from "@/core/config";
 import { importSession, MAX_IMPORT_CHARS, type ImportResult } from "@/core/session";
 import type { CouncilEvent } from "@/core/types";
 
-/** Files over this size ask before they are read (design note §8.2). */
-export const LARGE_FILE_BYTES = 25 * 1024 * 1024;
+/** Files over this size ask before they are read (design note §8.2). Below the hard limit. */
+export const LARGE_FILE_BYTES = 10 * 1024 * 1024;
 
 export function exportFileName(sid: string): string {
   return `agent-council-${sid.slice(0, 8).toLowerCase()}.json`;
@@ -59,6 +59,9 @@ export type FileImport =
 
 /** Reads and validates a file. Nothing in it is run, no key is asked for and no provider is called. */
 export async function readImportFile(file: FileLike, secrets: readonly string[]): Promise<FileImport> {
+  // Checked before reading, so a huge file is never loaded into memory. A UTF-8 file has no
+  // more characters than bytes, so anything under this byte limit also fits the character limit.
+  if (file.size > MAX_IMPORT_CHARS) return { ok: false, issue: "the file is too large", unreadable: false };
   let text: string;
   try {
     text = await file.text();

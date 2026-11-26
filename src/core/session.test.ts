@@ -225,4 +225,18 @@ describe("export leak test", () => {
     for (const secret of [...leaks, vaultKey]) expect(kept).not.toContain(secret);
     expect(kept).toContain("[REDACTED]");
   });
+
+  it("scrubs and gates an imported config too", async () => {
+    const { events: raw } = await leakyRun();
+    const base = demoConfig(3, 2, "en");
+    const profiles = base.profiles.map((profile, index) => (index === 0 ? { ...profile, persona: `Use ${vaultKey}` } : profile));
+    const result = importSession(JSON.stringify({ kind: SESSION_KIND, v: 1, config: { ...base, profiles }, events: raw }), [vaultKey]);
+    if (!result.ok) throw new Error(result.issues.join("; "));
+    expect(JSON.stringify(result.session.config)).not.toContain(vaultKey);
+
+    const patterned = base.profiles.map((profile, index) => (index === 0 ? { ...profile, persona: leaks[0] } : profile));
+    const gated = importSession(JSON.stringify({ kind: SESSION_KIND, v: 1, config: { ...base, profiles: patterned }, events: raw }), []);
+    if (!gated.ok) throw new Error(gated.issues.join("; "));
+    expect(JSON.stringify(gated.session)).not.toContain(leaks[0]);
+  });
 });

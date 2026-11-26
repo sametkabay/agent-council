@@ -33,7 +33,8 @@ export function redactText(input: string, secrets: readonly string[] = []): stri
   return out;
 }
 
-function redactValue(value: unknown, secrets: readonly string[]): unknown {
+/** Redacts every string inside a JSON-like value (config, documents). */
+export function redactValue(value: unknown, secrets: readonly string[]): unknown {
   if (typeof value === "string") return redactText(value, secrets);
   if (typeof value === "number" || typeof value === "boolean" || value === null) {
     return value;

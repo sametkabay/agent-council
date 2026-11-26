@@ -42,7 +42,7 @@ interface ReplayViewProps {
   onExit?: () => void;
   onImportFile: (file: File) => void;
   importError: string | null;
-  /** Secrets to scrub from an export (none for a replay of a stored session). */
+  /** Vault secrets to scrub from an export, in every mode (live, stored or imported replay). */
   secrets: () => readonly string[];
   config?: unknown;
   onDemoReplay?: () => void;

@@ -1,6 +1,6 @@
 import * as v from "valibot";
-import { ConfigSchema, type CouncilProfileConfig } from "./config.ts";
-import { redactEvent, SESSION_KIND, SESSION_VERSION } from "./redact.ts";
+import { parseConfig, type CouncilProfileConfig } from "./config.ts";
+import { redactEvent, redactValue, SESSION_KIND, SESSION_VERSION } from "./redact.ts";
 import { replaySession } from "./replay.ts";
 import type { CouncilEvent, EventType } from "./types.ts";
 import { LIMITS } from "./types.ts";
@@ -200,7 +200,9 @@ function finish(
   const clean = events.map((event) => redactEvent(event, secrets));
   const state = replaySession(clean);
   if (state.sid === "") return fail("the log has no session.created event");
-  const parsedConfig = config === undefined ? null : v.safeParse(ConfigSchema, config);
+  // The config is untrusted too: scrub it, then run the same gate as a stored config
+  // (secret-like values and cross checks). A config that fails the gate is dropped.
+  const parsedConfig = config === undefined ? null : parseConfig(redactValue(config, secrets));
   return {
     ok: true,
     session: {
@@ -208,7 +210,7 @@ function finish(
       sid: state.sid,
       question: state.question,
       status: state.status,
-      config: parsedConfig && parsedConfig.success ? (parsedConfig.output as CouncilProfileConfig) : null,
+      config: parsedConfig && parsedConfig.ok ? parsedConfig.config : null,
       events: clean,
     },
   };
