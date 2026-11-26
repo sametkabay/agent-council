@@ -1,0 +1,29 @@
+# Agent Council
+
+Open-source, browser-native council. Several agents answer the same question in parallel, score each other anonymously, and revise. There is no hosted backend and no analytics.
+
+This repository is local-only until a GitHub remote exists. Do not add a remote, push, tag, publish, or open a GitHub pull request.
+
+## Scripts
+
+```bash
+npm install
+npm test
+npm run lint
+npm run build
+npm run dev
+```
+
+`npm test` runs Vitest with coverage. The pre-commit hook runs lint and tests. Do not skip hooks.
+
+## Product shape
+
+- 2–6 agents (default 3), 2–4 rounds (default 2).
+- Each round ends with scoring. Agents do not score themselves.
+- Rank is by median, then Borda. The winner is shown first.
+- Orchestration and ranking are code. A referee model only shortens a long winning answer, and only when the user picks that model. There is no default model.
+- The command-line tool, CLI-backed seats, and `agent-council serve` are later (v0.2). See `ARCHITECTURE.md`.
+
+## License
+
+MIT. Do not publish this package to npm.

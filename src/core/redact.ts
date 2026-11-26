@@ -1,0 +1,59 @@
+import type { CouncilEvent } from "./types.ts";
+
+const SECRET_PATTERNS: readonly RegExp[] = [
+  /sk-ant-[A-Za-z0-9_-]+/g,
+  /sk-or-[A-Za-z0-9_-]+/g,
+  /\bxai-[A-Za-z0-9_-]{8,}/g,
+  /\bgithub_pat_[A-Za-z0-9_]{16,}/g,
+  /\bghp_[A-Za-z0-9]{16,}/g,
+  /\bAIza[0-9A-Za-z_-]{16,}/g,
+  /\bsk-[A-Za-z0-9_-]{8,}/g,
+  /Bearer\s+[A-Za-z0-9\-._~+/]+=*/gi,
+  /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g,
+];
+
+function homeDir(): string | null {
+  const runtime = globalThis as { process?: { env?: { HOME?: string } } };
+  const home = runtime.process?.env?.HOME;
+  if (!home || home.length < 2) return null;
+  return home;
+}
+
+export function redactText(input: string, secrets: readonly string[] = []): string {
+  let out = input;
+  const home = homeDir();
+  if (home) out = out.split(home).join("~");
+  for (const secret of secrets) {
+    if (secret.length >= 8) out = out.split(secret).join("[REDACTED]");
+  }
+  for (const pattern of SECRET_PATTERNS) {
+    out = out.replace(pattern, "[REDACTED]");
+  }
+  out = out.replace(/(--(?:api-key|token))(\s+|=)\S+/gi, "$1$2[REDACTED]");
+  return out;
+}
+
+function redactValue(value: unknown, secrets: readonly string[]): unknown {
+  if (typeof value === "string") return redactText(value, secrets);
+  if (typeof value === "number" || typeof value === "boolean" || value === null) {
+    return value;
+  }
+  if (Array.isArray(value)) return value.map((item) => redactValue(item, secrets));
+  if (typeof value === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [key, item] of Object.entries(value)) {
+      out[key] = redactValue(item, secrets);
+    }
+    return out;
+  }
+  return null;
+}
+
+/** Redacted NDJSON. Replay and export go through this, not the raw event objects. */
+export function exportNdjson(
+  events: readonly CouncilEvent[],
+  secrets: readonly string[] = [],
+): string {
+  const lines = events.map((event) => JSON.stringify(redactValue(event, secrets)));
+  return `${lines.join("\n")}\n`;
+}

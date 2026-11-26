@@ -1,0 +1,7 @@
+{
+  "kind": "agent-council/demo-session",
+  "v": 1,
+  "generatedWith": "fixture",
+  "note": "Replace this sample with a recording from a cheap Claude or Cursor model. The player must not call a provider while replaying.",
+  "events": []
+}

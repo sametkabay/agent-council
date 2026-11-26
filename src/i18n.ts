@@ -1,0 +1,38 @@
+export type Locale = "en" | "tr";
+
+export const messages = {
+  en: {
+    eyebrow: "Open source · no hosted backend",
+    title: "Agent Council",
+    light: "Light",
+    dark: "Dark",
+    hall: "Round table — writing, passing papers, and reading arrive with the scene.",
+    setup: "Session",
+    lead: "Agents answer in parallel, score everyone except themselves, then accept or reject critiques and revise.",
+    agents: "Agents: 2–6, default 3",
+    rounds: "Rounds: 2–4, default 2. Every round ends with a score.",
+    hakem: "The referee is code. A model only shortens a long winner, and only if you pick one. There is no default model.",
+    byok: "Bring-your-own-key providers land in the Pages app. This shell does not call a model.",
+    inspector: "Inspector",
+    inspectorBody: "Call inspector, filtered event log, and step replay are scaffolded for the next milestone.",
+    replay: "Replay",
+    replayBody: "Demo recordings use agent-council/demo-session v1. A cheap-model fixture can replace the sample later.",
+  },
+  tr: {
+    eyebrow: "Açık kaynak · barındırılan backend yok",
+    title: "Ajan Kurulu",
+    light: "Aydınlık",
+    dark: "Koyu",
+    hall: "Yuvarlak masa — yazma, kâğıt uzatma ve okuma sahnede gelecek.",
+    setup: "Oturum",
+    lead: "Ajanlar paralel cevap yazar, kendileri dışında herkesi puanlar, sonra eleştiriyi kabul veya ret edip cevaplarını düzeltir.",
+    agents: "Ajan: 2–6, varsayılan 3",
+    rounds: "Tur: 2–4, varsayılan 2. Her tur puanlamayla biter.",
+    hakem: "Hakem koddur. Model yalnız uzun kazananı kısaltır ve yalnız siz seçerseniz. Varsayılan model yok.",
+    byok: "Kendi anahtarını getirme sağlayıcıları Pages uygulamasında gelecek. Bu kabuk model çağırmaz.",
+    inspector: "Denetçi",
+    inspectorBody: "Çağrı denetçisi, filtreli olay günlüğü ve adım adım oynatma sonraki kilometre taşı için iskelette.",
+    replay: "Oynatma",
+    replayBody: "Demo kayıtları agent-council/demo-session v1 kullanır. Ucuz model kaydı örneğin yerine sonra konabilir.",
+  },
+} as const;

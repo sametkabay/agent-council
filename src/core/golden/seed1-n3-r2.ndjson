@@ -1,0 +1,33 @@
+{"v":1,"seq":1,"t":1,"type":"session.created","round":null,"phase":null,"seat":null,"data":{"question":"Why is the sky blue?","agentCount":3,"rounds":2,"seed":1,"hakemProfileId":null,"summarizeOverChars":2400}}
+{"v":1,"seq":2,"t":2,"type":"session.started","round":null,"phase":null,"seat":null,"data":{}}
+{"v":1,"seq":3,"t":3,"type":"phase.started","round":1,"phase":"answer","seat":null,"data":{}}
+{"v":1,"seq":4,"t":4,"type":"call.completed","round":1,"phase":"answer","seat":0,"data":{"phase":"answer"}}
+{"v":1,"seq":5,"t":5,"type":"answer.submitted","round":1,"phase":"answer","seat":0,"data":{"text":"Answer seat 0 round 1 seed 1. Why is the sky blue?"}}
+{"v":1,"seq":6,"t":6,"type":"call.completed","round":1,"phase":"answer","seat":1,"data":{"phase":"answer"}}
+{"v":1,"seq":7,"t":7,"type":"answer.submitted","round":1,"phase":"answer","seat":1,"data":{"text":"Answer seat 1 round 1 seed 1. Why is the sky blue?"}}
+{"v":1,"seq":8,"t":8,"type":"call.completed","round":1,"phase":"answer","seat":2,"data":{"phase":"answer"}}
+{"v":1,"seq":9,"t":9,"type":"answer.submitted","round":1,"phase":"answer","seat":2,"data":{"text":"Answer seat 2 round 1 seed 1. Why is the sky blue?"}}
+{"v":1,"seq":10,"t":10,"type":"phase.completed","round":1,"phase":"answer","seat":null,"data":{}}
+{"v":1,"seq":11,"t":11,"type":"phase.started","round":1,"phase":"score","seat":null,"data":{"labels":[{"seat":0,"label":"A"},{"seat":1,"label":"B"},{"seat":2,"label":"C"}]}}
+{"v":1,"seq":12,"t":12,"type":"call.completed","round":1,"phase":"score","seat":0,"data":{"phase":"score"}}
+{"v":1,"seq":13,"t":13,"type":"call.completed","round":1,"phase":"score","seat":1,"data":{"phase":"score"}}
+{"v":1,"seq":14,"t":14,"type":"call.completed","round":1,"phase":"score","seat":2,"data":{"phase":"score"}}
+{"v":1,"seq":15,"t":15,"type":"scores.computed","round":1,"phase":"score","seat":null,"data":{"table":[{"seat":0,"median":9.5,"borda":2,"votes":2},{"seat":1,"median":8,"borda":1,"votes":2},{"seat":2,"median":6.5,"borda":0,"votes":2}],"w":0.1111111111111111,"voteCount":6}}
+{"v":1,"seq":16,"t":16,"type":"phase.completed","round":1,"phase":"score","seat":null,"data":{"survivors":[0,1,2]}}
+{"v":1,"seq":17,"t":17,"type":"phase.started","round":2,"phase":"revise","seat":null,"data":{}}
+{"v":1,"seq":18,"t":18,"type":"call.completed","round":2,"phase":"revise","seat":0,"data":{"phase":"revise"}}
+{"v":1,"seq":19,"t":19,"type":"revision.submitted","round":2,"phase":"revise","seat":0,"data":{"decisions":[{"targetLabel":"B","verdict":"accept","reason":"The critique is specific enough to apply"},{"targetLabel":"C","verdict":"accept","reason":"The critique is specific enough to apply"}],"text":"Answer seat 0 round 1 seed 1. Why is the sky blue?\nRevised round 2."}}
+{"v":1,"seq":20,"t":20,"type":"call.completed","round":2,"phase":"revise","seat":1,"data":{"phase":"revise"}}
+{"v":1,"seq":21,"t":21,"type":"revision.submitted","round":2,"phase":"revise","seat":1,"data":{"decisions":[{"targetLabel":"A","verdict":"accept","reason":"The critique is specific enough to apply"},{"targetLabel":"C","verdict":"reject","reason":"The critique does not change the claim"}],"text":"Answer seat 1 round 1 seed 1. Why is the sky blue?\nRevised round 2."}}
+{"v":1,"seq":22,"t":22,"type":"call.completed","round":2,"phase":"revise","seat":2,"data":{"phase":"revise"}}
+{"v":1,"seq":23,"t":23,"type":"revision.submitted","round":2,"phase":"revise","seat":2,"data":{"decisions":[{"targetLabel":"A","verdict":"reject","reason":"The critique does not change the claim"},{"targetLabel":"B","verdict":"reject","reason":"The critique does not change the claim"}],"text":"Answer seat 2 round 1 seed 1. Why is the sky blue?\nRevised round 2."}}
+{"v":1,"seq":24,"t":24,"type":"phase.completed","round":2,"phase":"revise","seat":null,"data":{}}
+{"v":1,"seq":25,"t":25,"type":"phase.started","round":2,"phase":"score","seat":null,"data":{"labels":[{"seat":0,"label":"C"},{"seat":1,"label":"B"},{"seat":2,"label":"A"}]}}
+{"v":1,"seq":26,"t":26,"type":"call.completed","round":2,"phase":"score","seat":0,"data":{"phase":"score"}}
+{"v":1,"seq":27,"t":27,"type":"call.completed","round":2,"phase":"score","seat":1,"data":{"phase":"score"}}
+{"v":1,"seq":28,"t":28,"type":"call.completed","round":2,"phase":"score","seat":2,"data":{"phase":"score"}}
+{"v":1,"seq":29,"t":29,"type":"scores.computed","round":2,"phase":"score","seat":null,"data":{"table":[{"seat":1,"median":9,"borda":2,"votes":2},{"seat":0,"median":8,"borda":1,"votes":2},{"seat":2,"median":7.5,"borda":0,"votes":2}],"w":0.1111111111111111,"voteCount":6}}
+{"v":1,"seq":30,"t":30,"type":"phase.completed","round":2,"phase":"score","seat":null,"data":{"survivors":[1,0,2]}}
+{"v":1,"seq":31,"t":31,"type":"ranking.final","round":2,"phase":"score","seat":1,"data":{"ranking":[{"seat":1,"median":9,"borda":2,"votes":2},{"seat":0,"median":8,"borda":1,"votes":2},{"seat":2,"median":7.5,"borda":0,"votes":2}],"why":"Seat 2 leads with median 9."}}
+{"v":1,"seq":32,"t":32,"type":"referee.summary.skipped","round":2,"phase":"summarize","seat":"hakem","data":{"reason":"no_model"}}
+{"v":1,"seq":33,"t":33,"type":"session.completed","round":2,"phase":null,"seat":1,"data":{"winnerSeat":1,"summaryUsed":false}}
