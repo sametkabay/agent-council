@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { replaySession } from "@/core/replay";
 import type { CouncilEvent } from "@/core/types";
 import { reduceAll } from "@/hall/stage";
-import sample from "@/demo/sample-session.json";
+import sample from "@/testing/mock-session.json";
 import { loadDemoRecording, playDemoRecording } from "./demoPlayer.ts";
 
 const instant = async () => undefined;

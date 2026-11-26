@@ -3,12 +3,12 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { replaySession } from "@/core/replay";
-import { buildSampleRecording } from "./sampleRecording.ts";
-import { loadDemoRecording } from "./demoPlayer.ts";
+import { buildSampleRecording } from "./mockSession.ts";
+import { loadDemoRecording } from "@/replay/demoPlayer";
 
-const samplePath = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "demo", "sample-session.json");
+const samplePath = path.join(path.dirname(fileURLToPath(import.meta.url)), "mock-session.json");
 
-describe("sample-session.json", () => {
+describe("mock-session.json", () => {
   it("is the committed output of the generator", async () => {
     const built = `${JSON.stringify(await buildSampleRecording(), null, 2)}\n`;
     if (process.env.UPDATE_SAMPLE === "1") writeFileSync(samplePath, built);

@@ -1,4 +1,4 @@
-import type { CritiqueDecision, ModelRequest, ModelResponse, ScoreVote, Verdict } from "@/core/types";
+import type { CritiqueDecision, ModelRequest, ModelResponse, ScoreVote, Verdict } from "../core/types.ts";
 
 const COUNCIL_SYSTEM =
   "You are one member of a council of AI agents. Be accurate and concise. Follow the requested output format exactly.";

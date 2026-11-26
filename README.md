@@ -18,6 +18,8 @@ npm run dev
 
 `npm run dev` opens the hall. "Play the demo (no keys)" runs a full session against the mock model in your tab: no keys, no network. `npm run build` writes a static site to `dist/` with a relative base, so it can be hosted from any folder or GitHub Pages path (`BASE_PATH=/agent-council/ npm run build` pins an absolute base).
 
+`src/demo/sample-session.json` is a real recording of a 3-seat, 2-round session. Re-record it with `node scripts/record-demo.ts [--model composer-2.5]`; the script drives your own signed-in `cursor-agent` CLI, reads no key or `.env`, redacts the events and refuses to write a file that holds a key, e-mail address or local path. Replay never calls a provider.
+
 ## Product shape
 
 - 2–6 agents (default 3), 2–4 rounds (default 2).

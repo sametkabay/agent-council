@@ -6,10 +6,11 @@ import type { ModelClient } from "@/core/types";
 export const SAMPLE_QUESTION = "Should a small team try a four-day work week?";
 
 /**
- * Builds the committed `src/demo/sample-session.json`. It is the real engine against the mock
+ * Builds the test fixture `src/testing/mock-session.json`. It is the real engine against the mock
  * model with fixed clocks, plus one failed call that retries and one reply that needs a parse
- * repair, so the inspector has something to show. No network, no key. A recording from a cheap
- * real model replaces it later (K-0007); `UPDATE_SAMPLE=1 npm test` rewrites it.
+ * repair, so the inspector has something to show. No network, no key. The shipped demo
+ * (`src/demo/sample-session.json`) is a real recording made by `scripts/record-demo.ts`; this mock
+ * session stays as a deterministic fixture. `UPDATE_SAMPLE=1 npm test` rewrites it.
  */
 export async function buildSampleRecording() {
   const mock = createMockModel(7);
@@ -50,7 +51,7 @@ export async function buildSampleRecording() {
     kind: "agent-council/demo-session" as const,
     v: 1 as const,
     generatedWith: "mock model, seed 7, 3 seats, 2 rounds, one retried call, one parse repair",
-    note: "Played from this file only: the replay never calls a provider. Replace it with a recording from a cheap Claude or Cursor model.",
+    note: "Played from this file only: the replay never calls a provider. Test fixture only; the shipped demo is a real recording.",
     events: result.events.filter((event) => event.cls === "core").map((event) => redactEvent(event)),
   };
 }
