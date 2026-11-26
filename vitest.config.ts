@@ -12,7 +12,7 @@ export default defineConfig({
   },
   test: {
     environment: "node",
-    include: ["src/**/*.test.ts"],
+    include: ["src/**/*.test.{ts,tsx}"],
     coverage: {
       provider: "v8",
       include: [
@@ -22,10 +22,13 @@ export default defineConfig({
         "src/storage/**/*.ts",
         "src/hall/*.ts",
         "src/hall/Markdown.tsx",
+        "src/hall/HallStage.tsx",
+        "src/hall/glyphs.tsx",
         "src/i18n.ts",
         "src/prefs.ts",
       ],
-      exclude: ["src/**/*.test.ts", "src/**/index.ts", "src/core/golden/**"],
+      // `useStage.ts` is the thin React/matchMedia glue around the (tested) driver.
+      exclude: ["src/**/*.test.{ts,tsx}", "src/**/index.ts", "src/core/golden/**", "src/hall/useStage.ts"],
       thresholds: {
         lines: 80,
         functions: 80,

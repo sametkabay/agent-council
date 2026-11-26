@@ -8,6 +8,15 @@
       name="description"
       content="Open-source browser council. Agents answer, score each other, and revise. No hosted backend."
     />
+    <script>
+      // Theme before the first paint, so there is no flash. Same storage key as src/prefs.ts.
+      try {
+        var prefs = JSON.parse(localStorage.getItem("agent-council:prefs") || "null");
+        document.documentElement.dataset.theme = prefs && prefs.theme === "light" ? "light" : "dark";
+      } catch (error) {
+        document.documentElement.dataset.theme = "dark";
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

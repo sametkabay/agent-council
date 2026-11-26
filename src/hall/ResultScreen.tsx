@@ -1,3 +1,4 @@
+import { motion } from "motion/react";
 import { useState } from "react";
 import { translate, type Locale, type MessageKey } from "@/i18n";
 import type { LazySummary, SessionRecord } from "@/storage/db";
@@ -40,7 +41,7 @@ function Winner({ locale, view, winner }: WinnerProps) {
   const t = (key: MessageKey, vars?: Record<string, string | number>) => translate(locale, key, vars);
   const summary = view.summary;
   return (
-    <section className="panel winner" aria-label={t("winner")}>
+    <motion.section layoutId="winner-paper" className="panel winner" aria-label={t("winner")}>
       <h2>{t("winner")}</h2>
       <p className="meta">
         {t("otherRank", { rank: winner.rank, seat: winner.seat + 1 })} ·{" "}
@@ -79,7 +80,7 @@ function Winner({ locale, view, winner }: WinnerProps) {
           )}
         </>
       )}
-    </section>
+    </motion.section>
   );
 }
 

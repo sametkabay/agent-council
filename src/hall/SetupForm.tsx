@@ -238,11 +238,13 @@ export function SetupForm(props: SetupFormProps) {
       ) : null}
 
       {issues.length > 0 ? (
-        <ul className="issues" role="status">
-          {issues.map((issue, index) => (
-            <li key={index}>{describeIssue(locale, issue)}</li>
-          ))}
-        </ul>
+        <div role="status">
+          <ul className="issues">
+            {issues.map((issue, index) => (
+              <li key={index}>{describeIssue(locale, issue)}</li>
+            ))}
+          </ul>
+        </div>
       ) : null}
 
       <p className="note">

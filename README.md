@@ -16,6 +16,8 @@ npm run dev
 
 `npm test` runs Vitest with coverage. The pre-commit hook runs lint and tests. Do not skip hooks.
 
+`npm run dev` opens the hall. "Play the demo (no keys)" runs a full session against the mock model in your tab: no keys, no network. `npm run build` writes a static site to `dist/` with a relative base, so it can be hosted from any folder or GitHub Pages path (`BASE_PATH=/agent-council/ npm run build` pins an absolute base).
+
 ## Product shape
 
 - 2–6 agents (default 3), 2–4 rounds (default 2).

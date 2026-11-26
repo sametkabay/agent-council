@@ -1,5 +1,8 @@
+import { MotionConfig } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CouncilHall } from "@/hall/CouncilHall";
+import { DEMO_NAMES, DEMO_REFEREE, runDemo } from "@/hall/demo";
+import { useStage } from "@/hall/useStage";
 import { HistoryList } from "@/hall/HistoryList";
 import { ResultScreen } from "@/hall/ResultScreen";
 import { SetupForm } from "@/hall/SetupForm";
@@ -48,13 +51,26 @@ export default function App() {
   const [record, setRecord] = useState<SessionRecord | null>(null);
   const [history, setHistory] = useState<SessionListItem[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [demo, setDemo] = useState(false);
+  const [engineDone, setEngineDone] = useState(false);
+  const stage = useStage(draft.agentCount, draft.rounds);
+  const { reset: resetStage, push: pushStage, settled } = stage;
   const vault = useMemo(() => createBrowserVault(), []);
   const storeRef = useRef<SessionStore | null>(null);
   const t = (key: MessageKey, vars?: Record<string, string | number>) => translate(locale, key, vars);
 
   useEffect(() => {
     savePrefs(globalThis.localStorage, { locale, theme });
+    document.documentElement.dataset.theme = theme;
+    document.documentElement.lang = locale;
   }, [locale, theme]);
+
+  // The setup screen shows the empty hall with as many seats as the form asks for.
+  useEffect(() => {
+    if (view !== "setup") return;
+    resetStage(draft.agentCount, draft.rounds);
+  }, [view, draft.agentCount, draft.rounds, resetStage]);
+
 
   useEffect(() => {
     let live = true;
@@ -85,6 +101,7 @@ export default function App() {
   const scrub = (message: string) => redactText(message, vault.secrets());
 
   const onEvent = useCallback((event: CouncilEvent) => {
+    pushStage(event);
     setProgress((now) => {
       let phase = now.phase;
       if (event.type === "phase.started" && event.phase) phase = event.phase;
@@ -95,19 +112,43 @@ export default function App() {
         calls: event.type === "call.started" ? now.calls + 1 : now.calls,
       };
     });
-  }, []);
+  }, [pushStage]);
+
+  const beginRun = (isDemo: boolean) => {
+    setError(null);
+    setDemo(isDemo);
+    setEngineDone(false);
+    resetStage(draft.agentCount, draft.rounds);
+    setProgress({ round: 1, phase: "idle", calls: 0 });
+    setView("running");
+  };
+
+  const playDemo = async () => {
+    beginRun(true);
+    try {
+      const run = await runDemo({
+        agentCount: draft.agentCount,
+        rounds: draft.rounds,
+        locale,
+        onEvent,
+      });
+      setRecord(run);
+      setEngineDone(true);
+    } catch (failure) {
+      setError(scrub(failure instanceof Error ? failure.message : String(failure)));
+      setView("setup");
+    }
+  };
 
   const start = async () => {
-    setError(null);
     try {
       const config = draftToConfig(draft, { lang: locale, theme });
-      setProgress({ round: 1, phase: "idle", calls: 0 });
-      setView("running");
+      beginRun(false);
       await storeRef.current?.saveConfig(config).catch(() => undefined);
       const run = await runSession({ config, question: question.trim(), vault, onEvent });
       const secrets = vault.secrets();
       setRecord(redactRecord(run, secrets));
-      setView("result");
+      setEngineDone(true);
       try {
         await storeRef.current?.saveSession(run, secrets);
       } catch {
@@ -147,22 +188,34 @@ export default function App() {
     return lazy;
   };
 
+  // The engine never waits for the hall. The result opens once both have finished.
+  const screen: View = view === "running" && engineDone && settled ? "result" : view;
+  const inDemo = demo && view !== "setup";
+  const seatNames = inDemo
+    ? DEMO_NAMES.slice(0, draft.agentCount)
+    : draft.seats.slice(0, draft.agentCount).map((seat) => seat.model);
+  const refereeName = inDemo
+    ? DEMO_REFEREE
+    : draft.referee.mode === "model" && draft.referee.model.trim() !== ""
+      ? draft.referee.model.trim()
+      : null;
   const view_ = record ? buildResultView(record.events) : null;
 
   return (
-    <div className="app" data-theme={theme}>
+    <MotionConfig reducedMotion="user">
+    <div className="app" data-theme={theme} data-screen={screen}>
       <header className="topbar">
         <div>
           <p className="eyebrow">{t("eyebrow")}</p>
           <h1>{t("title")}</h1>
         </div>
         <div className="controls">
-          <button type="button" onClick={() => setView("setup")} disabled={view === "running"}>
+          <button type="button" onClick={() => setView("setup")} disabled={screen === "running"}>
             {t("navNew")}
           </button>
           <button
             type="button"
-            disabled={view === "running"}
+            disabled={screen === "running"}
             onClick={() => {
               void refreshHistory();
               setView("history");
@@ -184,9 +237,20 @@ export default function App() {
             {error}
           </p>
         ) : null}
-        {view === "setup" ? (
+        {screen === "setup" ? (
           <>
-            <CouncilHall agentCount={draft.agentCount} caption={t("hall")} />
+            <CouncilHall
+              stage={stage}
+              locale={locale}
+              seatNames={seatNames}
+              refereeName={refereeName}
+            />
+            <section className="panel demo">
+              <p className="note">{t("demoHelp")}</p>
+              <button type="button" onClick={playDemo}>
+                {t("demoStart")}
+              </button>
+            </section>
             <SetupForm
               locale={locale}
               draft={draft}
@@ -202,22 +266,18 @@ export default function App() {
             <ReplayView title={t("replay")} body={t("replayBody")} />
           </>
         ) : null}
-        {view === "running" ? (
-          <>
-            <CouncilHall agentCount={draft.agentCount} caption={t("hall")} />
-            <section className="panel" role="status" aria-live="polite">
-              <h2>{t("running")}</h2>
-              <p>
-                {t("runningDetail", {
-                  round: progress.round,
-                  phase: t(`phase_${progress.phase}` as MessageKey),
-                  calls: progress.calls,
-                })}
-              </p>
-            </section>
-          </>
+        {screen === "running" ? (
+          <CouncilHall
+            stage={stage}
+            locale={locale}
+            seatNames={seatNames}
+            refereeName={refereeName}
+            calls={progress.calls}
+            demo={inDemo}
+            skippable
+          />
         ) : null}
-        {view === "result" && record && view_ ? (
+        {screen === "result" && record && view_ ? (
           <ResultScreen
             locale={locale}
             view={view_}
@@ -226,10 +286,11 @@ export default function App() {
             onNew={() => setView("setup")}
           />
         ) : null}
-        {view === "history" ? (
+        {screen === "history" ? (
           <HistoryList locale={locale} items={history} onOpen={openSession} onDelete={deleteSession} />
         ) : null}
       </main>
     </div>
+    </MotionConfig>
   );
 }
