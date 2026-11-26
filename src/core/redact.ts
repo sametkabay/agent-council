@@ -33,7 +33,8 @@ export function redactText(input: string, secrets: readonly string[] = []): stri
   return out;
 }
 
-function redactValue(value: unknown, secrets: readonly string[]): unknown {
+/** Redacts every string inside a JSON-like value (config, documents). */
+export function redactValue(value: unknown, secrets: readonly string[]): unknown {
   if (typeof value === "string") return redactText(value, secrets);
   if (typeof value === "number" || typeof value === "boolean" || value === null) {
     return value;
@@ -68,4 +69,44 @@ export function exportNdjson(
   const kept = options.trace === true ? events : events.filter((event) => event.cls === "core");
   const lines = kept.map((event) => JSON.stringify(redactEvent(event, secrets)));
   return `${lines.join("\n")}\n`;
+}
+
+export const SESSION_KIND = "agent-council/session";
+export const SESSION_VERSION = 1;
+
+/** What an export file says about a session. `config` is the key-free profile config. */
+export interface SessionExportInput {
+  sid: string;
+  question: string;
+  status: "running" | "completed" | "failed";
+  config?: unknown;
+  events: readonly CouncilEvent[];
+}
+
+export interface SessionExportOptions extends ExportOptions {
+  /** Epoch ms. Left out of the file when absent, so exports stay reproducible. */
+  exportedAt?: number;
+}
+
+/**
+ * Redacted `agent-council/session@1` JSON. This is the only place a session document is written
+ * for export: the whole document, not just the events, goes through the same scrubber.
+ */
+export function exportSessionJson(
+  input: SessionExportInput,
+  secrets: readonly string[] = [],
+  options: SessionExportOptions = {},
+): string {
+  const kept = options.trace === true ? input.events : input.events.filter((event) => event.cls === "core");
+  const doc: Record<string, unknown> = {
+    kind: SESSION_KIND,
+    v: SESSION_VERSION,
+    sid: input.sid,
+    question: input.question,
+    status: input.status,
+  };
+  if (options.exportedAt !== undefined) doc.exportedAt = options.exportedAt;
+  if (input.config !== undefined) doc.config = input.config;
+  doc.events = kept;
+  return `${JSON.stringify(redactValue(doc, secrets), null, 2)}\n`;
 }

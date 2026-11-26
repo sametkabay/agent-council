@@ -23,7 +23,8 @@ body {
 }
 
 .app[data-screen="setup"] .topbar,
-.app[data-screen="running"] .topbar { max-width: 1320px; }
+.app[data-screen="running"] .topbar,
+.app[data-screen="replay"] .topbar { max-width: 1320px; }
 
 .panel.winner { background: var(--c-paper); border-color: var(--c-line); }
 
@@ -99,6 +100,7 @@ fieldset {
 .pair, .seat-row, .key-row { display: grid; gap: 0.6rem; margin-bottom: 0.6rem; }
 .pair, .seat-row { grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); }
 .key-row { grid-template-columns: 1fr auto auto; align-items: end; }
+.key-warning { grid-column: 1 / -1; margin: 0; }
 .seat-row { border: 0; padding: 0; }
 .seat-row legend { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 0.85rem; padding: 0; margin-bottom: 0.3rem; }
 

@@ -68,3 +68,29 @@ html[data-theme="dark"] {
   --shadow-1: 0 6px 18px rgba(0, 0, 0, 0.45);
   --shadow-2: 0 18px 48px rgba(0, 0, 0, 0.6);
 }
+
+/* M3 inspector tokens (design note §7). Contrast pairs were measured against WCAG 2.2 AA. */
+:root,
+html[data-theme="light"] {
+  --c-diff-add: #dcebd5;
+  --c-diff-del: #f5d9d1;
+  --c-diff-add-ink: #1d5a1d;
+  --c-diff-del-ink: #8a2418;
+  --c-hit-bg: #ffe08a;
+  --c-redact-bg: #efe2c4;
+  --c-row-hover: #f3ead8;
+  --c-row-current: #efe2c4;
+  --c-future-bg: #ebe3d2;
+}
+
+html[data-theme="dark"] {
+  --c-diff-add: #25402e;
+  --c-diff-del: #4a2b2b;
+  --c-diff-add-ink: #9be3a5;
+  --c-diff-del-ink: #ffb0a2;
+  --c-hit-bg: #6b5200;
+  --c-redact-bg: #2f3752;
+  --c-row-hover: #252b3d;
+  --c-row-current: #2f3752;
+  --c-future-bg: #181c27;
+}

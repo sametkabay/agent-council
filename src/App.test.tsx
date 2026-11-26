@@ -1,0 +1,51 @@
+// @vitest-environment jsdom
+import "fake-indexeddb/auto";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import App from "./App";
+
+vi.mock("@/hall/CouncilHall", () => ({ CouncilHall: () => <div data-testid="hall" /> }));
+
+const fetchSpy = vi.fn(() => Promise.reject(new Error("the demo replay must not call a provider")));
+
+beforeEach(() => {
+  fetchSpy.mockClear();
+  vi.stubGlobal("fetch", fetchSpy);
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: false,
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+    onchange: null,
+    dispatchEvent: () => false,
+  }));
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe("demo replay from the setup screen", () => {
+  it("opens the recording at seq 0 and steps through it without a single network call", async () => {
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Open demo replay" }));
+    await waitFor(() => expect(document.querySelector(".rp-position")?.textContent).toContain("seq 0 / 77"), { timeout: 3000 });
+    expect(screen.getByRole("note").textContent).toContain("no provider calls");
+
+    fireEvent.click(screen.getByRole("button", { name: "Step forward" }));
+    fireEvent.click(screen.getByRole("button", { name: "To end" }));
+    await waitFor(() => expect(document.querySelector(".rp-position")?.textContent).toContain("seq 77 / 77"));
+    fireEvent.click(screen.getByRole("tab", { name: /Log/ }));
+
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("leaves the replay for the setup screen", async () => {
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Open demo replay" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Exit" }));
+    expect(await screen.findByRole("button", { name: "Open demo replay" })).toBeTruthy();
+  });
+});

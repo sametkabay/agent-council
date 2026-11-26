@@ -1,0 +1,326 @@
+import type { ReplayState } from "@/core/replay";
+import type { CouncilEvent } from "@/core/types";
+import { initialStage, reduceStage, type StageState } from "@/hall/stage";
+import type { StageDriver } from "@/hall/stageDriver";
+import type { Speed } from "@/hall/tokens";
+import { nextPhaseSeq, previousPhaseSeq } from "@/inspector/calls";
+import {
+  append,
+  appliedCount,
+  atEnd,
+  createCursor,
+  createLiveCursor,
+  cursorState,
+  isLive,
+  seekTo,
+  stepBack,
+  stepForward,
+  toEnd,
+  toStart,
+  type ReplayCursor,
+} from "./cursor";
+
+/** The single replay speed control: it drives the hall's beats and the pace of automatic steps. */
+export type ReplaySpeed = "off" | "1x" | "2x" | "instant";
+
+export const REPLAY_SPEEDS: readonly ReplaySpeed[] = ["off", "1x", "2x", "instant"];
+
+/** Wait between two automatic steps, after the hall finished the beats of the last one (ms). */
+export const STEP_WAIT_MS: Record<ReplaySpeed, number> = { off: 400, "1x": 400, "2x": 200, instant: 60 };
+
+/** How often a playing replay re-checks whether the hall is done with the last step (ms). */
+export const BUSY_POLL_MS = 50;
+
+export type StageControl = Pick<StageDriver, "push" | "flush" | "restore" | "busy" | "setFloor">;
+
+export interface ControllerOptions {
+  stage: StageControl;
+  /** Seats and rounds to draw before the log says anything (the setup form, for a live run). */
+  count: number;
+  rounds: number;
+  schedule: (run: () => void, ms: number) => () => void;
+}
+
+export interface ReplaySnapshot {
+  /** Every event, trace included, in order. */
+  all: readonly CouncilEvent[];
+  includeTrace: boolean;
+  /** Events that count as steps: `core` ones, or all of them with `includeTrace`. */
+  steps: readonly CouncilEvent[];
+  cursor: ReplayCursor;
+  /** Events up to the cursor, trace included. The inspector and the log read this. */
+  applied: readonly CouncilEvent[];
+  playing: boolean;
+  speed: ReplaySpeed;
+  /** Replay of a finished log, or a live session. */
+  live: boolean;
+  /** At the end of a log that is still being written. */
+  atLive: boolean;
+  /** Events that arrived while the cursor sat behind the end. */
+  behind: number;
+  /** 1-based position among steps. */
+  position: number;
+  total: number;
+  /** Bumps on every change, so a view can tell snapshots apart cheaply. */
+  version: number;
+}
+
+function stageFloor(speed: ReplaySpeed): Speed {
+  return speed === "2x" ? "2x" : speed === "instant" ? "instant" : "1x";
+}
+
+/** Events up to and including `seq`. `seq` rises, so a binary search is enough. */
+export function eventsUpTo(events: readonly CouncilEvent[], seq: number): readonly CouncilEvent[] {
+  let low = 0;
+  let high = events.length;
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    if ((events[mid] as CouncilEvent).seq <= seq) low = mid + 1;
+    else high = mid;
+  }
+  return events.slice(0, low);
+}
+
+function isStep(event: CouncilEvent, includeTrace: boolean): boolean {
+  return includeTrace || event.cls === "core";
+}
+
+/**
+ * The replay position and everything that moves with it: one cursor over the event list, the
+ * hall's beat queue and the automatic playback. A live session is the same object with an open
+ * end. It owns no React state and never calls a model or the network.
+ */
+export class ReplayController {
+  private all: readonly CouncilEvent[] = [];
+  private steps: readonly CouncilEvent[] = [];
+  private cursor: ReplayCursor = createLiveCursor();
+  private includeTrace = false;
+  private playing = false;
+  private speed: ReplaySpeed = "1x";
+  private behind = 0;
+  private version = 0;
+  private cancelTimer: (() => void) | null = null;
+  private cached: ReplaySnapshot | null = null;
+  private readonly listeners = new Set<() => void>();
+
+  private readonly options: ControllerOptions;
+
+  constructor(options: ControllerOptions) {
+    this.options = { ...options };
+  }
+
+  /** The seats and rounds of the empty table follow the setup form. */
+  configure(count: number, rounds: number): void {
+    this.options.count = count;
+    this.options.rounds = rounds;
+  }
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
+  /** Stable between changes, so `useSyncExternalStore` can compare it. */
+  getSnapshot = (): ReplaySnapshot => {
+    if (this.cached) return this.cached;
+    const total = this.steps.length;
+    const snapshot: ReplaySnapshot = {
+      all: this.all,
+      includeTrace: this.includeTrace,
+      steps: this.steps,
+      cursor: this.cursor,
+      applied: eventsUpTo(this.all, this.cursor.seq),
+      playing: this.playing,
+      speed: this.speed,
+      live: this.cursor.open,
+      atLive: isLive(this.cursor),
+      behind: this.behind,
+      position: appliedCount(this.cursor),
+      total,
+      version: this.version,
+    };
+    this.cached = snapshot;
+    return snapshot;
+  };
+
+  /** The session state at the cursor: the same reducer as a finished session. */
+  state(): ReplayState {
+    return cursorState(this.cursor);
+  }
+
+  private changed(): void {
+    this.version += 1;
+    this.cached = null;
+    for (const listener of this.listeners) listener();
+  }
+
+  private stageAt(cursor: ReplayCursor): StageState {
+    const created = this.all.find((event) => event.type === "session.created");
+    let state = initialStage(this.options.count, this.options.rounds);
+    if (created) state = reduceStage(state, created);
+    for (const event of cursor.events.slice(0, appliedCount(cursor))) state = reduceStage(state, event);
+    return state;
+  }
+
+  private sync(previous: ReplayCursor, next: ReplayCursor): void {
+    if (previous === next) return;
+    const from = appliedCount(previous);
+    const to = appliedCount(next);
+    if (to === from + 1) {
+      // One step forward: the hall plays it. Beats of the step before finish at once, never queue.
+      this.options.stage.flush();
+      this.options.stage.push(next.events[from] as CouncilEvent);
+    } else {
+      this.options.stage.restore(this.stageAt(next));
+    }
+  }
+
+  private move(next: ReplayCursor, userAction: boolean): void {
+    const previous = this.cursor;
+    if (userAction) this.stopTimer();
+    this.cursor = next;
+    if (userAction) this.playing = false;
+    if (isLive(next)) this.behind = 0;
+    this.sync(previous, next);
+    this.changed();
+  }
+
+  /** Shows a finished log. Starts before the first event, paused. */
+  load(events: readonly CouncilEvent[], options: { at?: "start" | "end" } = {}): void {
+    this.stopTimer();
+    this.playing = false;
+    this.all = events;
+    this.steps = events.filter((event) => isStep(event, this.includeTrace));
+    this.cursor = createCursor(this.steps, { at: options.at ?? "start", open: false });
+    this.behind = 0;
+    this.options.stage.restore(this.stageAt(this.cursor));
+    this.changed();
+  }
+
+  /** Starts an empty live session. Feed it with `pushLive`. */
+  startLive(): void {
+    this.stopTimer();
+    this.playing = false;
+    this.all = [];
+    this.steps = [];
+    this.cursor = createLiveCursor();
+    this.behind = 0;
+    this.options.stage.restore(initialStage(this.options.count, this.options.rounds));
+    this.changed();
+  }
+
+  /**
+   * The next live event. A cursor at the end follows it and the hall plays it; a cursor that was
+   * stepped back stays where it is and only counts what it misses.
+   */
+  pushLive(event: CouncilEvent): void {
+    const following = isLive(this.cursor);
+    this.all = [...this.all, event];
+    if (!isStep(event, this.includeTrace)) {
+      this.changed();
+      return;
+    }
+    this.steps = [...this.steps, event];
+    this.cursor = append(this.cursor, event);
+    if (following) {
+      this.options.stage.push(event);
+    } else {
+      this.behind += 1;
+    }
+    this.changed();
+  }
+
+  stepForward(): void {
+    this.move(stepForward(this.cursor), true);
+  }
+
+  stepBack(): void {
+    this.move(stepBack(this.cursor), true);
+  }
+
+  toStart(): void {
+    this.move(toStart(this.cursor), true);
+  }
+
+  /** `End`: the last step of a replay, "back to live" for a session still being written. */
+  toEnd(): void {
+    this.move(toEnd(this.cursor), true);
+  }
+
+  seek(seq: number): void {
+    this.move(seekTo(this.cursor, seq), true);
+  }
+
+  nextPhase(): void {
+    const target = nextPhaseSeq(this.steps, this.cursor.seq);
+    this.move(target === null ? toEnd(this.cursor) : seekTo(this.cursor, target), true);
+  }
+
+  previousPhase(): void {
+    this.move(seekTo(this.cursor, previousPhaseSeq(this.steps, this.cursor.seq)), true);
+  }
+
+  setSpeed(speed: ReplaySpeed): void {
+    this.speed = speed;
+    this.options.stage.setFloor(stageFloor(speed));
+    this.changed();
+  }
+
+  setIncludeTrace(include: boolean): void {
+    if (include === this.includeTrace) return;
+    this.includeTrace = include;
+    this.steps = this.all.filter((event) => isStep(event, include));
+    const seq = this.cursor.seq;
+    this.cursor = seekTo({ events: this.steps, seq, open: this.cursor.open }, seq);
+    this.options.stage.restore(this.stageAt(this.cursor));
+    this.changed();
+  }
+
+  play(): void {
+    if (this.playing) return;
+    if (atEnd(this.cursor) && !this.cursor.open) this.move(toStart(this.cursor), false);
+    if (atEnd(this.cursor)) return;
+    this.playing = true;
+    this.changed();
+    this.advance();
+  }
+
+  pause(): void {
+    if (!this.playing) return;
+    this.stopTimer();
+    this.playing = false;
+    this.changed();
+  }
+
+  togglePlay(): void {
+    if (this.playing) this.pause();
+    else this.play();
+  }
+
+  /** Stops the timer. Listeners stay: React may mount the screen again (StrictMode). */
+  dispose(): void {
+    this.stopTimer();
+    this.playing = false;
+  }
+
+  private stopTimer(): void {
+    this.cancelTimer?.();
+    this.cancelTimer = null;
+  }
+
+  private advance(): void {
+    this.cancelTimer = null;
+    if (!this.playing) return;
+    if (this.options.stage.busy()) {
+      this.cancelTimer = this.options.schedule(() => this.advance(), BUSY_POLL_MS);
+      return;
+    }
+    this.move(stepForward(this.cursor), false);
+    if (atEnd(this.cursor)) {
+      this.playing = false;
+      this.changed();
+      return;
+    }
+    this.cancelTimer = this.options.schedule(() => this.advance(), STEP_WAIT_MS[this.speed]);
+  }
+}

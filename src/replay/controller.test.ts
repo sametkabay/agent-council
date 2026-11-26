@@ -1,0 +1,282 @@
+import { describe, expect, it } from "vitest";
+import type { CouncilEvent } from "@/core/types";
+import { initialStage, reduceAll, type StageState } from "@/hall/stage";
+import { makeEvent, sampleEvents } from "@/testing/sampleEvents";
+import { BUSY_POLL_MS, ReplayController, STEP_WAIT_MS, eventsUpTo, type StageControl } from "./controller";
+
+/** A stage double that records what the controller asks of the hall. */
+function fakeStage() {
+  const calls: string[] = [];
+  let busy = false;
+  const stage: StageControl & { shown: StageState | null; floor: string } = {
+    shown: null,
+    floor: "1x",
+    push: (event) => calls.push(`push:${event.seq}`),
+    flush: () => calls.push("flush"),
+    restore: (state) => {
+      stage.shown = state;
+      calls.push(`restore:${state.status}:${state.round}`);
+    },
+    busy: () => busy,
+    setFloor: (floor) => {
+      stage.floor = floor;
+    },
+  };
+  return { stage, calls, setBusy: (value: boolean) => (busy = value) };
+}
+
+function clock() {
+  const timers: Array<{ ms: number; run: () => void; live: boolean }> = [];
+  return {
+    schedule: (run: () => void, ms: number) => {
+      const timer = { ms, run, live: true };
+      timers.push(timer);
+      return () => {
+        timer.live = false;
+      };
+    },
+    /** Fires the oldest live timer and returns its delay. */
+    fire: (): number | null => {
+      const timer = timers.find((item) => item.live);
+      if (!timer) return null;
+      timer.live = false;
+      timer.run();
+      return timer.ms;
+    },
+    live: () => timers.filter((timer) => timer.live).length,
+  };
+}
+
+function setup() {
+  const events = sampleEvents();
+  const stage = fakeStage();
+  const time = clock();
+  const controller = new ReplayController({ stage: stage.stage, count: 3, rounds: 2, schedule: time.schedule });
+  return { events, controller, stage, time };
+}
+
+describe("replay controller", () => {
+  it("loads a log paused before the first event with an empty hall", () => {
+    const { controller, events, stage } = setup();
+    controller.load(events);
+    const snap = controller.getSnapshot();
+    expect(snap.cursor.seq).toBe(0);
+    expect(snap.position).toBe(0);
+    expect(snap.total).toBe(events.length);
+    expect(snap.playing).toBe(false);
+    expect(snap.live).toBe(false);
+    expect(snap.applied).toEqual([]);
+    expect(stage.stage.shown?.seats).toHaveLength(3);
+    expect(stage.stage.shown?.status).toBe("idle");
+  });
+
+  it("a step forward hands the one event to the hall; the beats of the step before finish first", () => {
+    const { controller, events, stage, time } = setup();
+    controller.load(events);
+    stage.calls.length = 0;
+    controller.stepForward();
+    expect(stage.calls).toEqual(["flush", "push:1"]);
+    expect(controller.getSnapshot().position).toBe(1);
+    expect(time.live()).toBe(0);
+  });
+
+  it("a step back rebuilds the hall at once and never plays beats backwards", () => {
+    const { controller, events, stage } = setup();
+    controller.load(events);
+    controller.seek(35);
+    stage.calls.length = 0;
+    controller.stepBack();
+    expect(stage.calls).toEqual(["restore:running:1"]);
+    expect(stage.stage.shown).toEqual(reduceAll(events.slice(0, events.findIndex((event) => event.seq === 35)), 3));
+  });
+
+  it("a jump (seek, start, end) rebuilds the same state the reducer gives", () => {
+    const { controller, events, stage } = setup();
+    controller.load(events);
+    controller.seek(46);
+    expect(stage.stage.shown).toEqual(reduceAll(eventsUpTo(events, 46), 3));
+    expect(controller.getSnapshot().cursor.seq).toBe(46);
+    controller.toEnd();
+    expect(stage.stage.shown?.status).toBe("completed");
+    controller.toStart();
+    // Before the first event the table is empty, but it already knows its seats and the referee chair.
+    expect(stage.stage.shown).toEqual({ ...initialStage(3, 2), referee: "idle" });
+  });
+
+  it("the session state at the cursor is the same reducer as a finished session", () => {
+    const { controller, events } = setup();
+    controller.load(events);
+    controller.toEnd();
+    expect(controller.state().status).toBe("completed");
+    expect(controller.state().winnerSeat).toBe(2);
+    controller.seek(20);
+    expect(controller.state().status).toBe("running");
+  });
+
+  it("phase jumps land on phase.started and stop at the ends", () => {
+    const { controller, events } = setup();
+    controller.load(events);
+    controller.nextPhase();
+    expect(controller.getSnapshot().cursor.seq).toBe(3);
+    controller.nextPhase();
+    expect(controller.getSnapshot().cursor.seq).toBe(17);
+    controller.previousPhase();
+    expect(controller.getSnapshot().cursor.seq).toBe(3);
+    controller.previousPhase();
+    expect(controller.getSnapshot().cursor.seq).toBe(0);
+    controller.seek(events.at(-1)!.seq);
+    controller.nextPhase();
+    expect(controller.getSnapshot().position).toBe(events.length);
+  });
+
+  it("plays step by step with the wait of the speed, and stops at the end", () => {
+    const { controller, events, time } = setup();
+    controller.load(events.slice(0, 4));
+    controller.play();
+    expect(controller.getSnapshot().playing).toBe(true);
+    expect(controller.getSnapshot().position).toBe(1);
+    expect(time.fire()).toBe(STEP_WAIT_MS["1x"]);
+    expect(controller.getSnapshot().position).toBe(2);
+    controller.setSpeed("instant");
+    expect(time.fire()).toBe(STEP_WAIT_MS["1x"]);
+    expect(time.fire()).toBe(STEP_WAIT_MS.instant);
+    expect(controller.getSnapshot()).toMatchObject({ position: 4, playing: false });
+    expect(time.live()).toBe(0);
+  });
+
+  it("waits while the hall still plays the last step", () => {
+    const { controller, events, stage, time } = setup();
+    controller.load(events);
+    controller.play();
+    stage.setBusy(true);
+    expect(time.fire()).toBe(STEP_WAIT_MS["1x"]);
+    expect(controller.getSnapshot().position).toBe(1);
+    expect(time.fire()).toBe(BUSY_POLL_MS);
+    expect(controller.getSnapshot().position).toBe(1);
+    stage.setBusy(false);
+    expect(time.fire()).toBe(BUSY_POLL_MS);
+    expect(controller.getSnapshot().position).toBe(2);
+  });
+
+  it("any manual move pauses; play at the end starts over", () => {
+    const { controller, events, time } = setup();
+    controller.load(events.slice(0, 6));
+    controller.play();
+    controller.stepBack();
+    expect(controller.getSnapshot().playing).toBe(false);
+    expect(time.live()).toBe(0);
+    controller.toEnd();
+    controller.play();
+    expect(controller.getSnapshot()).toMatchObject({ playing: true, position: 1 });
+    controller.pause();
+    expect(controller.getSnapshot().playing).toBe(false);
+    controller.togglePlay();
+    expect(controller.getSnapshot().playing).toBe(true);
+    controller.togglePlay();
+    expect(controller.getSnapshot().playing).toBe(false);
+  });
+
+  it("the speed sets the hall's floor", () => {
+    const { controller, stage } = setup();
+    controller.setSpeed("2x");
+    expect(stage.stage.floor).toBe("2x");
+    controller.setSpeed("instant");
+    expect(stage.stage.floor).toBe("instant");
+    controller.setSpeed("off");
+    expect(stage.stage.floor).toBe("1x");
+    expect(controller.getSnapshot().speed).toBe("off");
+  });
+
+  it("a live session follows its end and the hall plays each event", () => {
+    const { controller, events, stage } = setup();
+    controller.startLive();
+    stage.calls.length = 0;
+    for (const event of events.slice(0, 3)) controller.pushLive(event);
+    expect(stage.calls).toEqual(["push:1", "push:2", "push:3"]);
+    const snap = controller.getSnapshot();
+    expect(snap).toMatchObject({ live: true, atLive: true, position: 3, behind: 0 });
+  });
+
+  it("stepping back in a live session freezes the position while events keep arriving", () => {
+    const { controller, events, stage } = setup();
+    controller.startLive();
+    for (const event of events.slice(0, 10)) controller.pushLive(event);
+    controller.stepBack();
+    stage.calls.length = 0;
+    for (const event of events.slice(10, 14)) controller.pushLive(event);
+    const snap = controller.getSnapshot();
+    expect(snap.cursor.seq).toBe(9);
+    expect(snap.behind).toBe(4);
+    expect(snap.atLive).toBe(false);
+    expect(snap.all).toHaveLength(14);
+    expect(stage.calls).toEqual([]);
+    controller.toEnd();
+    expect(controller.getSnapshot()).toMatchObject({ atLive: true, behind: 0, position: 14 });
+    expect(stage.stage.shown).toEqual(reduceAll(events.slice(0, 14), 3));
+    stage.calls.length = 0;
+    controller.pushLive(events[14]!);
+    expect(stage.calls).toEqual(["push:15"]);
+  });
+
+  it("live play catches up with the end and stops", () => {
+    const { controller, events, time } = setup();
+    controller.startLive();
+    for (const event of events.slice(0, 5)) controller.pushLive(event);
+    controller.seek(2);
+    controller.play();
+    while (time.fire() !== null);
+    expect(controller.getSnapshot()).toMatchObject({ playing: false, atLive: true, position: 5 });
+  });
+
+  it("trace events are not steps until asked for", () => {
+    const { controller, events } = setup();
+    const trace: CouncilEvent = makeEvent(events.length + 1, "call.delta", { call: "answer.1.0", att: 1, phase: "answer", round: 1, seat: 0, data: { text: "x" } });
+    controller.load([...events, trace]);
+    expect(controller.getSnapshot()).toMatchObject({ total: events.length, includeTrace: false });
+    controller.setIncludeTrace(true);
+    expect(controller.getSnapshot().total).toBe(events.length + 1);
+    controller.setIncludeTrace(true);
+    controller.setIncludeTrace(false);
+    expect(controller.getSnapshot().total).toBe(events.length);
+  });
+
+  it("a live trace event does not move the cursor", () => {
+    const { controller, events } = setup();
+    controller.startLive();
+    controller.pushLive(events[0]!);
+    controller.pushLive(makeEvent(2, "call.raw", { call: "answer.1.0", data: { text: "x" } }));
+    expect(controller.getSnapshot()).toMatchObject({ position: 1, behind: 0 });
+    expect(controller.getSnapshot().all).toHaveLength(2);
+  });
+
+  it("notifies subscribers and hands out a stable snapshot between changes", () => {
+    const { controller, events } = setup();
+    let notified = 0;
+    const off = controller.subscribe(() => (notified += 1));
+    controller.load(events);
+    const first = controller.getSnapshot();
+    expect(controller.getSnapshot()).toBe(first);
+    controller.stepForward();
+    expect(notified).toBe(2);
+    expect(controller.getSnapshot()).not.toBe(first);
+    off();
+    controller.stepForward();
+    expect(notified).toBe(2);
+  });
+
+  it("follows the setup form for the empty table", () => {
+    const { controller, stage } = setup();
+    controller.configure(5, 3);
+    controller.startLive();
+    expect(stage.stage.shown?.count).toBe(5);
+    expect(stage.stage.shown?.rounds).toBe(3);
+  });
+
+  it("dispose stops a running replay", () => {
+    const { controller, events, time } = setup();
+    controller.load(events);
+    controller.play();
+    controller.dispose();
+    expect(time.live()).toBe(0);
+  });
+});

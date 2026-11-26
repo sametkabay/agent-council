@@ -27,6 +27,14 @@ export interface StageDriver {
   skip(): void;
   /** Starts over with `count` empty seats. */
   reset(count: number, rounds?: number): void;
+  /** Plays everything that is queued at once but keeps the current speed (a replay step must not queue up). */
+  flush(): void;
+  /** Drops the queue and shows `next` at once, with no beats. Backward steps and jumps use it. */
+  restore(next: StageState): void;
+  /** The speed never drops below `floor` (replay speed 2× / instant). `1x` is no floor. */
+  setFloor(floor: Speed): void;
+  /** A beat is playing or waiting. */
+  busy(): boolean;
   view(): StageView;
   pending(): number;
   dispose(): void;
@@ -44,6 +52,7 @@ export function createStageDriver(options: DriverOptions): StageDriver {
   let cancel: (() => void) | null = null;
   let calmSince: number | null = null;
   let settled = false;
+  let floor: Speed = "1x";
 
   const alive = () => state.seats.filter((seat) => !seat.failed).length;
 
@@ -51,7 +60,7 @@ export function createStageDriver(options: DriverOptions): StageDriver {
 
   const adjustSpeed = () => {
     const pending = pendingBeats(queue, alive());
-    const target = speedFor(pending);
+    const target = speedRank(speedFor(pending)) >= speedRank(floor) ? speedFor(pending) : floor;
     if (speedRank(target) > speedRank(speed)) {
       speed = target;
       calmSince = null;
@@ -60,7 +69,8 @@ export function createStageDriver(options: DriverOptions): StageDriver {
         const now = options.now();
         if (calmSince === null) calmSince = now;
         else if (now - calmSince >= CALM_MS) {
-          speed = slower(speed);
+          const next = slower(speed);
+          speed = speedRank(next) < speedRank(floor) ? floor : next;
           calmSince = null;
         }
       } else {
@@ -116,11 +126,34 @@ export function createStageDriver(options: DriverOptions): StageDriver {
       publish();
       finish();
     },
+    flush() {
+      cancel?.();
+      cancel = null;
+      for (const event of queue) state = reduceStage(state, event);
+      queue = [];
+      publish();
+    },
+    restore(next) {
+      cancel?.();
+      cancel = null;
+      queue = [];
+      calmSince = null;
+      settled = false;
+      speed = floor;
+      state = next;
+      publish();
+      finish();
+    },
+    setFloor(next) {
+      floor = next;
+      if (speedRank(speed) < speedRank(floor)) speed = floor;
+    },
+    busy: () => cancel !== null || queue.length > 0,
     reset(count, rounds) {
       cancel?.();
       cancel = null;
       queue = [];
-      speed = "1x";
+      speed = floor;
       calmSince = null;
       settled = false;
       state = initialStage(count, rounds);

@@ -1,3 +1,5 @@
+import { inspectorEn, inspectorTr } from "./i18nInspector";
+
 export type Locale = "en" | "tr";
 
 const en = {
@@ -7,9 +9,6 @@ const en = {
   dark: "Dark",
   hall: "The council's round table.",
   inspector: "Inspector",
-  inspectorBody: "Call inspector, filtered event log, and step replay are scaffolded for the next milestone.",
-  replay: "Replay",
-  replayBody: "Demo recordings use agent-council/demo-session v1. A cheap-model fixture can replace the sample later.",
 
   navNew: "New session",
   navHistory: "History",
@@ -36,6 +35,8 @@ const en = {
     "Keys stay in this browser tab (sessionStorage) and go straight to the provider. They are never logged, saved in a session or exported.",
   keyFor: "{provider} key",
   keyRemember: "Remember on this device",
+  keyRememberWarning:
+    "Stored as plain text in this browser (localStorage). Anyone using this browser profile can read it. Leave it off on a shared computer.",
   keyForget: "Forget",
   keySet: "Key set",
   start: "Start session",
@@ -87,6 +88,7 @@ const en = {
   historyFailed: "failed",
   historyWinner: "winner: seat {seat}",
   storageError: "Saving to this browser failed. The result is still shown.",
+  loading: "Loading…",
 
   hallMembers: "Council members",
   hallStage: "Council hall",
@@ -127,6 +129,7 @@ const en = {
   demoStart: "Play the demo (no keys)",
   demoHelp: "A mock model plays a full session in this tab. No keys, no network.",
   demoBadge: "Demo",
+  ...inspectorEn,
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -139,9 +142,6 @@ const tr: Messages = {
   dark: "Koyu",
   hall: "Kurulun yuvarlak masası.",
   inspector: "Denetçi",
-  inspectorBody: "Çağrı denetçisi, filtreli olay günlüğü ve adım adım oynatma sonraki kilometre taşı için iskelette.",
-  replay: "Oynatma",
-  replayBody: "Demo kayıtları agent-council/demo-session v1 kullanır. Ucuz model kaydı örneğin yerine sonra konabilir.",
 
   navNew: "Yeni oturum",
   navHistory: "Geçmiş",
@@ -168,6 +168,8 @@ const tr: Messages = {
     "Anahtarlar bu tarayıcı sekmesinde (sessionStorage) kalır ve doğrudan sağlayıcıya gider. Günlüğe yazılmaz, oturumla saklanmaz, dışa aktarılmaz.",
   keyFor: "{provider} anahtarı",
   keyRemember: "Bu cihazda hatırla",
+  keyRememberWarning:
+    "Bu tarayıcıda düz metin olarak saklanır (localStorage). Bu tarayıcı profilini kullanan herkes okuyabilir. Ortak bilgisayarda kapalı tut.",
   keyForget: "Unut",
   keySet: "Anahtar kayıtlı",
   start: "Oturumu başlat",
@@ -219,6 +221,7 @@ const tr: Messages = {
   historyFailed: "başarısız",
   historyWinner: "kazanan: koltuk {seat}",
   storageError: "Bu tarayıcıya kayıt başarısız oldu. Sonuç yine de gösteriliyor.",
+  loading: "Yükleniyor…",
 
   hallMembers: "Kurul üyeleri",
   hallStage: "Kurul salonu",
@@ -259,6 +262,7 @@ const tr: Messages = {
   demoStart: "Demoyu oynat (anahtarsız)",
   demoHelp: "Sahte bir model bu sekmede tam bir oturumu oynatır. Anahtar yok, ağ yok.",
   demoBadge: "Demo",
+  ...inspectorTr,
 };
 
 export const messages: Record<Locale, Messages> = { en, tr };

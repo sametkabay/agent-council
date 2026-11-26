@@ -12,6 +12,9 @@ interface ResultScreenProps {
   /** Shortens one non-winning answer. Resolves to what to remember for that seat. */
   onSummarize: (seat: number, text: string) => Promise<LazySummary>;
   onNew: () => void;
+  /** Opens the session in the inspector and replay. */
+  onInspect?: () => void;
+  onExport?: () => void;
 }
 
 function AiBadge({ locale }: { locale: Locale }) {
@@ -132,7 +135,7 @@ function Other({ locale, answer, canSummarize, lazy, onSummarize }: OtherProps) 
   );
 }
 
-export function ResultScreen({ locale, view, record, onSummarize, onNew }: ResultScreenProps) {
+export function ResultScreen({ locale, view, record, onSummarize, onNew, onInspect, onExport }: ResultScreenProps) {
   const t = (key: MessageKey) => translate(locale, key);
   const canSummarize = record.config.referee.profileId !== null;
   return (
@@ -167,9 +170,21 @@ export function ResultScreen({ locale, view, record, onSummarize, onNew }: Resul
         </section>
       ) : null}
 
-      <button type="button" className="primary" onClick={onNew}>
-        {t("newSession")}
-      </button>
+      <div className="result-actions">
+        <button type="button" className="primary" onClick={onNew}>
+          {t("newSession")}
+        </button>
+        {onInspect ? (
+          <button type="button" onClick={onInspect}>
+            {t("resultInspect")}
+          </button>
+        ) : null}
+        {onExport ? (
+          <button type="button" onClick={onExport}>
+            {t("resultExport")}
+          </button>
+        ) : null}
+      </div>
     </div>
   );
 }
