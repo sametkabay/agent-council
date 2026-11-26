@@ -1,14 +1,14 @@
-export interface SummaryGate {
-  ok: boolean;
-  reason?: "too_long" | "number_not_in_source";
-}
+export type SummaryRejection = "empty" | "too_long" | "number_not_in_source";
+
+export type SummaryGate = { ok: true } | { ok: false; reason: SummaryRejection };
 
 export function numbersIn(text: string): string[] {
   return text.match(/\d+(?:[.,]\d+)?/g) ?? [];
 }
 
-/** Referee summaries must be a short subset: no new numbers, at most 40% as long. */
+/** Referee summaries must be a short subset: not empty, no new numbers, at most 40% as long. */
 export function summaryFaithful(original: string, summary: string): SummaryGate {
+  if (summary.trim() === "") return { ok: false, reason: "empty" };
   if (summary.length > Math.floor(original.length * 0.4)) {
     return { ok: false, reason: "too_long" };
   }

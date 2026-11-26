@@ -6,19 +6,27 @@ function verdictFor(score: number): "accept" | "partial" | "reject" {
   return "reject";
 }
 
+/** Neutral names: an answer must not reveal which seat wrote it. */
+const VOICES = ["amber", "birch", "cedar", "dune", "ember", "fjord"] as const;
+
+function voiceFor(seed: number, seat: number): string {
+  return VOICES[(Math.abs(seed) + seat) % VOICES.length] ?? "amber";
+}
+
 /** Deterministic stand-in. It never calls a network and has no default referee model. */
 export function createMockModel(seed: number): ModelClient {
   return {
     async complete(request: ModelRequest): Promise<ModelResponse> {
+      const seat = request.seat === "hakem" ? -1 : request.seat;
       if (request.phase === "answer") {
         return {
-          text: `Answer seat ${request.seat} round ${request.round} seed ${seed}. ${request.question}`,
+          text: `Answer ${voiceFor(seed, seat)} in round ${request.round}, seed ${seed}. ${request.question}`,
         };
       }
-      if (request.phase === "score") {
+      if (request.phase === "critique") {
         const scores = (request.targets ?? []).map((target, index) => ({
           targetLabel: target.label,
-          score: 6 + ((seed + Number(request.seat) + target.seat + request.round + index) % 5),
+          score: 6 + ((seed + seat + target.seat + request.round + index) % 5),
           issue: `Clarify claim ${index + 1} on ${target.label}`,
         }));
         return { text: JSON.stringify(scores), scores };

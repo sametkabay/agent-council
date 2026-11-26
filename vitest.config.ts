@@ -22,6 +22,10 @@ export default defineConfig({
         functions: 80,
         branches: 80,
         statements: 80,
+        // M1 gate: the protocol files must stay above 90.
+        "src/core/engine.ts": { lines: 90, functions: 90, branches: 90, statements: 90 },
+        "src/core/rank.ts": { lines: 90, functions: 90, branches: 90, statements: 90 },
+        "src/core/parse.ts": { lines: 90, functions: 90, branches: 90, statements: 90 },
       },
       reporter: ["text"],
     },

@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { parseDemoRecording } from "./demoRecording.ts";
 import { createMockModel } from "./mockModel.ts";
-import { clampScore, readDecisions, readScores } from "./parse.ts";
+import { diffRatio } from "./diff.ts";
+import { classOf, createUlid, levelOf } from "./events.ts";
+import { checkDecisions, checkScores, clampScore, readDecisions, readScores } from "./parse.ts";
 import { assignLabels, labelAt, mulberry32, shuffle } from "./prng.ts";
 import { kendallW, median, rankSeats } from "./rank.ts";
 import { exportNdjson, redactText } from "./redact.ts";
@@ -70,6 +72,9 @@ describe("parse", () => {
         text: 'noise [{"targetLabel":"B","score":4,"issue":"gap"}, {"targetLabel":1}, {"nope":true}]',
       }),
     ).toEqual([{ targetLabel: "B", score: 4, issue: "gap" }]);
+    expect(readScores({ text: 'x [null, [1], 5, {"targetLabel":"C","score":2}]' })).toEqual([
+      { targetLabel: "C", score: 2, issue: "" },
+    ]);
     expect(readScores({ text: "not json" })).toEqual([]);
     expect(readScores({ text: '{"targetLabel":"B"}' })).toEqual([]);
     expect(readScores({ text: "[unclosed" })).toEqual([]);
@@ -89,6 +94,104 @@ describe("parse", () => {
       }),
     ).toEqual([{ targetLabel: "Q", verdict: "partial", reason: "half" }]);
     expect(readDecisions({ text: "[]" })).toEqual([]);
+    expect(
+      readDecisions({
+        text: "",
+        decisions: [{ targetLabel: "A", verdict: "maybe" as never, reason: "unsure" }],
+      }),
+    ).toEqual([]);
+    expect(
+      readDecisions({ text: '[null, {"targetLabel":"A","verdict":"accept","reason":3}]' }),
+    ).toEqual([]);
+  });
+});
+
+describe("parse checks", () => {
+  it("wants one valid decision per critique and names what is missing", () => {
+    const response = {
+      text: "",
+      decisions: [
+        { targetLabel: "B", verdict: "reject" as const, reason: "no" },
+        { targetLabel: "B", verdict: "accept" as const, reason: "later duplicate" },
+        { targetLabel: "Z", verdict: "accept" as const, reason: "not asked" },
+      ],
+    };
+    expect(checkDecisions(response, ["B"])).toEqual({
+      decisions: [{ targetLabel: "B", verdict: "reject", reason: "no" }],
+      issues: [],
+    });
+    expect(checkDecisions(response, ["A", "B"]).issues).toEqual(["missing_decision:A"]);
+    expect(checkDecisions({ text: "no json" }, ["A", "B"]).issues).toEqual([
+      "missing_decision:A",
+      "missing_decision:B",
+    ]);
+    expect(
+      checkDecisions({ text: '[{"targetLabel":"A","verdict":"partial","reason":"half"}]' }, ["A"])
+        .decisions,
+    ).toHaveLength(1);
+  });
+
+  it("keeps votes for other labels and reports every problem row", () => {
+    const check = checkScores(
+      {
+        text: "",
+        scores: [
+          { targetLabel: "A", score: 3, issue: "me" },
+          { targetLabel: "B", score: 12, issue: "big" },
+          { targetLabel: "B", score: 2, issue: "again" },
+          { targetLabel: "Q", score: 5, issue: "who" },
+          { targetLabel: "C", score: Number.NaN, issue: "nan" },
+        ],
+      },
+      "A",
+      ["B", "C"],
+    );
+    expect(check.votes).toEqual([{ targetLabel: "B", score: 10, issue: "big" }]);
+    expect(check.issues).toEqual([
+      "self:A",
+      "duplicate:B",
+      "unknown_label:Q",
+      "bad_score:C",
+      "missing_score:C",
+    ]);
+    expect(checkScores({ text: "[]" }, "A", []).issues).toEqual([]);
+  });
+});
+
+describe("events and diff", () => {
+  it("classifies trace types and levels", () => {
+    expect(classOf("call.delta")).toBe("trace");
+    expect(classOf("call.raw")).toBe("trace");
+    expect(classOf("call.stderr")).toBe("trace");
+    expect(classOf("answer.submitted")).toBe("core");
+    expect(levelOf("call.failed")).toBe("error");
+    expect(levelOf("parse.failed")).toBe("warn");
+    expect(levelOf("call.raw")).toBe("debug");
+    expect(levelOf("session.started")).toBe("info");
+  });
+
+  it("builds sortable ULIDs", () => {
+    const random = new Uint8Array(16).fill(31);
+    const early = createUlid(0, random);
+    const late = createUlid(1_700_000_000_000, random);
+    expect(early).toBe(`0000000000${"Z".repeat(16)}`);
+    expect(late).toHaveLength(26);
+    expect(late > early).toBe(true);
+    expect(createUlid(-5, new Uint8Array(0))).toBe("0".repeat(26));
+  });
+
+  it("measures how much of a text changed", () => {
+    expect(diffRatio("", "")).toBe(0);
+    expect(diffRatio("same words here", "same words here")).toBe(0);
+    expect(diffRatio("a b c d", "a b x d")).toBe(0.25);
+    expect(diffRatio("a b", "c d")).toBe(1);
+    expect(diffRatio("", "new text")).toBe(1);
+    expect(diffRatio("a b c", "a b c d e")).toBe(0.25);
+    const left = Array.from({ length: 2500 }, (_, index) => `w${index}`).join(" ");
+    const right = Array.from({ length: 2500 }, (_, index) => `x${index}`).join(" ");
+    expect(diffRatio(`start ${left} end`, `start ${right} end`)).toBeCloseTo(1 - 2 / 5004, 3);
+    const shuffled = [...left.split(" ")].reverse().join(" ");
+    expect(diffRatio(left, shuffled)).toBeLessThan(0.01);
   });
 });
 
@@ -134,12 +237,19 @@ describe("redact and summary gates", () => {
 
     const event: CouncilEvent = {
       v: 1,
+      sid: "01TEST",
       seq: 1,
+      ts: 1,
       t: 1,
       type: "log",
+      cls: "core",
+      lvl: "info",
       round: null,
       phase: null,
       seat: null,
+      call: null,
+      att: null,
+      parent: null,
       data: {
         ok: true,
         empty: null,
@@ -160,6 +270,7 @@ describe("redact and summary gates", () => {
       ok: false,
       reason: "number_not_in_source",
     });
+    expect(summaryFaithful("short source text", "   ")).toEqual({ ok: false, reason: "empty" });
     expect(summaryFaithful("short", "this summary is far too long for the source")).toEqual({
       ok: false,
       reason: "too_long",
@@ -180,8 +291,9 @@ describe("mock model", () => {
       prompt: "p",
     });
     expect(answer.text).toContain("seed 3");
+    expect(answer.text).not.toMatch(/seat/i);
     const scored = await model.complete({
-      phase: "score",
+      phase: "critique",
       round: 1,
       seat: 1,
       question: "Q",
@@ -190,7 +302,7 @@ describe("mock model", () => {
     });
     expect(scored.scores).toHaveLength(1);
     const bare = await model.complete({
-      phase: "score",
+      phase: "critique",
       round: 1,
       seat: 1,
       question: "Q",
@@ -225,7 +337,7 @@ describe("mock model", () => {
     });
     expect(rejected.decisions).toEqual([]);
     const summary = await model.complete({
-      phase: "summarize",
+      phase: "referee",
       round: 2,
       seat: "hakem",
       question: "Q",
@@ -234,7 +346,7 @@ describe("mock model", () => {
     });
     expect(summary.text.startsWith("Summary:")).toBe(true);
     const repair = await model.complete({
-      phase: "summarize",
+      phase: "referee",
       round: 2,
       seat: "hakem",
       question: "Q",
