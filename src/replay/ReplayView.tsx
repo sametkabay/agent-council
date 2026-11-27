@@ -436,6 +436,7 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
               onFilterLog={filterLogToCall}
               focus={focus}
               seatFilter={seatFilter}
+              streams={snapshot.streams}
             />
           </div>
           <div id="rv-shell-panel-log" role="tabpanel" aria-labelledby="rv-shell-tab-log" hidden={shown !== "log"} className="rv-panel">

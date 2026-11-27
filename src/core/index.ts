@@ -8,7 +8,9 @@ export type {
   EventPhase,
   EventType,
   CritiqueDecision,
+  ModelCallHooks,
   ModelClient,
+  ModelDelta,
   ModelRequest,
   ModelResponse,
   Phase,
@@ -22,10 +24,11 @@ export { diffRatio } from "./diff.ts";
 export { parseNdjson, replaySession } from "./replay.ts";
 export type { ReplayRound, ReplayState } from "./replay.ts";
 export { createMockModel } from "./mockModel.ts";
+export type { MockStreamOptions } from "./mockModel.ts";
 export { parseDemoRecording } from "./demoRecording.ts";
 export type { DemoRecording } from "./demoRecording.ts";
-export { exportNdjson, exportSessionJson, redactEvent, redactText, SESSION_KIND, SESSION_VERSION } from "./redact.ts";
-export type { ExportOptions, SessionExportInput, SessionExportOptions } from "./redact.ts";
+export { createStreamRedactor, exportNdjson, exportSessionJson, redactEvent, redactText, SESSION_KIND, SESSION_VERSION } from "./redact.ts";
+export type { ExportOptions, StreamRedactor, SessionExportInput, SessionExportOptions } from "./redact.ts";
 export { importSession, validateEvents, MAX_IMPORT_CHARS, MAX_IMPORT_EVENTS } from "./session.ts";
 export type { ImportResult, ImportedSession } from "./session.ts";
 export { assignLabels, labelAt, mulberry32, shuffle } from "./prng.ts";

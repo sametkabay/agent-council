@@ -11,7 +11,20 @@ export interface FakeCall {
 export type FakeReply =
   | { status?: number; json: unknown }
   | { status?: number; text: string }
-  | { reject: Error };
+  | { reject: Error }
+  | SseReply;
+
+/**
+ * A streamed reply: each string is one network chunk, delivered as it is (so a test can cut a line
+ * or a character in two). `then` decides what follows the last chunk: the body ends (default), it
+ * breaks with an error, or it stays open until the request is aborted.
+ */
+export interface SseReply {
+  sse: Array<string | Uint8Array>;
+  status?: number;
+  contentType?: string;
+  then?: "end" | "error" | "hang";
+}
 
 export interface FakeFetch {
   fetch: typeof fetch;
@@ -24,6 +37,45 @@ function headerRecord(init: HeadersInit | undefined): Record<string, string> {
     out[name.toLowerCase()] = value;
   });
   return out;
+}
+
+function sseResponse(reply: SseReply, signal: AbortSignal | undefined): Response {
+  const encoder = new TextEncoder();
+  let index = 0;
+  const body = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      const chunk = reply.sse[index];
+      if (chunk !== undefined) {
+        index += 1;
+        controller.enqueue(typeof chunk === "string" ? encoder.encode(chunk) : chunk);
+        return;
+      }
+      if (reply.then === "error") {
+        controller.error(new TypeError("network error"));
+        return;
+      }
+      if (reply.then === "hang") {
+        return new Promise<void>((resolve) => {
+          const stop = () => {
+            controller.error(signal?.reason ?? new DOMException("Aborted", "AbortError"));
+            resolve();
+          };
+          if (signal?.aborted) stop();
+          else signal?.addEventListener("abort", stop, { once: true });
+        });
+      }
+      controller.close();
+    },
+  });
+  return new Response(body, {
+    status: reply.status ?? 200,
+    headers: { "content-type": reply.contentType ?? "text/event-stream" },
+  });
+}
+
+/** One OpenAI-style event: `data: {...}` and the blank line that ends it. */
+export function openAiEvent(delta: Record<string, unknown>, finish: string | null = null): string {
+  return `data: ${JSON.stringify({ choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`;
 }
 
 export function createFakeFetch(handler: (call: FakeCall) => FakeReply | Promise<FakeReply>): FakeFetch {
@@ -40,6 +92,7 @@ export function createFakeFetch(handler: (call: FakeCall) => FakeReply | Promise
     const reply = await handler(call);
     if ("reject" in reply) throw reply.reject;
     const status = reply.status ?? 200;
+    if ("sse" in reply) return sseResponse(reply, init?.signal ?? undefined);
     if ("json" in reply) return new Response(JSON.stringify(reply.json), { status });
     return new Response(reply.text, { status });
   };

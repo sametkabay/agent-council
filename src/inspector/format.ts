@@ -75,6 +75,10 @@ export function eventSummary(event: CouncilEvent, t: Translate, locale: Locale):
       return event.call ?? "";
     case "call.completed":
       return typeof data.chars === "number" ? t("log_chars", { n: data.chars }) : (event.call ?? "");
+    case "call.delta": {
+      const piece = text(data.text);
+      return piece !== "" ? firstLine(piece, 120) : `${t("insp_thought")}: ${firstLine(text(data.reasoning), 100)}`;
+    }
     case "call.failed":
       return firstLine(`${text(data.class)} ${text(data.message)}`, 120);
     case "call.retry":

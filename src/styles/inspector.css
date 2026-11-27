@@ -407,3 +407,10 @@ mark.hit { background: var(--c-warning-soft); color: var(--c-text); text-decorat
 .ins-detail .ins-h3 { margin: 0; overflow-wrap: anywhere; }
 .ins-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
 @media (max-width: 767px) { .ins-detail { max-height: 50dvh; } }
+
+/* Streaming (AGE-72): a call that is running, and the thought of a call that thought */
+.ins-live .ins-pre { max-height: 18rem; }
+.ins-thought { margin: 0.4rem 0; }
+.ins-thought > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 0.4rem; font-weight: 600; }
+.ins-thought > summary:focus-visible { outline: 3px solid var(--c-focus); outline-offset: 2px; }
+.ins-thought .ins-pre { color: var(--c-text-muted); font-style: italic; max-height: 14rem; }

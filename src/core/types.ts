@@ -58,18 +58,33 @@ export interface ModelRequest {
 
 export interface ModelResponse {
   text: string;
+  /** What the model thought before it answered (a reasoning model's stream). Never part of `text`. */
+  reasoning?: string;
   scores?: ScoreVote[];
   decisions?: CritiqueDecision[];
 }
 
+/** One piece of a streamed reply. Already scrubbed of the keys the client knows. */
+export interface ModelDelta {
+  text?: string;
+  reasoning?: string;
+}
+
+export interface ModelCallHooks {
+  /** Called for every streamed piece, in order. A client that does not stream never calls it. */
+  onDelta?: (delta: ModelDelta) => void;
+  /** Cuts the call short. A streaming client closes the connection. */
+  signal?: AbortSignal;
+}
+
 export interface ModelClient {
-  complete(request: ModelRequest): Promise<ModelResponse>;
+  complete(request: ModelRequest, hooks?: ModelCallHooks): Promise<ModelResponse>;
 }
 
 export type EventClass = "core" | "trace";
 export type EventLevel = "debug" | "info" | "warn" | "error";
 
-/** M1 catalog (analiz §8.2). `call.delta|raw|stderr` are reserved trace types; M1 does not emit them. */
+/** M1 catalog (analiz §8.2). `call.delta` is emitted by streaming clients; `call.raw|stderr` are reserved trace types. */
 export type EventType =
   | "session.created"
   | "session.started"

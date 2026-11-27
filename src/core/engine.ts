@@ -10,6 +10,7 @@ import type {
   CritiqueDecision,
   LiveEvent,
   ModelClient,
+  ModelDelta,
   ModelRequest,
   ModelResponse,
   Phase,
@@ -70,6 +71,13 @@ export interface RunOptions {
    * reach `onEvent` later with one. They are raw, like `onEvent`.
    */
   onProgress?: (event: LiveEvent) => void;
+  /** Cuts every model call short. A streaming client closes its connection. */
+  signal?: AbortSignal;
+  /**
+   * A streaming call reports its pieces as `call.delta` trace events, at most one per interval and
+   * seat (the rest of a burst is joined into it). Default 60 ms; 0 reports every piece.
+   */
+  deltaIntervalMs?: number;
 }
 
 function normalizeProfile(value: string | null): string | null {
@@ -153,6 +161,7 @@ export async function runCouncil(
   const limit = config.summarizeOverChars ?? LIMITS.summarizeOverChars;
   const profile = normalizeProfile(config.hakemProfileId);
   const maxRetries = Math.max(0, Math.floor(options.maxRetries ?? 0));
+  const deltaInterval = Math.max(0, options.deltaIntervalMs ?? 60);
   const clock: Clock = {
     now: options.now ?? (() => Date.now()),
     monotonic: options.monotonic ?? (() => performance.now()),
@@ -212,16 +221,65 @@ export async function runCouncil(
       callCount += 1;
       const startedAt = clock.monotonic();
       const latency = () => Math.max(0, Math.round(clock.monotonic() - startedAt));
+      // A streaming client reports pieces; they become `call.delta` trace events, joined per interval.
+      let heldText = "";
+      let heldReasoning = "";
+      let streamedReasoning = "";
+      let ttftMs: number | null = null;
+      let lastFlush: number | null = null;
+      let timer: ReturnType<typeof setTimeout> | null = null;
+      const flushDeltas = () => {
+        if (timer !== null) {
+          clearTimeout(timer);
+          timer = null;
+        }
+        if (heldText === "" && heldReasoning === "") return;
+        buffer.push({
+          ...base,
+          type: "call.delta",
+          parent: started - 1,
+          data: {
+            ...(heldText === "" ? {} : { text: heldText }),
+            ...(heldReasoning === "" ? {} : { reasoning: heldReasoning }),
+          },
+        });
+        heldText = "";
+        heldReasoning = "";
+        lastFlush = clock.monotonic();
+      };
+      const onDelta = (delta: ModelDelta) => {
+        const text = delta.text ?? "";
+        const reasoning = delta.reasoning ?? "";
+        if (text === "" && reasoning === "") return;
+        if (ttftMs === null) ttftMs = latency();
+        heldText += text;
+        heldReasoning += reasoning;
+        streamedReasoning += reasoning;
+        const due = lastFlush === null || clock.monotonic() - lastFlush >= deltaInterval;
+        if (due) flushDeltas();
+        else if (timer === null) timer = setTimeout(flushDeltas, deltaInterval);
+      };
       try {
-        const response = await model.complete(request);
+        const response = await model.complete(request, {
+          onDelta,
+          ...(options.signal === undefined ? {} : { signal: options.signal }),
+        });
+        flushDeltas();
+        const reasoning = (response.reasoning ?? streamedReasoning).trim();
         const completed = buffer.push({
           ...base,
           type: "call.completed",
           parent: started - 1,
-          data: { chars: response.text.length, latencyMs: latency() },
+          data: {
+            chars: response.text.length,
+            latencyMs: latency(),
+            ...(ttftMs === null ? {} : { ttftMs }),
+            ...(reasoning === "" ? {} : { reasoning }),
+          },
         });
         return { response, att, completed: completed - 1 };
       } catch (error) {
+        flushDeltas();
         const message = messageOf(error);
         const failed = buffer.push({
           ...base,

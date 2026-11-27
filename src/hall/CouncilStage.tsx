@@ -1,11 +1,11 @@
-import { Crown } from "lucide-react";
-import type { CSSProperties, ReactElement } from "react";
+import { Brain, ChevronDown, Crown } from "lucide-react";
+import { useState, type CSSProperties, type ReactElement } from "react";
 import { translate, type Locale, type MessageKey } from "@/i18n";
 import { agentColor, glyphChar } from "./glyphChars";
 import { GlyphIcon } from "./glyphs";
 import { noteText, numberFormat, seatName, seatStateText, type Translate } from "./hallText";
 import { seatLayout, type HallLayout, type HallLayoutResult, type SeatPlace } from "./geometry";
-import type { SeatState, StageState } from "./stage";
+import { streamedAnswer, type SeatState, type StageState } from "./stage";
 import { cardOffset, cardSize, plainText, seatPosition } from "./stageLayout";
 import type { Speed } from "./tokens";
 import { useAnnouncer } from "./useAnnouncer";
@@ -51,25 +51,52 @@ function refereeLabel(state: StageState, refereeName: string | null, refereePend
   return refereePending ? t("hallRefereeUnset") : t("hallNoReferee");
 }
 
-function Card({ seat, state, cardTone, t, locale }: { seat: SeatState; state: CardState; cardTone: "dim" | "win" | null; t: Translate; locale: Locale }) {
+function Card({
+  seat,
+  state,
+  cardTone,
+  t,
+  locale,
+  thoughtOpen,
+  onThought,
+}: {
+  seat: SeatState;
+  state: CardState;
+  cardTone: "dim" | "win" | null;
+  t: Translate;
+  locale: Locale;
+  thoughtOpen: boolean;
+  onThought: () => void;
+}) {
   const text = seat.text === null ? "" : plainText(seat.text);
+  // While a seat writes, the card shows the answer as it streams in; the finished text takes over.
+  const streamed = state === "thinking" ? plainText(streamedAnswer(seat.stream)) : "";
+  const thought = seat.thought.trim();
   const tally = seat.tally;
-  const body =
-    state === "idle" ? (
-      <span className="cs-card-empty">{t("hallState_idle")}</span>
-    ) : state === "failed" && text === "" ? (
-      <span className="cs-card-empty">{t("hallState_failed")}</span>
-    ) : text !== "" ? (
-      <span className="cs-card-text" data-stale={state === "thinking" ? "true" : undefined}>
-        {text}
-      </span>
-    ) : (
-      <span className="cs-card-lines" aria-hidden="true">
-        <i />
-        <i />
-        <i />
-      </span>
-    );
+  const showThought = thoughtOpen && thought !== "";
+  const body = showThought ? (
+    <span className="cs-card-text cs-card-tail cs-card-thought" data-live={state === "thinking" ? "true" : undefined}>
+      {thought}
+    </span>
+  ) : state === "idle" ? (
+    <span className="cs-card-empty">{t("hallState_idle")}</span>
+  ) : state === "failed" && text === "" ? (
+    <span className="cs-card-empty">{t("hallState_failed")}</span>
+  ) : streamed !== "" ? (
+    <span className="cs-card-text cs-card-tail" data-live="true">
+      {streamed}
+    </span>
+  ) : text !== "" ? (
+    <span className="cs-card-text" data-stale={state === "thinking" ? "true" : undefined}>
+      {text}
+    </span>
+  ) : (
+    <span className="cs-card-lines" aria-hidden="true">
+      <i />
+      <i />
+      <i />
+    </span>
+  );
   return (
     <div
       className="cs-card"
@@ -82,8 +109,21 @@ function Card({ seat, state, cardTone, t, locale }: { seat: SeatState; state: Ca
       <span className="cs-card-head">
         <span className="cs-card-kind">{t(`hallKind_${seat.kind}` as MessageKey)}</span>
         {seat.version > 1 ? <span className="cs-card-version">{t("stageVersion", { n: seat.version })}</span> : null}
-        {state === "thinking" ? <span className="cs-card-live">{t("stageThinking")}</span> : null}
+        {state === "thinking" && thought === "" ? <span className="cs-card-live">{t("stageThinking")}</span> : null}
         {state === "reading" ? <span className="cs-card-live">{seatStateText(seat, t)}</span> : null}
+        {thought !== "" ? (
+          <button
+            type="button"
+            className="cs-card-think"
+            aria-expanded={thoughtOpen}
+            data-live={state === "thinking" || state === "reading" ? "true" : undefined}
+            onClick={onThought}
+          >
+            <Brain size={12} strokeWidth={2} aria-hidden="true" />
+            <span className="cs-card-think-label">{t(state === "thinking" || state === "reading" ? "stageThoughtLive" : "stageThought")}</span>
+            <ChevronDown size={12} strokeWidth={2} aria-hidden="true" />
+          </button>
+        ) : null}
       </span>
       {body}
       {tally ? (
@@ -121,6 +161,7 @@ function SeatItem({
   anyWinner: boolean;
   onSeat: ((seat: number) => void) | undefined;
 }) {
+  const [thoughtOpen, setThoughtOpen] = useState(false);
   const stateText = seatStateText(seat, t);
   const label = t("hallSeatLabel", { n: place.seat + 1, glyph: glyphChar(place.seat), name, state: stateText });
   const pos = seatPosition(place, geo);
@@ -166,7 +207,15 @@ function SeatItem({
         </span>
         <span className="cs-chip-state">{stateText}</span>
       </span>
-      <Card seat={seat} state={cardState(seat)} cardTone={cardTone} t={t} locale={locale} />
+      <Card
+        seat={seat}
+        state={cardState(seat)}
+        cardTone={cardTone}
+        t={t}
+        locale={locale}
+        thoughtOpen={thoughtOpen}
+        onThought={() => setThoughtOpen((open) => !open)}
+      />
     </li>
   );
 }

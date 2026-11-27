@@ -1,9 +1,11 @@
 import { useMemo, useState, type ReactElement } from "react";
 import type { CouncilEvent } from "@/core/types";
+import type { LiveStream } from "@/replay/controller";
 import type { Locale } from "@/i18n";
-import { ALL_CALLS, callRows, currentCall, type CallSelection } from "./calls";
+import { ALL_CALLS, callRows, currentCall, type CallRow, type CallSelection } from "./calls";
 import { CallInspector } from "./CallInspector";
 import { CallSelector } from "./CallSelector";
+import { LiveCall } from "./LiveCall";
 import { useTranslate } from "./hooks";
 
 export interface FocusRequest {
@@ -23,6 +25,25 @@ interface InspectorPanelProps {
   focus?: FocusRequest | null;
   /** A seat was clicked on the stage: show that seat's calls. */
   seatFilter?: SeatFilterRequest | null;
+  /** Calls running now whose phase the log does not have yet (a live session). */
+  streams?: readonly LiveStream[];
+}
+
+const NO_STREAMS: readonly LiveStream[] = [];
+
+/** A running call as a row of the list, until the log has it. */
+function liveRow(stream: LiveStream): CallRow {
+  return {
+    call: stream.call,
+    phase: stream.phase,
+    round: stream.round,
+    seat: stream.seat,
+    outcome: stream.done ? "completed" : "pending",
+    attempts: stream.att,
+    firstSeq: Number.MAX_SAFE_INTEGER,
+    status: stream.done ? "done" : "running",
+    durationMs: null,
+  };
 }
 
 export interface SeatFilterRequest {
@@ -35,13 +56,21 @@ export interface SeatFilterRequest {
  * The call inspector: seat / phase / round pick a call, six tabs show it. It reads the events
  * the replay position has applied and nothing else. It is read-only and never contacts a provider.
  */
-export function InspectorPanel({ events, seatNames, locale, started, onFilterLog, focus, seatFilter }: InspectorPanelProps): ReactElement {
+export function InspectorPanel({ events, seatNames, locale, started, onFilterLog, focus, seatFilter, streams = NO_STREAMS }: InspectorPanelProps): ReactElement {
   const t = useTranslate(locale);
   const [selection, setSelection] = useState<CallSelection>(ALL_CALLS);
   const [follow, setFollow] = useState(true);
   const [picked, setPicked] = useState<string | null>(null);
-  const rows = useMemo(() => callRows(events), [events]);
-  const here = useMemo(() => currentCall(events), [events]);
+  const logged = useMemo(() => callRows(events), [events]);
+  const rows = useMemo(() => {
+    const known = new Set(logged.map((row) => row.call));
+    return [...logged, ...streams.filter((stream) => !known.has(stream.call)).map(liveRow)];
+  }, [logged, streams]);
+  // Following a live session means following the call that is running (the latest one).
+  const here = useMemo(
+    () => (streams.length > 0 ? ([...streams].reverse().find((stream) => !stream.done) ?? streams.at(-1))?.call ?? null : currentCall(events)),
+    [events, streams],
+  );
 
   // "Open in inspector" from the log: take the request once, while rendering.
   const [seenFocus, setSeenFocus] = useState<FocusRequest | null>(focus ?? null);
@@ -63,6 +92,7 @@ export function InspectorPanel({ events, seatNames, locale, started, onFilterLog
   }
 
   const selected = follow ? here : picked;
+  const running = streams.find((stream) => stream.call === selected);
   return (
     <section className="ins-panel-root" aria-label={t("inspector")}>
       <CallSelector
@@ -84,7 +114,9 @@ export function InspectorPanel({ events, seatNames, locale, started, onFilterLog
         locale={locale}
         t={t}
       />
-      {selected ? (
+      {running ? (
+        <LiveCall stream={running} seatNames={seatNames} t={t} />
+      ) : selected ? (
         <CallInspector events={events} call={selected} seatNames={seatNames} locale={locale} t={t} onFilterLog={onFilterLog} />
       ) : (
         <p className="ins-empty">{t("insp_noCallSelected")}</p>

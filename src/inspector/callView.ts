@@ -14,6 +14,8 @@ export interface CallAttemptView {
   deltas: string[];
   /** The deltas joined. */
   streamed: string;
+  /** What the model thought before it answered: the completed call's record, or the streamed pieces. Null when it did not think. */
+  reasoning: string | null;
   /** Raw model output from `call.raw`, when the log kept trace events. */
   raw: string | null;
   stderr: string | null;
@@ -205,6 +207,7 @@ export function buildCallView(events: readonly CouncilEvent[], call: string): Ca
           repair: data.repair === true,
           deltas: [],
           streamed: "",
+          reasoning: null,
           raw: null,
           stderr: null,
           outcome: "pending",
@@ -217,8 +220,14 @@ export function buildCallView(events: readonly CouncilEvent[], call: string): Ca
       }
       case "call.delta":
         if (attempt) {
-          attempt.deltas.push(text(data.text) ?? "");
-          attempt.streamed += text(data.text) ?? "";
+          const piece = text(data.text) ?? "";
+          const thought = text(data.reasoning) ?? "";
+          // A piece that only carries thought is not a chunk of the reply.
+          if (piece !== "" || thought === "") {
+            attempt.deltas.push(piece);
+            attempt.streamed += piece;
+          }
+          if (thought !== "") attempt.reasoning = (attempt.reasoning ?? "") + thought;
         }
         break;
       case "call.raw":
@@ -232,6 +241,7 @@ export function buildCallView(events: readonly CouncilEvent[], call: string): Ca
         if (attempt && event.att !== null) {
           attempt.outcome = event.type === "call.completed" ? "completed" : "failed";
           attempt.chars = typeof data.chars === "number" ? data.chars : null;
+          if (typeof data.reasoning === "string" && data.reasoning !== "") attempt.reasoning = data.reasoning;
           attempt.error = event.type === "call.failed" ? text(data.message) : null;
           attempt.durationMs = latencyOf(event) ?? Math.max(0, event.t - (started.get(event.att) ?? event.t));
         }
