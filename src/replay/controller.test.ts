@@ -324,7 +324,7 @@ describe("live progress", () => {
     expect(stage.calls).toEqual(["push:2"]);
   });
 
-  it("ignores progress while the cursor sits behind the end, then plays the log event normally", () => {
+  it("keeps progress made while the cursor sits behind the end and shows it on the way back", () => {
     const { controller, stage, events } = setup();
     controller.startLive();
     for (const event of events.slice(0, 5)) controller.pushLive(event);
@@ -334,8 +334,62 @@ describe("live progress", () => {
     controller.pushProgress(progressOf(event));
     expect(stage.calls).toEqual([]);
     controller.toEnd();
+    expect(stage.calls).toContain("push:live");
     stage.calls.length = 0;
     controller.pushLive(event);
-    expect(stage.calls).toEqual(["push:6"]);
+    expect(stage.calls).toEqual([]);
+  });
+
+  describe("a restore erases the effect of progress the log has not caught up with", () => {
+    const event = makeEvent(6, "answer.submitted", { ...key, seat: 0, data: { text: "x" } });
+
+    function liveWithProgress() {
+      const ctx = setup();
+      ctx.controller.startLive();
+      for (const e of ctx.events.slice(0, 5)) ctx.controller.pushLive(e);
+      ctx.controller.pushProgress(progressOf(event));
+      ctx.stage.calls.length = 0;
+      return ctx;
+    }
+
+    it("plays it again when the cursor returns to the live end (one step back)", () => {
+      const { controller, stage } = liveWithProgress();
+      controller.stepBack();
+      controller.toEnd();
+      expect(stage.calls.filter((call) => call === "push:live")).toHaveLength(1);
+      stage.calls.length = 0;
+      controller.pushLive(event);
+      expect(stage.calls).toEqual([]);
+      expect(controller.getSnapshot()).toMatchObject({ atLive: true, position: 6 });
+    });
+
+    it("plays it again after a seek that restores the hall", () => {
+      const { controller, stage } = liveWithProgress();
+      controller.seek(2);
+      expect(stage.calls.filter((call) => call === "push:live")).toHaveLength(0);
+      controller.toEnd();
+      expect(stage.calls.at(-1)).toBe("push:live");
+      stage.calls.length = 0;
+      controller.pushLive(event);
+      expect(stage.calls).toEqual([]);
+    });
+
+    it("plays it again after the trace switch restores the hall at the live end", () => {
+      const { controller, stage } = liveWithProgress();
+      controller.setIncludeTrace(true);
+      expect(stage.calls).toEqual(["restore:running:1", "push:live"]);
+      stage.calls.length = 0;
+      controller.pushLive(event);
+      expect(stage.calls).toEqual([]);
+    });
+
+    it("does not replay what the log already holds", () => {
+      const { controller, stage } = liveWithProgress();
+      controller.pushLive(event);
+      stage.calls.length = 0;
+      controller.stepBack();
+      controller.toEnd();
+      expect(stage.calls).not.toContain("push:live");
+    });
   });
 });

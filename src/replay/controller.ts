@@ -103,8 +103,12 @@ export class ReplayController {
   private playing = false;
   private speed: ReplaySpeed = "1x";
   private behind = 0;
-  /** Live events the hall has already played, waiting for the log to catch up with them. */
-  private readonly played = new Map<string, number>();
+  /**
+   * Live events that happened but are not in the log yet, oldest first. The hall played them when
+   * they happened. A restore erases their effect, so they are played again once the cursor is back
+   * at the live end.
+   */
+  private pending: Array<{ key: string; event: LiveEvent }> = [];
   private version = 0;
   private cancelTimer: (() => void) | null = null;
   private cached: ReplaySnapshot | null = null;
@@ -177,8 +181,21 @@ export class ReplayController {
       // One step forward: the hall plays it. Beats of the step before finish at once, never queue.
       this.options.stage.flush();
       this.options.stage.push(next.events[from] as CouncilEvent);
+      if (isLive(next) && !isLive(previous)) this.replayPending();
     } else {
-      this.options.stage.restore(this.stageAt(next));
+      this.restoreStage(next);
+    }
+  }
+
+  /** Puts the hall at the cursor. At the live end it also shows what the log has not caught up with. */
+  private restoreStage(cursor: ReplayCursor): void {
+    this.options.stage.restore(this.stageAt(cursor));
+    if (isLive(cursor)) this.replayPending();
+  }
+
+  private replayPending(): void {
+    for (const { event } of this.pending) {
+      if (isStep(event, this.includeTrace)) this.options.stage.push(event);
     }
   }
 
@@ -200,6 +217,7 @@ export class ReplayController {
     this.steps = events.filter((event) => isStep(event, this.includeTrace));
     this.cursor = createCursor(this.steps, { at: options.at ?? "start", open: false });
     this.behind = 0;
+    this.pending = [];
     this.options.stage.restore(this.stageAt(this.cursor));
     this.changed();
   }
@@ -212,7 +230,7 @@ export class ReplayController {
     this.steps = [];
     this.cursor = createLiveCursor();
     this.behind = 0;
-    this.played.clear();
+    this.pending = [];
     this.options.stage.restore(initialStage(this.options.count, this.options.rounds));
     this.changed();
   }
@@ -224,10 +242,10 @@ export class ReplayController {
    * arrives later through `pushLive`, which then leaves the hall alone.
    */
   pushProgress(event: LiveEvent): void {
-    if (!isLive(this.cursor) || !isStep(event, this.includeTrace)) return;
-    const key = liveKey(event);
-    this.played.set(key, (this.played.get(key) ?? 0) + 1);
-    this.options.stage.push(event);
+    if (!this.cursor.open) return;
+    this.pending.push({ key: liveKey(event), event });
+    // A cursor that was stepped back keeps its place; the event is shown when it returns to the end.
+    if (isLive(this.cursor) && isStep(event, this.includeTrace)) this.options.stage.push(event);
   }
 
   /**
@@ -237,10 +255,9 @@ export class ReplayController {
   pushLive(event: CouncilEvent): void {
     const following = isLive(this.cursor);
     const key = liveKey(event);
-    const waiting = this.played.get(key) ?? 0;
-    if (waiting > 1) this.played.set(key, waiting - 1);
-    else this.played.delete(key);
-    const already = waiting > 0;
+    const index = this.pending.findIndex((item) => item.key === key);
+    const already = index >= 0;
+    if (already) this.pending.splice(index, 1);
     this.all = [...this.all, event];
     if (!isStep(event, this.includeTrace)) {
       this.changed();
@@ -299,7 +316,7 @@ export class ReplayController {
     this.steps = this.all.filter((event) => isStep(event, include));
     const seq = this.cursor.seq;
     this.cursor = seekTo({ events: this.steps, seq, open: this.cursor.open }, seq);
-    this.options.stage.restore(this.stageAt(this.cursor));
+    this.restoreStage(this.cursor);
     this.changed();
   }
 
