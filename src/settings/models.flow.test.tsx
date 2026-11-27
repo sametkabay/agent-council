@@ -708,4 +708,38 @@ describe("About tab", () => {
     click(inSettings().getByRole("button", { name: "Watch the demo" }));
     await waitFor(() => expect(settings().open).toBe(false));
   });
+  const home = () => document.querySelector("main")?.getAttribute("data-home") ?? null;
+  const appScreen = () => document.querySelector(".app")?.getAttribute("data-screen") ?? null;
+
+  it("goes home from History and plays one pass of the demo", async () => {
+    await openApp();
+    await addPreset("OpenAI", "gpt-x", KEY);
+    click(inSettings().getByRole("button", { name: "Close settings" }));
+    await waitFor(() => expect(settings().open).toBe(false));
+    click(screen.getByRole("button", { name: "History" }));
+    await waitFor(() => expect(appScreen()).toBe("history"));
+    click(screen.getByRole("button", { name: "Settings" }));
+    await waitFor(() => expect(settings().open).toBe(true));
+    click(inSettings().getByRole("tab", { name: "About" }));
+    click(inSettings().getByRole("button", { name: "Watch the demo" }));
+    await waitFor(() => expect(settings().open).toBe(false));
+    expect(appScreen()).toBe("setup");
+    expect(home()).toBe("ambient-once");
+  });
+
+  it("with no model, watching sets no flag, so the first model still opens the composer", async () => {
+    await openApp();
+    await waitFor(() => expect(home()).toBe("ambient"));
+    click(inSettings().getByRole("tab", { name: "About" }));
+    click(inSettings().getByRole("button", { name: "Watch the demo" }));
+    await waitFor(() => expect(settings().open).toBe(false));
+    expect(home()).toBe("ambient");
+    act(() => {
+      history.replaceState(null, "", "/#settings/models");
+      globalThis.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    await waitFor(() => expect(settings().open).toBe(true));
+    await addPreset("OpenAI", "gpt-x", KEY);
+    await waitFor(() => expect(home()).toBe("ready"));
+  });
 });

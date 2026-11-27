@@ -77,6 +77,9 @@ export default function App() {
   const library = useModelLibrary(store ?? (storageFailed ? memoryPort : null), store !== null, vault);
   // The home screen follows one fact: is there a model in the library (ui-ux-v2 §3.1)?
   const [watching, setWatching] = useState(false);
+  // "Watch the demo" is a one-pass request that needs a model to return to; with none left it lapses,
+  // so the first model saved afterwards still plays the ambient → ready move (§3.2).
+  if (watching && library.ready && library.models.length === 0) setWatching(false);
   const homeMode = resolveHomeMode({ libraryReady: library.ready, modelCount: library.models.length, watching });
   const exit = useAmbientExit(homeMode);
   const [needModel, setNeedModel] = useState(false);
@@ -493,10 +496,14 @@ export default function App() {
             closeOverlay();
           }}
           onWatchDemo={() => {
-            // With models, the demo plays one pass and returns (§3.1); with none it is already playing.
-            setWatching(true);
+            // The demo lives on the home screen: go there from History or a result. A running session
+            // is not left. With models the demo plays one pass and returns (§3.1); with none it is
+            // already playing, so no flag is set.
             focusAfterSettings.current = false;
             closeOverlay();
+            if (screen === "running") return;
+            setView("setup");
+            if (library.models.length > 0) setWatching(true);
           }}
         />
       </div>
