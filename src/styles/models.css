@@ -142,7 +142,8 @@
 .model-pick > .btn { justify-self: start; }
 @media (min-width: 640px) {
   .model-pick { grid-template-columns: minmax(0, 1fr) auto; }
-  .model-pick > .btn { margin-top: calc(var(--fs-sm) * var(--lh-sm) + var(--sp-1)); }
+  /* Skip the field label (a body-height line) and its gap so the button lines up with the input. */
+  .model-pick > .btn { margin-top: calc(var(--lh-body) + var(--sp-1)); }
 }
 
 .combobox { position: relative; width: 100%; }
