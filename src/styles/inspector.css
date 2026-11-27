@@ -67,7 +67,12 @@
     /* The containing block of the visually hidden helpers inside, so the clip catches them too. */
     position: relative;
   }
-  .app[data-screen="replay"] { --stage-chrome: 440px; }
+  .app[data-screen="replay"] { --stage-chrome: 520px; }
+  /* Touch targets make the replay toolbar taller on a coarse pointer. */
+  @media (pointer: coarse) { .app[data-screen="replay"] { --stage-chrome: 545px; } }
+  /* The bar keeps its full height; only <main> gives way. */
+  .app[data-screen="running"] > .topbar,
+  .app[data-screen="replay"] > .topbar { flex: none; }
   .app[data-screen="running"] > main,
   .app[data-screen="replay"] > main {
     flex: 1 1 auto;

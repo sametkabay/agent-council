@@ -21,6 +21,11 @@ async function expectHeaderFlush(page: Page) {
   if (!bar) return;
   expect(Math.abs(bar.x)).toBeLessThanOrEqual(1);
   expect(Math.abs(bar.x + bar.width - width)).toBeLessThanOrEqual(1);
+  // The bar keeps its full height (`--bar-h`); a flex shell must not squeeze it.
+  const barH = await page.evaluate(() =>
+    parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--bar-h")) || 56,
+  );
+  expect(Math.abs(bar.height - barH)).toBeLessThanOrEqual(1);
   // The last control of the bar sits near the right edge, not stranded in the middle.
   const last = await page.locator("header.topbar button").last().boundingBox();
   expect(last).not.toBeNull();
@@ -31,6 +36,12 @@ async function expectNoPageScroll(page: Page) {
   const m = await page_(page);
   expect(m.scrollHeight).toBeLessThanOrEqual(m.innerHeight);
   expect(m.scrollWidth).toBeLessThanOrEqual(m.innerWidth);
+}
+
+async function expectStageFits(page: Page) {
+  // The stage column itself does not scroll at the target size: the table is fixed in view.
+  const s = await page.locator(".rv-main").evaluate((el) => ({ sh: el.scrollHeight, ch: el.clientHeight }));
+  expect(s.sh).toBeLessThanOrEqual(s.ch + 1);
 }
 
 async function expectLogScrolls(page: Page) {
@@ -104,6 +115,7 @@ test.describe("AGE-70 · desktop layout at 1440×900", () => {
     await pressReplay(page, "To end");
     await expectHeaderFlush(page);
     await expectNoPageScroll(page);
+    await expectStageFits(page);
     await expectLogScrolls(page);
     const stage = await page.locator(".rv-main").boundingBox();
     await page.locator("#rv-shell-panel-log").evaluate((el) => el.scrollTo(0, 99999));
