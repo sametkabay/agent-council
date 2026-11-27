@@ -4,6 +4,7 @@ const SECRET_PATTERNS: readonly RegExp[] = [
   /sk-ant-[A-Za-z0-9_-]+/g,
   /sk-or-[A-Za-z0-9_-]+/g,
   /\bxai-[A-Za-z0-9_-]{8,}/g,
+  /\bgsk_[A-Za-z0-9]{16,}/g,
   /\bgithub_pat_[A-Za-z0-9_]{16,}/g,
   /\bghp_[A-Za-z0-9]{16,}/g,
   /\bAIza[0-9A-Za-z_-]{16,}/g,

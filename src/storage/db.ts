@@ -2,6 +2,8 @@ import { openDB, type DBSchema, type IDBPDatabase } from "idb";
 import { parseConfig, type CouncilProfileConfig } from "@/core/config";
 import { redactEvent, redactText } from "@/core/redact";
 import type { CouncilEvent } from "@/core/types";
+import { entriesFromLegacyConfig } from "@/models/migrate";
+import { MODEL_LIMIT, parseModelEntry, type ModelEntry } from "@/models/types";
 
 export type LazySummary =
   | { ok: true; text: string; profileId: string }
@@ -32,9 +34,23 @@ export interface SessionListItem {
 interface CouncilDb extends DBSchema {
   sessions: { key: string; value: SessionRecord; indexes: { createdAt: number } };
   settings: { key: string; value: unknown };
+  /** The model library (ui-ux-v2 §4.3.3). Holds no key and no header value. */
+  models: { key: string; value: ModelEntry; indexes: { createdAt: number } };
 }
 
+/** Bumped when a store is added. v1: sessions, settings. v2: models. */
+export const DB_VERSION = 2;
+
 const CONFIG_KEY = "config";
+const MIGRATED_KEY = "migratedV2";
+
+/** The library is full. The 31st model is refused, not silently dropped. */
+export class ModelLimitError extends Error {
+  constructor() {
+    super(`The model library holds at most ${MODEL_LIMIT} models`);
+    this.name = "ModelLimitError";
+  }
+}
 
 /** The one place a record is scrubbed on its way to disk. */
 export function redactRecord(record: SessionRecord, secrets: readonly string[]): SessionRecord {
@@ -59,17 +75,65 @@ export interface SessionStore {
   deleteSession(sid: string): Promise<void>;
   saveConfig(config: CouncilProfileConfig): Promise<void>;
   loadConfig(): Promise<CouncilProfileConfig | null>;
+  /** Oldest first. An unreadable record is left out rather than shown half-valid. */
+  listModels(): Promise<ModelEntry[]>;
+  /** Adds or replaces one model. Throws `ModelLimitError` when a new one would pass the limit. */
+  putModel(entry: ModelEntry): Promise<void>;
+  /** All or none: the whole batch is refused when it would pass the limit. */
+  putModels(entries: readonly ModelEntry[]): Promise<void>;
+  deleteModel(id: string): Promise<void>;
+  clearModels(): Promise<void>;
+  /**
+   * Once per database: turns the profiles of a config saved before the library into models, and
+   * records that it did (`settings.migratedV2`). Returns the models it made.
+   */
+  migrateLegacyConfig(now?: number): Promise<ModelEntry[]>;
   close(): void;
 }
 
 export async function openSessionStore(name = "agent-council"): Promise<SessionStore> {
-  const db: IDBPDatabase<CouncilDb> = await openDB<CouncilDb>(name, 1, {
-    upgrade(upgrade) {
-      const sessions = upgrade.createObjectStore("sessions", { keyPath: "sid" });
-      sessions.createIndex("createdAt", "createdAt");
-      upgrade.createObjectStore("settings");
+  const db: IDBPDatabase<CouncilDb> = await openDB<CouncilDb>(name, DB_VERSION, {
+    upgrade(upgrade, oldVersion) {
+      if (oldVersion < 1) {
+        const sessions = upgrade.createObjectStore("sessions", { keyPath: "sid" });
+        sessions.createIndex("createdAt", "createdAt");
+        upgrade.createObjectStore("settings");
+      }
+      if (oldVersion < 2) {
+        const models = upgrade.createObjectStore("models", { keyPath: "id" });
+        models.createIndex("createdAt", "createdAt");
+      }
     },
   });
+
+  /** Every valid stored model, oldest first. */
+  const readModels = async (): Promise<ModelEntry[]> => {
+    const all = await db.getAllFromIndex("models", "createdAt");
+    const entries: ModelEntry[] = [];
+    for (const raw of all) {
+      const parsed = parseModelEntry(raw);
+      if (parsed.ok) entries.push(parsed.value);
+    }
+    return entries;
+  };
+
+  /** Validates, then writes. A value that fails (a secret, a bad URL) never reaches the disk. */
+  const writeModels = async (entries: readonly ModelEntry[]): Promise<void> => {
+    const checked = entries.map((entry) => {
+      const parsed = parseModelEntry(entry);
+      if (!parsed.ok) throw new Error(`invalid model: ${parsed.issues.join("; ")}`);
+      return parsed.value;
+    });
+    const tx = db.transaction("models", "readwrite");
+    const known = new Set(await tx.store.getAllKeys());
+    const added = new Set(checked.map((entry) => entry.id).filter((id) => !known.has(id)));
+    if (known.size + added.size > MODEL_LIMIT) {
+      await tx.done; // nothing was written; let the empty transaction finish
+      throw new ModelLimitError();
+    }
+    await Promise.all([...checked.map((entry) => tx.store.put(entry)), tx.done]);
+  };
+
   return {
     async saveSession(record, secrets) {
       await db.put("sessions", redactRecord(record, secrets));
@@ -92,6 +156,19 @@ export async function openSessionStore(name = "agent-council"): Promise<SessionS
     async loadConfig() {
       const parsed = parseConfig(await db.get("settings", CONFIG_KEY));
       return parsed.ok ? parsed.config : null;
+    },
+    listModels: readModels,
+    putModel: (entry) => writeModels([entry]),
+    putModels: (entries) => writeModels(entries),
+    deleteModel: (id) => db.delete("models", id),
+    clearModels: () => db.clear("models"),
+    async migrateLegacyConfig(now = Date.now()) {
+      if ((await db.get("settings", MIGRATED_KEY)) === true) return [];
+      const parsed = parseConfig(await db.get("settings", CONFIG_KEY));
+      const made = parsed.ok ? entriesFromLegacyConfig(parsed.config, await readModels(), now) : [];
+      if (made.length > 0) await writeModels(made);
+      await db.put("settings", true, MIGRATED_KEY);
+      return made;
     },
     close: () => db.close(),
   };

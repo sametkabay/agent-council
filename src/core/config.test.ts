@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { findSecret, parseConfig, toCouncilConfig, type CouncilProfileConfig } from "./config.ts";
+import {
+  findSecret,
+  isAllowedBaseUrl,
+  normalizeBaseUrl,
+  parseConfig,
+  PROVIDER_IDS,
+  toCouncilConfig,
+  type CouncilProfileConfig,
+} from "./config.ts";
 
 function valid(): Record<string, unknown> {
   return {
@@ -118,3 +126,80 @@ describe("agent-council/config@1", () => {
     expect(parseConfig({ ...raw, limits: { callTimeoutSec: 240, concurrency: { http: 4 } }, ui: { theme: "dark" } }).ok).toBe(true);
   });
 });
+
+function withProfile(extra: Record<string, unknown>): Record<string, unknown> {
+  const raw = valid();
+  (raw.profiles as Array<Record<string, unknown>>)[0] = { id: "seat-1", kind: "http", provider: "openai", model: "m", ...extra };
+  return raw;
+}
+
+describe("model library fields (WP2)", () => {
+  it("knows the ten providers", () => {
+    expect([...PROVIDER_IDS]).toEqual([
+      "openai", "anthropic", "openrouter", "gemini", "groq", "mistral", "deepseek", "xai", "ollama", "custom",
+    ]);
+  });
+
+  it("accepts http://localhost:11434/v1 and rejects http://example.com", () => {
+    for (const url of [
+      "http://localhost:11434/v1",
+      "http://127.0.0.1:1234/v1",
+      "http://[::1]:8080/v1",
+      "http://localhost",
+      "https://gateway.example/v1",
+    ]) {
+      expect(parseConfig(withProfile({ provider: "custom", baseUrl: url })).ok, url).toBe(true);
+    }
+    for (const url of [
+      "http://example.com",
+      "http://example.com/v1",
+      "http://localhost.evil.example/v1",
+      "http://localhost@evil.example/v1",
+      "ftp://localhost/v1",
+      "https://user:pass@gateway.example/v1",
+      "https://gateway.example/v1?key=abc",
+      "https://gateway.example/v1#frag",
+      " https://gateway.example/v1",
+      "not a url",
+    ]) {
+      expect(parseConfig(withProfile({ provider: "custom", baseUrl: url })).ok, url).toBe(false);
+    }
+  });
+
+  it("isAllowedBaseUrl / normalizeBaseUrl: trailing slashes go, limits hold", () => {
+    expect(isAllowedBaseUrl("https://x.example/v1")).toBe(true);
+    expect(isAllowedBaseUrl(`https://x.example/${"a".repeat(2100)}`)).toBe(false);
+    expect(isAllowedBaseUrl("https://")).toBe(false);
+    expect(normalizeBaseUrl("  https://x.example/v1//  ")).toBe("https://x.example/v1");
+    expect(normalizeBaseUrl("http://example.com/v1")).toBeNull();
+  });
+
+  it("a custom endpoint needs a base URL; auth, keyRef and header names are checked", () => {
+    expect(parseConfig(withProfile({ provider: "custom" })).ok).toBe(false);
+    const ok = withProfile({
+      provider: "custom",
+      baseUrl: "http://localhost:1234/v1",
+      auth: "x-api-key",
+      keyRef: "custom:m-01abc",
+      headerNames: ["X-Tenant", "x-team"],
+    });
+    expect(parseConfig(ok).ok).toBe(true);
+    expect(parseConfig(withProfile({ auth: "basic" })).ok).toBe(false);
+    for (const keyRef of ["Bad Ref", "open#h:x", "", "-lead"]) {
+      expect(parseConfig(withProfile({ keyRef })).ok, keyRef).toBe(false);
+    }
+    for (const headerNames of [["Host"], ["content-length"], ["Cookie"], ["bad name"], ["a", "A"], Array.from({ length: 9 }, (_, i) => `x-h${i}`)]) {
+      expect(parseConfig(withProfile({ headerNames })).ok, headerNames.join()).toBe(false);
+    }
+  });
+
+  it("a config from before the library (no keyRef, auth or headers) is still valid", () => {
+    expect(parseConfig(valid()).ok).toBe(true);
+  });
+
+  it("a header value in a config is rejected: names only", () => {
+    expect(parseConfig(withProfile({ headers: { "x-tenant": "abc" } })).ok).toBe(false);
+    expect(parseConfig(withProfile({ headerNames: ["x-tenant"], authorization: "Bearer abcdefgh12345678" })).ok).toBe(false);
+  });
+});
+

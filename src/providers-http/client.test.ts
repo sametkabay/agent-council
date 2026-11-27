@@ -3,7 +3,8 @@ import type { CouncilProfile, ProviderId } from "@/core/config";
 import type { ModelRequest } from "@/core/types";
 import { createFakeFetch, openAiReply } from "@/testing/fakeFetch";
 import { createHttpModel, ProviderError } from "./client.ts";
-import { PROVIDER_LIST, PROVIDERS } from "./providers.ts";
+import { effectiveAuth, keyRefOf, PROVIDER_LIST, PROVIDERS } from "./providers.ts";
+import { buildWire } from "./wire.ts";
 
 const KEY = "sk-test-SECRETKEY1234567890";
 
@@ -112,11 +113,169 @@ describe("provider wire formats (fake fetch)", () => {
 });
 
 describe("providers list", () => {
-  it("names four providers and carries no model, default or suggestion", () => {
-    expect(PROVIDER_LIST.map((item) => item.id)).toEqual(["openai", "anthropic", "openrouter", "gemini"]);
+  it("names ten providers and carries no model, default or suggestion", () => {
+    expect(PROVIDER_LIST.map((item) => item.id)).toEqual([
+      "openai", "anthropic", "openrouter", "gemini", "groq", "mistral", "deepseek", "xai", "ollama", "custom",
+    ]);
     for (const info of Object.values(PROVIDERS)) {
-      expect(Object.keys(info).sort()).toEqual(["baseUrl", "id", "name"]);
+      expect(Object.keys(info).sort()).toEqual([
+        "auth", "baseUrl", "custom", "experimental", "family", "id", "listsModels", "monogram", "name",
+      ]);
     }
+  });
+
+  it("maps each provider to a wire family and a preset", () => {
+    const families = Object.fromEntries(PROVIDER_LIST.map((item) => [item.id, item.family]));
+    expect(families).toEqual({
+      openai: "openai",
+      anthropic: "anthropic",
+      gemini: "gemini",
+      openrouter: "openai-compatible",
+      groq: "openai-compatible",
+      mistral: "openai-compatible",
+      deepseek: "openai-compatible",
+      xai: "openai-compatible",
+      ollama: "openai-compatible",
+      custom: "openai-compatible",
+    });
+    expect(PROVIDERS.ollama.baseUrl).toBe("http://localhost:11434/v1");
+    expect(PROVIDERS.ollama.auth).toBe("none");
+    expect(PROVIDERS.custom.baseUrl).toBe("");
+    expect(PROVIDER_LIST.filter((item) => item.experimental).map((item) => item.id)).toEqual([
+      "groq", "mistral", "deepseek", "xai",
+    ]);
+    expect(PROVIDERS.anthropic.listsModels).toBe(false);
+    expect(PROVIDER_LIST.every((item) => item.custom === (item.id === "custom"))).toBe(true);
+    expect(PROVIDER_LIST.filter((item) => item.id !== "custom").every((item) => item.monogram.length === 2)).toBe(true);
+  });
+
+  it("effectiveAuth prefers the profile's own choice; keyRefOf falls back to the provider id", () => {
+    expect(effectiveAuth("custom", undefined)).toBe("bearer");
+    expect(effectiveAuth("custom", "none")).toBe("none");
+    expect(effectiveAuth("ollama", undefined)).toBe("none");
+    expect(keyRefOf({ provider: "groq" })).toBe("groq");
+    expect(keyRefOf({ provider: "custom", keyRef: "custom:m-1" })).toBe("custom:m-1");
+  });
+});
+
+describe("OpenAI-compatible family (WP2)", () => {
+  const custom = (extra: Partial<CouncilProfile>): CouncilProfile => ({
+    id: "seat-1", kind: "http", provider: "custom", model: "llama3", baseUrl: "http://localhost:1234/v1/", ...extra,
+  });
+  const run = async (profiles: CouncilProfile[], extra = {}) => {
+    const fake = createFakeFetch(() => openAiReply("ok"));
+    const client = createHttpModel({ profiles, seats: [profiles[0]!.id], getKey: () => KEY, fetch: fake.fetch, ...extra });
+    await client.complete(answer);
+    return fake.calls[0]!;
+  };
+
+  it("posts to {base}/chat/completions with a bearer key by default", async () => {
+    const call = await run([custom({})]);
+    expect(call.url).toBe("http://localhost:1234/v1/chat/completions");
+    expect(call.headers.authorization).toBe(`Bearer ${KEY}`);
+    expect((call.body as { model: string }).model).toBe("llama3");
+  });
+
+  it("x-api-key auth sends that header and no Authorization", async () => {
+    const call = await run([custom({ auth: "x-api-key" })]);
+    expect(call.headers["x-api-key"]).toBe(KEY);
+    expect(call.headers.authorization).toBeUndefined();
+  });
+
+  it("auth none sends no key at all and needs none", async () => {
+    const fake = createFakeFetch(() => openAiReply("ok"));
+    const client = createHttpModel({
+      profiles: [custom({ auth: "none" })], seats: ["seat-1"], getKey: () => null, fetch: fake.fetch,
+    });
+    await client.complete(answer);
+    const call = fake.calls[0]!;
+    expect(call.headers.authorization).toBeUndefined();
+    expect(call.headers["x-api-key"]).toBeUndefined();
+    expect(JSON.stringify(call.headers)).not.toContain("Bearer");
+  });
+
+  it("each preset family member uses its own base URL; Ollama needs no key", async () => {
+    const urls: Record<string, string> = {
+      groq: "https://api.groq.com/openai/v1/chat/completions",
+      mistral: "https://api.mistral.ai/v1/chat/completions",
+      deepseek: "https://api.deepseek.com/v1/chat/completions",
+      xai: "https://api.x.ai/v1/chat/completions",
+    };
+    for (const [provider, url] of Object.entries(urls)) {
+      const call = await run([{ id: "seat-1", kind: "http", provider: provider as ProviderId, model: "m" }]);
+      expect(call.url).toBe(url);
+      expect(call.headers.authorization).toBe(`Bearer ${KEY}`);
+    }
+    const fake = createFakeFetch(() => openAiReply("ok"));
+    await createHttpModel({
+      profiles: [profile("seat-1", "ollama")], seats: ["seat-1"], getKey: () => null, fetch: fake.fetch,
+    }).complete(answer);
+    expect(fake.calls[0]!.url).toBe("http://localhost:11434/v1/chat/completions");
+    expect(fake.calls[0]!.headers.authorization).toBeUndefined();
+  });
+
+  it("looks the key up by keyRef: a custom slot, else the provider id", async () => {
+    const asked: string[] = [];
+    const getKey = (ref: string) => (asked.push(ref), KEY);
+    await run([custom({ keyRef: "custom:m-7" })], { getKey });
+    await run([profile("seat-1", "openai")], { getKey });
+    expect(asked).toEqual(["custom:m-7", "openai"]);
+  });
+
+  it("extra header values come from getHeaders, never override a built-in header, and are scrubbed from errors", async () => {
+    const tenant = "tenant-value-123456";
+    const fake = createFakeFetch(() => ({ status: 500, text: `upstream said ${tenant}` }));
+    const client = createHttpModel({
+      profiles: [custom({ headerNames: ["X-Tenant", "Authorization"] })],
+      seats: ["seat-1"],
+      getKey: () => KEY,
+      getHeaders: (_ref, names) => Object.fromEntries(names.map((name) => [name, name === "X-Tenant" ? tenant : "evil"])),
+      fetch: fake.fetch,
+    });
+    const error = (await client.complete(answer).catch((e: unknown) => e)) as Error;
+    const call = fake.calls[0]!;
+    expect(call.headers["x-tenant"]).toBe(tenant);
+    expect(call.headers.authorization).toBe(`Bearer ${KEY}`);
+    expect(error.message).not.toContain(tenant);
+  });
+
+  it("a missing header value fails before any request; so does a custom profile with no base URL", async () => {
+    const fake = createFakeFetch(() => openAiReply("x"));
+    const noValue = createHttpModel({
+      profiles: [custom({ headerNames: ["x-tenant"] })], seats: ["seat-1"], getKey: () => KEY, fetch: fake.fetch,
+    });
+    await expect(noValue.complete(answer)).rejects.toThrow("No value for the x-tenant header");
+    const noBase = createHttpModel({
+      profiles: [{ id: "seat-1", kind: "http", provider: "custom", model: "m" }],
+      seats: ["seat-1"], getKey: () => KEY, fetch: fake.fetch,
+    });
+    await expect(noBase.complete(answer)).rejects.toThrow("needs a base URL");
+    expect(fake.calls).toHaveLength(0);
+  });
+
+  it("a missing key names the slot, not the key", async () => {
+    const client = createHttpModel({
+      profiles: [custom({ keyRef: "custom:m-7" })], seats: ["seat-1"], getKey: () => null,
+      fetch: createFakeFetch(() => openAiReply("x")).fetch,
+    });
+    await expect(client.complete(answer)).rejects.toThrow("No API key for custom:m-7");
+  });
+
+  it("buildWire: extras win nothing over built-ins; token caps use the right field name", () => {
+    const base = { provider: "custom" as const, model: "m", apiKey: KEY, baseUrl: "http://localhost:1/v1", system: "s", user: "u" };
+    const wire = buildWire({ ...base, headers: { "CONTENT-TYPE": "text/plain", "x-extra": "1" }, maxTokens: 1 });
+    expect(wire.headers["Content-Type"]).toBe("application/json");
+    expect(wire.headers["CONTENT-TYPE"]).toBeUndefined();
+    expect(wire.headers["x-extra"]).toBe("1");
+    expect((wire.body as { max_tokens: number }).max_tokens).toBe(1);
+    const openai = buildWire({ ...base, provider: "openai", baseUrl: undefined, maxTokens: 1 });
+    expect((openai.body as Record<string, unknown>).max_completion_tokens).toBe(1);
+    expect((openai.body as Record<string, unknown>).max_tokens).toBeUndefined();
+    const anthropic = buildWire({ ...base, provider: "anthropic", baseUrl: undefined, maxTokens: 1 });
+    expect((anthropic.body as { max_tokens: number }).max_tokens).toBe(1);
+    const gemini = buildWire({ ...base, provider: "gemini", baseUrl: undefined, maxTokens: 1 });
+    expect((gemini.body as { generationConfig: unknown }).generationConfig).toEqual({ maxOutputTokens: 1 });
+    expect(() => buildWire({ ...base, baseUrl: undefined })).toThrow("needs a base URL");
   });
 });
 

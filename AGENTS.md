@@ -17,7 +17,7 @@ Local git repository. There is no `origin`.
 ## Layout
 
 - `src/core` — headless council engine, fake model, redaction, demo-recording parser.
-- `src/providers-http` — direct browser provider clients (BYOK). `src/vault` — key storage. `src/storage` — IndexedDB history.
+- `src/providers-http` — direct browser provider clients (BYOK). `src/vault` — key storage. `src/storage` — IndexedDB history and model library. `src/models` — model library types, import/export, migration.
 - `src/hall` — setup, result screens and session runner. `src/inspector`, `src/replay` — milestone stubs.
 - `src/demo/sample-session.json` — `agent-council/demo-session` v1 fixture.
 

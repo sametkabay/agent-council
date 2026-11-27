@@ -19,6 +19,7 @@ export default defineConfig({
         "src/core/**/*.ts",
         "src/providers-http/**/*.ts",
         "src/vault/**/*.ts",
+        "src/models/**/*.ts",
         "src/storage/**/*.ts",
         "src/hall/*.ts",
         "src/inspector/*.{ts,tsx}",
@@ -48,6 +49,8 @@ export default defineConfig({
         // M2 gate: everything that touches a key or a provider reply.
         "src/providers-http/**": { lines: 90, functions: 90, branches: 85, statements: 90 },
         "src/vault/**": { lines: 90, functions: 90, branches: 90, statements: 90 },
+        // WP2: the model library carries the key slots and the import/export rules.
+        "src/models/**": { lines: 90, functions: 90, branches: 85, statements: 90 },
         "src/core/summary.ts": { lines: 90, functions: 90, branches: 90, statements: 90 },
         "src/core/config.ts": { lines: 90, functions: 90, branches: 90, statements: 90 },
       },

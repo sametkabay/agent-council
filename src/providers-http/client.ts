@@ -1,15 +1,21 @@
-import type { CouncilProfile, ProviderId } from "@/core/config";
+import type { CouncilProfile } from "@/core/config";
 import { redactText } from "@/core/redact";
 import type { ModelClient, ModelRequest, ModelResponse } from "@/core/types";
 import { buildPrompt, parseReply } from "./format.ts";
+import { effectiveAuth, keyRefOf } from "./providers.ts";
 import { buildWire, readWire } from "./wire.ts";
 
 export interface HttpModelOptions {
   profiles: readonly CouncilProfile[];
   /** Profile id per seat. */
   seats: readonly string[];
-  /** The key for a provider, or `null`. Called per request, so a key is never copied here. */
-  getKey: (provider: ProviderId) => string | null;
+  /**
+   * The key in a vault slot (`keyRef`), or `null`. Called per request, so a key is never copied
+   * here. A preset's `keyRef` is its provider id; a custom endpoint has its own.
+   */
+  getKey: (keyRef: string) => string | null;
+  /** The values for a profile's extra header names. Called per request, like `getKey`. */
+  getHeaders?: (keyRef: string, names: readonly string[]) => Record<string, string>;
   /** Every key held, so an error from one provider is scrubbed of the others' keys too. */
   secrets?: () => readonly string[];
   /** Default `globalThis.fetch`. Tests pass a fake: no test touches the network. */
@@ -78,18 +84,33 @@ export function createHttpModel(options: HttpModelOptions): ModelClient {
 
   const send = async (request: ModelRequest): Promise<ModelResponse> => {
     const profile = profileFor(request);
-    const apiKey = options.getKey(profile.provider);
-    if (!apiKey) throw new ProviderError(`No API key for ${profile.provider}`, null);
-    const secrets = [apiKey, ...(options.secrets?.() ?? [])];
+    const keyRef = keyRefOf(profile);
+    const noKey = effectiveAuth(profile.provider, profile.auth) === "none";
+    const apiKey = noKey ? "" : options.getKey(keyRef);
+    if (apiKey === null || (apiKey === "" && !noKey)) {
+      throw new ProviderError(`No API key for ${keyRef}`, null);
+    }
+    const names = profile.headerNames ?? [];
+    const headers = names.length > 0 ? (options.getHeaders?.(keyRef, names) ?? {}) : {};
+    const missing = names.find((name) => headers[name] === undefined);
+    if (missing !== undefined) throw new ProviderError(`No value for the ${missing} header`, null);
+    const secrets = [apiKey, ...Object.values(headers), ...(options.secrets?.() ?? [])];
     const prompt = buildPrompt(request);
-    const wire = buildWire({
-      provider: profile.provider,
-      model: profile.model,
-      apiKey,
-      baseUrl: profile.baseUrl,
-      system: prompt.system,
-      user: prompt.user,
-    });
+    let wire: ReturnType<typeof buildWire>;
+    try {
+      wire = buildWire({
+        provider: profile.provider,
+        model: profile.model,
+        apiKey,
+        baseUrl: profile.baseUrl,
+        auth: profile.auth,
+        headers,
+        system: prompt.system,
+        user: prompt.user,
+      });
+    } catch (error) {
+      throw new ProviderError(error instanceof Error ? error.message : "Bad model profile", null);
+    }
     const limit = profile.timeoutSec === undefined ? timeoutMs : profile.timeoutSec * 1000;
     try {
       const doFetch = options.fetch ?? globalThis.fetch.bind(globalThis);

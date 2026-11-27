@@ -77,6 +77,8 @@ export default function App() {
       .then(async (store) => {
         if (!live) return store.close();
         storeRef.current = store;
+        // Once per database; a failure leaves it unmarked, so the next load tries again.
+        await store.migrateLegacyConfig().catch(() => []);
         const saved = await store.loadConfig();
         if (saved && live) setDraft(configToDraft(saved));
       })
