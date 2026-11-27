@@ -84,6 +84,18 @@ function PromptPanel({ view, t }: { view: CallView; t: Translate }): ReactElemen
   );
 }
 
+/** The thought of an attempt, folded away from the answer. */
+function ThoughtBlock({ text, t }: { text: string; t: Translate }): ReactElement {
+  return (
+    <details className="ins-thought">
+      <summary>
+        {t("insp_thought")} <span className="ins-note">· {t("insp_thoughtChars", { n: text.length })}</span>
+      </summary>
+      <TextBlock text={text} label={t("insp_thought")} t={t} />
+    </details>
+  );
+}
+
 function StreamPanel({ view, t }: { view: CallView; t: Translate }): ReactElement {
   const [picked, setPicked] = useState<number | null>(null);
   const att = picked ?? lastAttempt(view)?.att ?? 0;
@@ -92,6 +104,7 @@ function StreamPanel({ view, t }: { view: CallView; t: Translate }): ReactElemen
   return (
     <div>
       <AttemptPicker view={view} value={att} onChange={setPicked} t={t} />
+      {attempt?.reasoning ? <ThoughtBlock text={attempt.reasoning} t={t} /> : null}
       {streamed && attempt ? (
         <>
           <p className="ins-meta">{t("insp_streamChunks", { n: attempt.deltas.length })}</p>

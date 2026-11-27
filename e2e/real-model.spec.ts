@@ -60,14 +60,41 @@ test("a real session: calls show their time and each seat finishes on its own", 
     // First answer round: when does each seat turn to "done"?
     const stage = (n: number) => page.locator(`.cs-seat[data-seat="${n}"]`);
     const doneAt = new Map<number, number>();
+    // AGE-72: what each card showed while its call ran: the lengths of the streamed reply, and whether a thought was offered.
+    const lengths = new Map<number, Set<number>>();
+    const thoughts = new Set<number>();
+    let proved = false;
     const started = Date.now();
     while (doneAt.size < MODELS.length && Date.now() - started < 5 * 60_000) {
       for (let n = 0; n < MODELS.length; n += 1) {
         if (doneAt.has(n)) continue;
-        if ((await stage(n).getAttribute("data-status")) === "done") doneAt.set(n, Date.now() - started);
+        if ((await stage(n).getAttribute("data-status")) === "done") {
+          doneAt.set(n, Date.now() - started);
+          continue;
+        }
+        const card = stage(n).locator(".cs-card");
+        const toggle = card.locator(".cs-card-think");
+        if ((await toggle.count()) > 0) thoughts.add(n);
+        const live = card.locator('.cs-card-text[data-live="true"]');
+        if ((await live.count()) > 0) {
+          const text = (await live.first().textContent({ timeout: 1000 }).catch(() => "")) ?? "";
+          if (text !== "") lengths.set(n, (lengths.get(n) ?? new Set<number>()).add(text.length));
+          if (!proved && text.length > 20 && (await toggle.count()) > 0) {
+            // The thought streams apart from the reply: open it and keep the picture.
+            proved = true;
+            await toggle.click();
+            await page.waitForTimeout(150);
+            await page.screenshot({ path: info.outputPath("hall-streaming-thought.png") });
+            await toggle.click();
+            await page.screenshot({ path: info.outputPath("hall-streaming-reply.png") });
+          }
+        }
       }
       await page.waitForTimeout(100);
     }
+    info.annotations.push({ type: "streamed-lengths", description: JSON.stringify([...lengths.entries()].map(([n, set]) => [n, set.size])) });
+    expect(thoughts.size, "a thinking model offers its thought while it runs").toBeGreaterThan(0);
+    expect(Math.max(...[...lengths.values()].map((set) => set.size)), "a card's text grows in several steps").toBeGreaterThanOrEqual(3);
     const times = [...doneAt.values()];
     info.annotations.push({ type: "answer-done-ms", description: JSON.stringify([...doneAt.entries()]) });
     expect(times).toHaveLength(MODELS.length);

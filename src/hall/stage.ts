@@ -44,6 +44,10 @@ export interface SeatState {
   typed: number | null;
   /** Latest answer or revision this seat submitted. Shown on the seat's card. */
   text: string | null;
+  /** The reply of the call in flight, as far as it has streamed. Empty when nothing streams. */
+  stream: { phase: EventPhase | null; raw: string };
+  /** What the model has thought so far for the call in flight, or the thought of its last call. */
+  thought: string;
 }
 
 export type NoteKind =
@@ -104,7 +108,24 @@ function seatState(seat: number): SeatState {
     tally: null,
     typed: null,
     text: null,
+    stream: { phase: null, raw: "" },
+    thought: "",
   };
+}
+
+const NO_STREAM = { phase: null, raw: "" } as const;
+
+/**
+ * The part of a streamed reply that belongs on the card. An answer is shown as it comes. A
+ * revision starts with its decisions (JSON) and only then the answer, after an `ANSWER` line, so
+ * nothing shows until that line has arrived. Scores (a critique) are JSON and never shown.
+ */
+export function streamedAnswer(stream: SeatState["stream"]): string {
+  if (stream.phase === "answer") return stream.raw;
+  if (stream.phase !== "revise") return "";
+  const marker = stream.raw.match(/^\s*ANSWER\s*:?\s*$/m);
+  if (marker?.index !== undefined) return stream.raw.slice(marker.index + marker[0].length).replace(/^\s+/, "");
+  return stream.raw.trimStart().startsWith("DECISIONS") || stream.raw.includes("[") ? "" : stream.raw;
 }
 
 export function initialStage(count: number, rounds = 2): StageState {
@@ -188,6 +209,8 @@ function startWriting(state: StageState, event: LiveEvent, phase: "answer" | "re
     retry: null,
     tally: null,
     typed: null,
+    stream: NO_STREAM,
+    thought: "",
   }));
   next = { ...next, deck: { ...next.deck, count: 0 } };
   return note(next, { kind: phase === "answer" ? "writing" : "revising", round });
@@ -211,6 +234,8 @@ function startReading(state: StageState, event: LiveEvent): StageState {
     read: { k: 0, m: Math.max(0, readers - 1) },
     retry: null,
     typed: null,
+    stream: NO_STREAM,
+    thought: "",
   }));
   return note(next, { kind: "reading", round });
 }
@@ -230,6 +255,7 @@ function submit(state: StageState, event: LiveEvent): StageState {
     read: kind === "critique" && seat.read ? { k: seat.read.m, m: seat.read.m } : seat.read,
     tally: kind === "revision" ? tallyOf(event.data.decisions) : seat.tally,
     text: kind !== "critique" && typeof event.data.text === "string" ? event.data.text : seat.text,
+    stream: NO_STREAM,
     retry: null,
   }));
 }
@@ -310,15 +336,27 @@ export function reduceStage(state: StageState, event: LiveEvent): StageState {
       return note({ ...state, referee: "failed" }, { kind: "refereeFailed" });
     case "referee.summary.skipped":
       return { ...state, referee: "skipped" };
+    case "call.started":
+      // A new attempt starts from nothing: what an earlier one streamed is not part of it.
+      if (typeof event.seat !== "number") return state;
+      return mapSeat(state, event.seat, (seat) => ({ ...seat, stream: NO_STREAM, thought: "", typed: null }));
     case "call.delta": {
       if (typeof event.seat !== "number") return state;
-      const size =
-        typeof event.data.chars === "number"
-          ? event.data.chars
-          : typeof event.data.text === "string"
-            ? event.data.text.length
-            : 0;
-      return mapSeat(state, event.seat, (seat) => ({ ...seat, typed: (seat.typed ?? 0) + size }));
+      const text = typeof event.data.text === "string" ? event.data.text : "";
+      const reasoning = typeof event.data.reasoning === "string" ? event.data.reasoning : "";
+      const size = typeof event.data.chars === "number" ? event.data.chars : text.length;
+      return mapSeat(state, event.seat, (seat) => ({
+        ...seat,
+        typed: (seat.typed ?? 0) + size,
+        stream: text === "" ? seat.stream : { phase: event.phase, raw: seat.stream.raw + text },
+        thought: seat.thought + reasoning,
+      }));
+    }
+    case "call.completed": {
+      // A recording keeps the thought on the completed call: it is what a replay shows.
+      if (typeof event.seat !== "number" || typeof event.data.reasoning !== "string") return state;
+      const reasoning = event.data.reasoning;
+      return mapSeat(state, event.seat, (seat) => ({ ...seat, thought: reasoning }));
     }
     case "call.retry":
       if (typeof event.seat !== "number") return state;

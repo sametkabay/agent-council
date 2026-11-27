@@ -49,6 +49,85 @@ export function redactText(input: string, secrets: readonly string[] = []): stri
   return out;
 }
 
+/** The longest run of key characters that is held back at the end of a stream (a key never needs more). */
+const HOLD_BACK_CHARS = 256;
+const KEY_CHARS_AT_END = new RegExp(`[A-Za-z0-9_\\-.~+/=]{0,${HOLD_BACK_CHARS}}$`);
+/** A prefix of a `Bearer <token>` or `--api-key <value>` that is still waiting for its value. */
+const OPEN_PREFIX_AT_END = /(?:\bBearer\s*|--(?:api-key|token)(?:\s+|=)?)$/i;
+
+export interface StreamRedactor {
+  /** Adds a chunk. Returns the part that is safe to show: no secret in it, whole or in part. */
+  push(chunk: string): string;
+  /** The end of the stream: everything still held back, scrubbed. */
+  flush(): string;
+}
+
+/**
+ * Redaction for text that arrives in pieces. A key can be cut in two by a chunk boundary, and each
+ * half alone looks like nothing, so the tail that could still grow into a secret is held back until
+ * the next chunk shows what it is. What is released has been through `redactText` as a whole.
+ */
+export function createStreamRedactor(secrets: readonly string[] = []): StreamRedactor {
+  const literals = secrets.filter((secret) => secret.length >= MIN_SECRET_LENGTH);
+  const home = homeDir();
+  if (home) literals.push(home);
+  let pending = "";
+
+  const safeCut = (): number => {
+    let cut = pending.length - (KEY_CHARS_AT_END.exec(pending)?.[0].length ?? 0);
+    const open = OPEN_PREFIX_AT_END.exec(pending.slice(0, cut));
+    if (open) cut -= open[0].length;
+    // The end of the text may be the start of a verbatim secret (one with characters a key does not usually have).
+    for (const literal of literals) {
+      const longest = Math.min(literal.length - 1, pending.length);
+      for (let size = longest; size > 0; size -= 1) {
+        if (pending.endsWith(literal.slice(0, size))) {
+          cut = Math.min(cut, pending.length - size);
+          break;
+        }
+      }
+    }
+    // A secret that is already whole must not be cut in the middle either.
+    let moved = true;
+    while (moved) {
+      moved = false;
+      const spans: Array<[number, number]> = [];
+      for (const literal of literals) {
+        for (let at = pending.indexOf(literal); at >= 0; at = pending.indexOf(literal, at + 1)) {
+          spans.push([at, at + literal.length]);
+        }
+      }
+      for (const pattern of SECRET_PATTERNS) {
+        for (const match of pending.matchAll(new RegExp(pattern.source, pattern.flags))) {
+          spans.push([match.index, match.index + match[0].length]);
+        }
+      }
+      for (const [start, end] of spans) {
+        if (start < cut && cut < end) {
+          cut = start;
+          moved = true;
+        }
+      }
+    }
+    return Math.max(0, cut);
+  };
+
+  return {
+    push(chunk) {
+      pending += chunk;
+      const cut = safeCut();
+      const out = pending.slice(0, cut);
+      pending = pending.slice(cut);
+      return redactText(out, secrets);
+    },
+    flush() {
+      const out = pending;
+      pending = "";
+      return redactText(out, secrets);
+    },
+  };
+}
+
 /**
  * Redacts every string inside a JSON-like value (config, documents, events): values, object key
  * names too (a key can carry a secret), and the whole value of any `SECRET_KEY` field.

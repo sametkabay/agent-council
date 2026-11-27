@@ -1,5 +1,5 @@
 import type { ReplayState } from "@/core/replay";
-import type { CouncilEvent, LiveEvent } from "@/core/types";
+import type { CouncilEvent, EventPhase, LiveEvent } from "@/core/types";
 import { initialStage, reduceStage, type StageState } from "@/hall/stage";
 import type { StageDriver } from "@/hall/stageDriver";
 import type { Speed } from "@/hall/tokens";
@@ -41,6 +41,23 @@ export interface ControllerOptions {
   schedule: (run: () => void, ms: number) => () => void;
 }
 
+/**
+ * A model call that is running, or has finished but is not in the log yet (the log gets a phase when
+ * every seat of it is done). What it has streamed so far; the inspector shows it while the log is
+ * behind. Nothing here is stored: the log's `call.completed` is what a session keeps.
+ */
+export interface LiveStream {
+  call: string;
+  seat: number | "hakem" | null;
+  phase: EventPhase | null;
+  round: number | null;
+  att: number;
+  text: string;
+  reasoning: string;
+  /** The call has ended (completed or failed). */
+  done: boolean;
+}
+
 export interface ReplaySnapshot {
   /** Every event, trace included, in order. */
   all: readonly CouncilEvent[];
@@ -61,6 +78,8 @@ export interface ReplaySnapshot {
   /** 1-based position among steps. */
   position: number;
   total: number;
+  /** Calls that are running now (live session only), oldest first. */
+  streams: readonly LiveStream[];
   /** Bumps on every change, so a view can tell snapshots apart cheaply. */
   version: number;
 }
@@ -90,6 +109,11 @@ function isStep(event: LiveEvent, includeTrace: boolean): boolean {
   return includeTrace || event.cls === "core";
 }
 
+/** What the hall shows however the log is filtered: it is the card text growing, not a log row. */
+function reachesStage(event: LiveEvent, includeTrace: boolean): boolean {
+  return isStep(event, includeTrace) || event.type === "call.delta";
+}
+
 /**
  * The replay position and everything that moves with it: one cursor over the event list, the
  * hall's beat queue and the automatic playback. A live session is the same object with an open
@@ -109,6 +133,8 @@ export class ReplayController {
    * at the live end.
    */
   private pending: Array<{ key: string; event: LiveEvent }> = [];
+  private streams = new Map<string, LiveStream>();
+  private appliedCache: { all: readonly CouncilEvent[]; seq: number; value: readonly CouncilEvent[] } | null = null;
   private version = 0;
   private cancelTimer: (() => void) | null = null;
   private cached: ReplaySnapshot | null = null;
@@ -140,7 +166,7 @@ export class ReplayController {
       includeTrace: this.includeTrace,
       steps: this.steps,
       cursor: this.cursor,
-      applied: eventsUpTo(this.all, this.cursor.seq),
+      applied: this.appliedNow(),
       playing: this.playing,
       speed: this.speed,
       live: this.cursor.open,
@@ -148,11 +174,21 @@ export class ReplayController {
       behind: this.behind,
       position: appliedCount(this.cursor),
       total,
+      streams: [...this.streams.values()],
       version: this.version,
     };
     this.cached = snapshot;
     return snapshot;
   };
+
+  /** The events up to the cursor. A stream of pieces changes the snapshot often, not this list. */
+  private appliedNow(): readonly CouncilEvent[] {
+    const seq = this.cursor.seq;
+    if (this.appliedCache?.all === this.all && this.appliedCache.seq === seq) return this.appliedCache.value;
+    const value = eventsUpTo(this.all, seq);
+    this.appliedCache = { all: this.all, seq, value };
+    return value;
+  }
 
   /** The session state at the cursor: the same reducer as a finished session. */
   state(): ReplayState {
@@ -195,7 +231,7 @@ export class ReplayController {
 
   private replayPending(): void {
     for (const { event } of this.pending) {
-      if (isStep(event, this.includeTrace)) this.options.stage.push(event);
+      if (reachesStage(event, this.includeTrace)) this.options.stage.push(event);
     }
   }
 
@@ -218,6 +254,7 @@ export class ReplayController {
     this.cursor = createCursor(this.steps, { at: options.at ?? "start", open: false });
     this.behind = 0;
     this.pending = [];
+    this.streams = new Map();
     this.options.stage.restore(this.stageAt(this.cursor));
     this.changed();
   }
@@ -231,6 +268,7 @@ export class ReplayController {
     this.cursor = createLiveCursor();
     this.behind = 0;
     this.pending = [];
+    this.streams = new Map();
     this.options.stage.restore(initialStage(this.options.count, this.options.rounds));
     this.changed();
   }
@@ -245,7 +283,43 @@ export class ReplayController {
     if (!this.cursor.open) return;
     this.pending.push({ key: liveKey(event), event });
     // A cursor that was stepped back keeps its place; the event is shown when it returns to the end.
-    if (isLive(this.cursor) && isStep(event, this.includeTrace)) this.options.stage.push(event);
+    if (isLive(this.cursor) && reachesStage(event, this.includeTrace)) this.options.stage.push(event);
+    if (this.track(event)) this.changed();
+  }
+
+  /** Keeps the running calls up to date from what happens now. Returns true when a stream changed. */
+  private track(event: LiveEvent): boolean {
+    const call = event.call;
+    if (call === null) return false;
+    const known = this.streams.get(call);
+    switch (event.type) {
+      case "call.started":
+        this.streams.set(call, {
+          call,
+          seat: event.seat,
+          phase: event.phase,
+          round: event.round,
+          att: event.att ?? 1,
+          text: "",
+          reasoning: "",
+          done: false,
+        });
+        return true;
+      case "call.delta": {
+        if (!known) return false;
+        const text = typeof event.data.text === "string" ? event.data.text : "";
+        const reasoning = typeof event.data.reasoning === "string" ? event.data.reasoning : "";
+        this.streams.set(call, { ...known, text: known.text + text, reasoning: known.reasoning + reasoning });
+        return true;
+      }
+      case "call.completed":
+      case "call.failed":
+        if (!known) return false;
+        this.streams.set(call, { ...known, done: true });
+        return true;
+      default:
+        return false;
+    }
   }
 
   /**
@@ -258,6 +332,8 @@ export class ReplayController {
     const index = this.pending.findIndex((item) => item.key === key);
     const already = index >= 0;
     if (already) this.pending.splice(index, 1);
+    // The log has the call now: the inspector reads it from there.
+    if ((event.type === "call.completed" || event.type === "call.failed") && event.call !== null) this.streams.delete(event.call);
     this.all = [...this.all, event];
     if (!isStep(event, this.includeTrace)) {
       this.changed();

@@ -1,9 +1,10 @@
-import type { CouncilProfile } from "@/core/config";
-import { redactText } from "@/core/redact";
-import type { ModelClient, ModelRequest, ModelResponse } from "@/core/types";
+import type { CouncilProfile, ProviderId } from "@/core/config";
+import { createStreamRedactor, redactText } from "@/core/redact";
+import type { ModelCallHooks, ModelClient, ModelRequest, ModelResponse } from "@/core/types";
 import { buildPrompt, parseReply } from "./format.ts";
-import { effectiveAuth, keyRefOf } from "./providers.ts";
-import { buildWire, readWire } from "./wire.ts";
+import { effectiveAuth, keyRefOf, PROVIDERS } from "./providers.ts";
+import { readSse } from "./sse.ts";
+import { buildWire, readReasoning, readStreamEvent, readWire } from "./wire.ts";
 
 export interface HttpModelOptions {
   profiles: readonly CouncilProfile[];
@@ -70,6 +71,64 @@ function describeHttp(status: number, body: string, secrets: readonly string[]):
   return `HTTP ${status}${snippet ? `: ${snippet}` : ""}`;
 }
 
+/** A server that cannot stream answers `stream: true` with one of these. */
+const STREAM_REFUSED: ReadonlySet<number> = new Set([400, 405, 415, 422, 501]);
+
+interface Streamed {
+  text: string;
+  reasoning: string;
+}
+
+/**
+ * Reads a streamed reply to the end. Every piece goes to `onDelta` through a stream redactor, so a
+ * key cut in two by a chunk boundary never shows, whole or in part. A stream that stops before the
+ * provider said it was done is an error, never a shorter answer.
+ */
+async function readStream(
+  provider: ProviderId,
+  body: ReadableStream<Uint8Array>,
+  signal: AbortSignal,
+  secrets: readonly string[],
+  onDelta: NonNullable<ModelCallHooks["onDelta"]>,
+): Promise<Streamed> {
+  const textGuard = createStreamRedactor(secrets);
+  const reasoningGuard = createStreamRedactor(secrets);
+  let text = "";
+  let reasoning = "";
+  let finished = false;
+  let failure: string | null = null;
+  try {
+    for await (const event of readSse(body, signal)) {
+      const step = readStreamEvent(provider, event.event, event.data);
+      if (step.error !== undefined) {
+        failure = step.error;
+        break;
+      }
+      if (step.reasoning) {
+        reasoning += step.reasoning;
+        const safe = reasoningGuard.push(step.reasoning);
+        if (safe !== "") onDelta({ reasoning: safe });
+      }
+      if (step.text) {
+        text += step.text;
+        const safe = textGuard.push(step.text);
+        if (safe !== "") onDelta({ text: safe });
+      }
+      if (step.done) finished = true;
+      if (step.last) break;
+    }
+  } finally {
+    // What was held back at the end is released scrubbed, also when the stream broke.
+    const restReasoning = reasoningGuard.flush();
+    if (restReasoning !== "") onDelta({ reasoning: restReasoning });
+    const restText = textGuard.flush();
+    if (restText !== "") onDelta({ text: restText });
+  }
+  if (failure !== null) throw new ProviderError(`The provider reported an error in the stream (${redactText(failure, secrets)})`, null);
+  if (!finished) throw new ProviderError("The stream ended before the reply was complete", null);
+  return { text, reasoning };
+}
+
 export function createHttpModel(options: HttpModelOptions): ModelClient {
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const gate = new Gate(Math.max(1, options.concurrency ?? DEFAULT_CONCURRENCY));
@@ -82,7 +141,7 @@ export function createHttpModel(options: HttpModelOptions): ModelClient {
     return profile;
   };
 
-  const send = async (request: ModelRequest): Promise<ModelResponse> => {
+  const send = async (request: ModelRequest, hooks: ModelCallHooks | undefined): Promise<ModelResponse> => {
     const profile = profileFor(request);
     const keyRef = keyRefOf(profile);
     const noKey = effectiveAuth(profile.provider, profile.auth) === "none";
@@ -96,46 +155,73 @@ export function createHttpModel(options: HttpModelOptions): ModelClient {
     if (missing !== undefined) throw new ProviderError(`No value for the ${missing} header`, null);
     const secrets = [apiKey, ...Object.values(headers), ...(options.secrets?.() ?? [])];
     const prompt = buildPrompt(request);
-    let wire: ReturnType<typeof buildWire>;
-    try {
-      wire = buildWire({
-        provider: profile.provider,
-        model: profile.model,
-        apiKey,
-        baseUrl: profile.baseUrl,
-        auth: profile.auth,
-        headers,
-        system: prompt.system,
-        user: prompt.user,
-      });
-    } catch (error) {
-      throw new ProviderError(error instanceof Error ? error.message : "Bad model profile", null);
-    }
+    const build = (stream: boolean) => {
+      try {
+        return buildWire({
+          provider: profile.provider,
+          model: profile.model,
+          apiKey,
+          baseUrl: profile.baseUrl,
+          auth: profile.auth,
+          headers,
+          system: prompt.system,
+          user: prompt.user,
+          stream,
+        });
+      } catch (error) {
+        throw new ProviderError(error instanceof Error ? error.message : "Bad model profile", null);
+      }
+    };
     const limit = profile.timeoutSec === undefined ? timeoutMs : profile.timeoutSec * 1000;
+    const timeout = AbortSignal.timeout(limit);
+    const signal = hooks?.signal ? AbortSignal.any([hooks.signal, timeout]) : timeout;
+    const onDelta = hooks?.onDelta;
+    // Gemini is called in one piece. Everyone else streams when someone is listening.
+    let streaming = onDelta !== undefined && PROVIDERS[profile.provider].family !== "gemini";
     try {
       const doFetch = options.fetch ?? globalThis.fetch.bind(globalThis);
-      const res = await doFetch(wire.url, {
-        method: "POST",
-        headers: wire.headers,
-        body: JSON.stringify(wire.body),
-        signal: AbortSignal.timeout(limit),
-      });
+      const call = (stream: boolean) => {
+        const wire = build(stream);
+        return doFetch(wire.url, {
+          method: "POST",
+          headers: wire.headers,
+          body: JSON.stringify(wire.body),
+          signal,
+        });
+      };
+      let res = await call(streaming);
+      // A server that does not know `stream` says so with a client error: ask again in one piece.
+      if (streaming && STREAM_REFUSED.has(res.status)) {
+        await res.text().catch(() => "");
+        streaming = false;
+        res = await call(false);
+      }
       if (!res.ok) {
         const body = await res.text().catch(() => "");
         throw new ProviderError(describeHttp(res.status, body, secrets), res.status);
       }
-      const text = readWire(profile.provider, await res.json());
-      return parseReply(request, text);
+      const isStream = streaming && res.body !== null && /text\/event-stream/i.test(res.headers.get("content-type") ?? "");
+      if (isStream && onDelta !== undefined && res.body !== null) {
+        const streamed = await readStream(profile.provider, res.body, signal, secrets, onDelta);
+        const reply = parseReply(request, streamed.text);
+        return streamed.reasoning === "" ? reply : { ...reply, reasoning: streamed.reasoning };
+      }
+      // Not a stream after all (the server ignored `stream`): the whole reply is in the body.
+      const raw: unknown = await res.json();
+      const reply = parseReply(request, readWire(profile.provider, raw));
+      const reasoning = readReasoning(profile.provider, raw);
+      return reasoning === "" ? reply : { ...reply, reasoning };
     } catch (error) {
       if (error instanceof ProviderError) throw error;
       if (error instanceof Error && error.name === "TimeoutError") {
         throw new ProviderError(`Timed out after ${Math.round(limit / 1000)}s`, null);
       }
+      if (hooks?.signal?.aborted) throw new ProviderError("Cancelled", null);
       const message = error instanceof Error ? error.message : String(error);
       const network = error instanceof TypeError ? "Network or CORS error" : message;
       throw new ProviderError(redactText(network, secrets), null);
     }
   };
 
-  return { complete: (request) => gate.run(() => send(request)) };
+  return { complete: (request, hooks) => gate.run(() => send(request, hooks)) };
 }
