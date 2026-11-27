@@ -26,7 +26,7 @@ import { namesFromConfig } from "@/replay/names";
 import type { ReplaySource } from "@/replay/ReplayView";
 import { useReplay } from "@/replay/useReplay";
 import { redactText } from "@/core/redact";
-import type { CouncilEvent } from "@/core/types";
+import type { CouncilEvent, LiveEvent } from "@/core/types";
 import { translate, type MessageKey } from "@/i18n";
 import { createMemoryModelsPort } from "@/models/library";
 import { loadPrefs, PREFS_KEY } from "@/prefs";
@@ -250,6 +250,10 @@ export default function App() {
     // The controller plays the event in the hall when the cursor follows the live end.
     controller.pushLive(event);
   }, [controller]);
+  // A seat that is done shows as done at once; the log only gets it when the whole phase is done.
+  const onProgress = useCallback((event: LiveEvent) => {
+    controller.pushProgress(event);
+  }, [controller]);
 
   const beginRun = (names: RunNames | null) => {
     setError(null);
@@ -268,7 +272,7 @@ export default function App() {
       beginRun(namesFromConfig(config));
       // The engine and the provider clients load when a run starts, not with the first screen.
       const { runSession } = await import("@/hall/runSession");
-      const run = await runSession({ config, question: question.trim(), vault, onEvent });
+      const run = await runSession({ config, question: question.trim(), vault, onEvent, onProgress });
       const secrets = vault.secrets();
       setRecord(redactRecord(run, secrets));
       setEngineDone(true);

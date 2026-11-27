@@ -102,6 +102,12 @@ export interface CallListItem {
   firstSeq: number;
 }
 
+/** The measured time of a finished attempt. Recordings made before it was written have none. */
+export function latencyOf(event: CouncilEvent): number | null {
+  const value = event.data.latencyMs;
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
+}
+
 function text(value: unknown): string | null {
   return typeof value === "string" ? value : null;
 }
@@ -227,7 +233,7 @@ export function buildCallView(events: readonly CouncilEvent[], call: string): Ca
           attempt.outcome = event.type === "call.completed" ? "completed" : "failed";
           attempt.chars = typeof data.chars === "number" ? data.chars : null;
           attempt.error = event.type === "call.failed" ? text(data.message) : null;
-          attempt.durationMs = Math.max(0, event.t - (started.get(event.att) ?? event.t));
+          attempt.durationMs = latencyOf(event) ?? Math.max(0, event.t - (started.get(event.att) ?? event.t));
         }
         break;
       case "call.retry":

@@ -146,3 +146,35 @@ describe("call view", () => {
     expect(buildCallView(log, "referee.2.hakem")?.repair?.promptAddition).toBeNull();
   });
 });
+
+describe("call duration", () => {
+  const base = { call: "answer.1.0", phase: "answer" as const, round: 1, seat: 0, att: 1 };
+  // What a log written before the clocks were stamped per event looks like: every event of the
+  // phase has the same `t`, so only `latencyMs` knows how long the call took.
+  const flat = [
+    makeEvent(1, "call.started", { ...base, t: 900, data: { prompt: "p", repair: false } }),
+    makeEvent(2, "call.completed", { ...base, t: 900, data: { chars: 3, latencyMs: 1500 } }),
+  ];
+
+  it("reads the measured latencyMs, not the event clock", () => {
+    const view = buildCallView(flat, "answer.1.0");
+    expect(view?.attempts[0]?.durationMs).toBe(1500);
+    expect(view?.metrics.durationMs).toBe(1500);
+  });
+
+  it("falls back to the event clock when an old record has no latencyMs", () => {
+    const old = [flat[0]!, makeEvent(2, "call.completed", { ...base, t: 1300, data: { chars: 3 } })];
+    expect(buildCallView(old, "answer.1.0")?.attempts[0]?.durationMs).toBe(400);
+  });
+
+  it("adds up the attempts of a retried call", () => {
+    const retried = [
+      makeEvent(1, "call.started", { ...base, t: 0, data: { prompt: "p", repair: false } }),
+      makeEvent(2, "call.failed", { ...base, t: 0, lvl: "error", data: { message: "x", latencyMs: 200 } }),
+      makeEvent(3, "call.retry", { ...base, t: 0, data: { next: 2 } }),
+      makeEvent(4, "call.started", { ...base, att: 2, t: 0, data: { prompt: "p", repair: false } }),
+      makeEvent(5, "call.completed", { ...base, att: 2, t: 0, data: { chars: 3, latencyMs: 700 } }),
+    ];
+    expect(buildCallView(retried, "answer.1.0")?.metrics.durationMs).toBe(900);
+  });
+});

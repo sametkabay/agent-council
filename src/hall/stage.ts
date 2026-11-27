@@ -1,5 +1,5 @@
 import type { RankedSeat } from "@/core/rank";
-import type { CouncilEvent, EventPhase } from "@/core/types";
+import type { LiveEvent, EventPhase } from "@/core/types";
 
 /**
  * What the hall shows, derived from `core` events alone. The scene never reads the engine:
@@ -166,7 +166,7 @@ function labelsOf(data: Record<string, unknown>): string[] | null {
   return labels.length > 0 ? [...labels].sort() : null;
 }
 
-function startWriting(state: StageState, event: CouncilEvent, phase: "answer" | "revise"): StageState {
+function startWriting(state: StageState, event: LiveEvent, phase: "answer" | "revise"): StageState {
   const round = event.round ?? state.round;
   const dealt = phase === "revise" ? Math.max(0, alive(state) - 1) : 0;
   let next: StageState = {
@@ -193,7 +193,7 @@ function startWriting(state: StageState, event: CouncilEvent, phase: "answer" | 
   return note(next, { kind: phase === "answer" ? "writing" : "revising", round });
 }
 
-function startReading(state: StageState, event: CouncilEvent): StageState {
+function startReading(state: StageState, event: LiveEvent): StageState {
   const round = event.round ?? state.round;
   const readers = alive(state);
   const labels = labelsOf(event.data);
@@ -215,7 +215,7 @@ function startReading(state: StageState, event: CouncilEvent): StageState {
   return note(next, { kind: "reading", round });
 }
 
-function submit(state: StageState, event: CouncilEvent): StageState {
+function submit(state: StageState, event: LiveEvent): StageState {
   if (typeof event.seat !== "number") return state;
   const kind: PaperKind =
     event.type === "answer.submitted" ? "answer" : event.type === "critique.submitted" ? "critique" : "revision";
@@ -241,7 +241,7 @@ function endPhase(state: StageState, phase: EventPhase | null): StageState {
   return note(next, { kind: "phaseDone", round: state.round });
 }
 
-function scored(state: StageState, event: CouncilEvent): StageState {
+function scored(state: StageState, event: LiveEvent): StageState {
   const table = Array.isArray(event.data.table) ? (event.data.table as RankedSeat[]) : [];
   let next: StageState = { ...state, phase: "score" };
   for (const row of table) {
@@ -250,7 +250,7 @@ function scored(state: StageState, event: CouncilEvent): StageState {
   return note(next, { kind: "scores", round: event.round ?? state.round });
 }
 
-function finalRanking(state: StageState, event: CouncilEvent): StageState {
+function finalRanking(state: StageState, event: LiveEvent): StageState {
   const ranking = Array.isArray(event.data.ranking) ? (event.data.ranking as RankedSeat[]) : [];
   const winner = typeof event.data.winnerSeat === "number" ? event.data.winnerSeat : null;
   const best = ranking.find((row) => row.seat === winner);
@@ -277,7 +277,7 @@ function finalRanking(state: StageState, event: CouncilEvent): StageState {
 }
 
 /** Applies one event. Events that do not change the hall return the same state. */
-export function reduceStage(state: StageState, event: CouncilEvent): StageState {
+export function reduceStage(state: StageState, event: LiveEvent): StageState {
   switch (event.type) {
     case "session.created": {
       const config = record(event.data.config);
@@ -349,6 +349,6 @@ export function reduceStage(state: StageState, event: CouncilEvent): StageState 
   }
 }
 
-export function reduceAll(events: readonly CouncilEvent[], count = 3): StageState {
+export function reduceAll(events: readonly LiveEvent[], count = 3): StageState {
   return events.reduce(reduceStage, initialStage(count));
 }

@@ -123,6 +123,9 @@ export interface CouncilEvent {
   data: Record<string, unknown>;
 }
 
+/** An event that happened but has no place in the log yet: no `seq`, no `parent`. */
+export type LiveEvent = Omit<CouncilEvent, "seq" | "parent">;
+
 export interface CouncilConfig {
   question: string;
   /** 2–6, default 3. */

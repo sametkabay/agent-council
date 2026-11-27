@@ -176,12 +176,14 @@ describe("protocol", () => {
         if (typeof request.seat === "number") await sleep(order(request.seat) * 4);
         return fallback.complete(request);
       }).model;
-    // latencyMs is a measured duration, so it is the one field that may differ between orders.
+    // latencyMs, ts and t are measured: they say when each call really finished, so they are the
+    // fields that may differ between orders. Everything else, including the order, may not.
     const timeless = (events: readonly CouncilEvent[]) =>
       events.map((event) => {
-        if (!("latencyMs" in event.data)) return event;
+        const { ts: _ts, t: _t, ...rest } = event;
+        if (!("latencyMs" in event.data)) return rest;
         const { latencyMs: _latency, ...data } = event.data;
-        return { ...event, data };
+        return { ...rest, data };
       });
     const forward = await runCouncil(base, delayed((seat) => seat), det());
     const backward = await runCouncil(base, delayed((seat) => 3 - seat), det());
@@ -778,10 +780,18 @@ describe("event envelope", () => {
       expect(event.v).toBe(1);
       expect(event.sid).toBe(result.sid);
       expect(event.seq).toBe(index + 1);
-      expect(event.ts).toBe(1_700_000_000_000 + 5 * (index + 1));
       expect(event.cls).toBe("core");
-      if (index > 0) expect(event.t).toBeGreaterThanOrEqual(events[index - 1]?.t ?? 0);
+      // Every event reads the clock once, when it happens: the ticks are all different.
+      expect((event.ts - 1_700_000_000_000) % 5).toBe(0);
     });
+    expect(new Set(events.map((event) => event.ts)).size).toBe(events.length);
+    // `seq` is the order of the log; `t` is when it happened. They agree inside one call.
+    const lastOfCall = new Map<string, number>();
+    for (const event of events) {
+      if (event.call === null) continue;
+      expect(event.t).toBeGreaterThanOrEqual(lastOfCall.get(event.call) ?? 0);
+      lastOfCall.set(event.call, event.t);
+    }
     expect(events[0]?.t).toBe(3);
     expect(events[0]?.ts).toBe(1_700_000_000_005);
   });
@@ -965,5 +975,85 @@ describe("onEvent", () => {
     expect(seen).toEqual(watched.events);
     expect(seen.map((event) => event.seq)).toEqual(seen.map((_, index) => index + 1));
     expect(JSON.stringify(watched.events)).toBe(JSON.stringify(plain.events));
+  });
+});
+
+describe("per-seat timing and progress", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** Seat 2 is slow (1500 ms), the others take 200 ms. The clocks are fake and advance with the timers. */
+  async function slowSeatRun(extra: Partial<RunOptions> = {}) {
+    vi.useFakeTimers({ now: 1_700_000_000_000 });
+    const mock = createMockModel(1);
+    const model: ModelClient = {
+      async complete(request) {
+        const wait = request.seat === 2 ? 1500 : 200;
+        await new Promise((resolve) => setTimeout(resolve, wait));
+        return mock.complete(request);
+      },
+    };
+    const progress: Array<{ at: number; type: string; seat: unknown; call: string | null }> = [];
+    const logged: Array<{ at: number; seq: number; type: string; seat: unknown }> = [];
+    const started = Date.now();
+    const running = runCouncil(base, model, {
+      sid: "01JD0000000000000000000TMG",
+      now: () => Date.now(),
+      monotonic: () => Date.now(),
+      onProgress: (event) => progress.push({ at: Date.now() - started, type: event.type, seat: event.seat, call: event.call }),
+      onEvent: (event) => logged.push({ at: Date.now() - started, seq: event.seq, type: event.type, seat: event.seat }),
+      ...extra,
+    });
+    await vi.runAllTimersAsync();
+    const result = await running;
+    return { result, progress, logged };
+  }
+
+  it("measures every call on its own clock, whichever seat is slow", async () => {
+    const { result } = await slowSeatRun();
+    const latency = (call: string) =>
+      result.events.find((event) => event.type === "call.completed" && event.call === call)?.data.latencyMs;
+    expect(latency("answer.1.0")).toBe(200);
+    expect(latency("answer.1.1")).toBe(200);
+    expect(latency("answer.1.2")).toBe(1500);
+  });
+
+  it("stamps ts and t when an event happened, not when its phase was written to the log", async () => {
+    const { result } = await slowSeatRun();
+    const at = (call: string, type: string) => result.events.find((event) => event.call === call && event.type === type);
+    for (const [call, wait] of [["answer.1.0", 200], ["answer.1.2", 1500]] as const) {
+      const begin = at(call, "call.started");
+      const end = at(call, "call.completed");
+      expect(end!.t - begin!.t).toBe(wait);
+      expect(end!.ts - begin!.ts).toBe(wait);
+    }
+    // The log keeps seat order even though seat 0 finished first and seat 2 last.
+    const seats = result.events.filter((event) => event.type === "answer.submitted").map((event) => event.seat);
+    expect(seats).toEqual([0, 1, 2]);
+  });
+
+  it("tells onProgress when each seat is done, before the slow seat and before the log has it", async () => {
+    const { progress, logged } = await slowSeatRun();
+    const submitted = (list: Array<{ at: number; type: string; seat: unknown }>, seat: number) =>
+      list.find((item) => item.type === "answer.submitted" && item.seat === seat)!;
+    expect(submitted(progress, 0).at).toBe(200);
+    expect(submitted(progress, 1).at).toBe(200);
+    expect(submitted(progress, 2).at).toBe(1500);
+    // The log gets the whole phase together, once the slow seat is done.
+    expect(submitted(logged, 0).at).toBe(1500);
+    expect(submitted(logged, 1).at).toBe(1500);
+  });
+
+  it("does not change the log and does not tell onProgress about phase events", async () => {
+    const plain = await slowSeatRun();
+    const watched = await slowSeatRun({ onProgress: () => undefined });
+    expect(JSON.stringify(watched.result.events)).toBe(JSON.stringify(plain.result.events));
+    expect(plain.progress.some((item) => item.type === "phase.started")).toBe(false);
+    // Every progress event reaches the log later with the same type, seat and call.
+    const keyed = (list: Array<{ type: string; seat: unknown; call: string | null }>) =>
+      list.map((item) => `${item.type}|${item.seat}|${item.call}`).sort();
+    const buffered = plain.result.events.filter((event) => event.call !== null || event.phase === "referee");
+    expect(keyed(plain.progress)).toEqual(keyed(buffered));
   });
 });

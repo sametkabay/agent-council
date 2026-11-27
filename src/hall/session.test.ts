@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 import { describe, expect, it } from "vitest";
 import { exportNdjson } from "@/core/redact";
 import type { CouncilProfileConfig } from "@/core/config";
-import type { CouncilEvent, EventType } from "@/core/types";
+import type { CouncilEvent, EventType, LiveEvent } from "@/core/types";
 import { openSessionStore, redactRecord, type SessionRecord } from "@/storage/db";
 import { createCouncilServer, type CouncilServerOptions } from "@/testing/fakeFetch";
 import { memoryStorage } from "@/testing/memoryStorage";
@@ -140,6 +140,22 @@ describe("a council over fake providers", () => {
     expect(seen.length).toBeGreaterThan(20);
     expect(seen).toEqual(seen.map((_, index) => index + 1));
   });
+
+  it("reports each seat's events through onProgress before the log has them, without a seq", async () => {
+    const order: string[] = [];
+    const server = createCouncilServer({ answer: () => "short" });
+    await runSession({
+      config: configFor("none"),
+      question: "Q?",
+      vault: vaultWith(),
+      fetch: server.fetch,
+      onProgress: (event) => order.push(`progress:${event.type}`),
+      onEvent: (event) => order.push(`log:${event.type}`),
+    });
+    expect(order.indexOf("progress:answer.submitted")).toBeGreaterThan(-1);
+    expect(order.indexOf("progress:answer.submitted")).toBeLessThan(order.indexOf("log:answer.submitted"));
+    expect(order.filter((item) => item === "progress:phase.started")).toHaveLength(0);
+  });
 });
 
 describe("answers the user opens (lazy summaries)", () => {
@@ -237,6 +253,7 @@ describe("a key never leaves the vault", () => {
   it("not in a live event, a failed call or the record, whatever the provider echoes (§8.4)", async () => {
     const vault = vaultWith(PLAIN, PREFIXED);
     const live: CouncilEvent[] = [];
+    const progress: LiveEvent[] = [];
     let n = 0;
     const server = createCouncilServer({
       answer: () => `echo ${PLAIN} ${PREFIXED}`,
@@ -251,10 +268,13 @@ describe("a key never leaves the vault", () => {
       fetch: server.fetch,
       seed: 5,
       onEvent: (event) => live.push(event),
+      onProgress: (event) => progress.push(event),
     });
+    expect(progress.some((event) => event.type === "call.failed")).toBe(true);
+    expect(progress.some((event) => event.type === "answer.submitted")).toBe(true);
     expect(types(live, "call.failed").length).toBeGreaterThan(0);
     expect(types(live, "answer.submitted").length).toBeGreaterThan(0);
-    for (const dump of [JSON.stringify(live), JSON.stringify(record)]) {
+    for (const dump of [JSON.stringify(live), JSON.stringify(progress), JSON.stringify(record)]) {
       expect(dump).not.toContain(PLAIN);
       expect(dump).not.toContain(PREFIXED);
       expect(dump).toContain("[REDACTED]");

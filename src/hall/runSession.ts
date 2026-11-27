@@ -2,7 +2,7 @@ import { CouncilError, runCouncil } from "@/core/engine";
 import { redactEvent } from "@/core/redact";
 import { toCouncilConfig, type CouncilProfileConfig } from "@/core/config";
 import { shortenWithGates, type ShortenOutcome } from "@/core/summary";
-import type { CouncilEvent, ModelClient } from "@/core/types";
+import type { CouncilEvent, LiveEvent, ModelClient } from "@/core/types";
 import { createHttpModel } from "@/providers-http";
 import { redactRecord, type SessionRecord } from "@/storage/db";
 import type { KeyVault } from "@/vault/keyVault";
@@ -15,6 +15,11 @@ export interface RunInput {
   fetch?: typeof fetch;
   seed?: number;
   onEvent?: (event: CouncilEvent) => void;
+  /**
+   * A seat's event the moment it happens, ahead of the log (which gets the seats of a phase
+   * together, in seat order). Redacted like `onEvent`; it has no `seq`.
+   */
+  onProgress?: (event: LiveEvent) => void;
 }
 
 function randomSeed(): number {
@@ -36,7 +41,7 @@ function modelFor(config: CouncilProfileConfig, vault: KeyVault, fetchImpl?: typ
 
 /**
  * Runs one council against the user's own providers. Nothing raw leaves here (analysis §8.4):
- * every live event goes through `redactEvent` before `onEvent`, and the returned record, failed
+ * every live event goes through `redactEvent` before `onEvent` and `onProgress`, and the returned record, failed
  * or not, is `redactRecord`ed with the vault's keys. `saveSession` scrubs again; that is a no-op.
  */
 export async function runSession(input: RunInput): Promise<SessionRecord> {
@@ -50,10 +55,14 @@ async function runRaw(input: RunInput): Promise<SessionRecord> {
   const councilConfig = toCouncilConfig(config, question, input.seed ?? randomSeed());
   const createdAt = Date.now();
   const onEvent = input.onEvent;
+  const onProgress = input.onProgress;
   try {
     const result = await runCouncil(councilConfig, model, {
       maxRetries: 1,
       ...(onEvent === undefined ? {} : { onEvent: (event: CouncilEvent) => onEvent(redactEvent(event, vault.secrets())) }),
+      ...(onProgress === undefined
+        ? {}
+        : { onProgress: (event: LiveEvent) => onProgress(redactEvent(event, vault.secrets())) }),
     });
     return {
       sid: result.sid,

@@ -1,7 +1,7 @@
 import { CONFIG_VERSION, parseConfig, type CouncilProfileConfig } from "@/core/config";
 import { runCouncil } from "@/core/engine";
 import { createMockModel } from "@/core/mockModel";
-import type { CouncilEvent, ModelClient } from "@/core/types";
+import type { CouncilEvent, LiveEvent, ModelClient } from "@/core/types";
 import type { Locale } from "@/i18n";
 import type { SessionRecord } from "@/storage/db";
 
@@ -64,6 +64,7 @@ export interface DemoInput {
   locale: Locale;
   seed?: number;
   onEvent?: (event: CouncilEvent) => void;
+  onProgress?: (event: LiveEvent) => void;
   /** Tests pass an instant sleep. */
   sleep?: (ms: number) => Promise<void>;
 }
@@ -85,7 +86,10 @@ export async function runDemo(input: DemoInput): Promise<SessionRecord> {
       summarizeOverChars: DEMO_SUMMARY_OVER,
     },
     model,
-    input.onEvent === undefined ? {} : { onEvent: input.onEvent },
+    {
+      ...(input.onEvent === undefined ? {} : { onEvent: input.onEvent }),
+      ...(input.onProgress === undefined ? {} : { onProgress: input.onProgress }),
+    },
   );
   return {
     sid: result.sid,

@@ -54,3 +54,28 @@ describe("call rows", () => {
     expect(previousPhaseSeq(events, 3)).toBe(0);
   });
 });
+
+describe("call row duration", () => {
+  const base = { call: "answer.1.0", phase: "answer" as const, round: 1, seat: 0, att: 1 };
+
+  it("uses latencyMs when every end event has it, even if all events share one t", () => {
+    const row = callRows([
+      makeEvent(1, "call.started", { ...base, t: 500 }),
+      makeEvent(2, "call.completed", { ...base, t: 500, data: { chars: 1, latencyMs: 1500 } }),
+    ])[0];
+    expect(row?.status).toBe("done");
+    expect(row?.durationMs).toBe(1500);
+  });
+
+  it("falls back to the t difference for an old record without latencyMs", () => {
+    const row = callRows([
+      makeEvent(1, "call.started", { ...base, t: 500 }),
+      makeEvent(2, "call.completed", { ...base, t: 900, data: { chars: 1 } }),
+    ])[0];
+    expect(row?.durationMs).toBe(400);
+  });
+
+  it("stays null while the call runs", () => {
+    expect(callRows([makeEvent(1, "call.started", { ...base })])[0]?.durationMs).toBeNull();
+  });
+});

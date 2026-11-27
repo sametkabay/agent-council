@@ -4,6 +4,7 @@ import type {
   EventLevel,
   EventPhase,
   EventType,
+  LiveEvent,
 } from "./types.ts";
 
 /** Trace events are not needed for replay. They never leave memory unless asked for. */
@@ -39,6 +40,14 @@ export interface Draft {
   att?: number;
   parent?: number;
   data: Record<string, unknown>;
+  /** When the event happened, if that is earlier than when it is appended (parallel seats). */
+  at?: Stamp;
+}
+
+/** The two clocks of one event. */
+export interface Stamp {
+  ts: number;
+  t: number;
 }
 
 export interface Clock {
@@ -84,6 +93,31 @@ export class EventLog {
     this.origin = clock.monotonic();
   }
 
+  /** Reads both clocks now. A draft carries it so `ts` and `t` say when the event happened, not when it was flushed. */
+  stamp(): Stamp {
+    return { ts: this.clock.now(), t: Math.max(0, Math.round(this.clock.monotonic() - this.origin)) };
+  }
+
+  /** The event a draft will become, minus its position in the log. */
+  preview(draft: Draft): LiveEvent {
+    const at = draft.at ?? this.stamp();
+    return {
+      v: 1,
+      sid: this.sid,
+      ts: at.ts,
+      t: at.t,
+      type: draft.type,
+      cls: classOf(draft.type),
+      lvl: levelOf(draft.type),
+      round: draft.round,
+      phase: draft.phase,
+      seat: draft.seat,
+      call: draft.call ?? null,
+      att: draft.att ?? null,
+      data: draft.data,
+    };
+  }
+
   /** Appends a buffer in order. Returns the `seq` of each draft. */
   append(drafts: readonly Draft[]): number[] {
     const seqs: number[] = [];
@@ -91,22 +125,25 @@ export class EventLog {
       const seq = this.events.length + 1;
       seqs.push(seq);
       const parent = draft.parent === undefined ? undefined : seqs[draft.parent];
+      const at = draft.at ?? this.stamp();
+      const live = this.preview({ ...draft, at });
+      // Same key order as ever: stored recordings are diffed as text.
       const event: CouncilEvent = {
         v: 1,
         sid: this.sid,
         seq,
-        ts: this.clock.now(),
-        t: Math.max(0, Math.round(this.clock.monotonic() - this.origin)),
-        type: draft.type,
-        cls: classOf(draft.type),
-        lvl: levelOf(draft.type),
-        round: draft.round,
-        phase: draft.phase,
-        seat: draft.seat,
-        call: draft.call ?? null,
-        att: draft.att ?? null,
+        ts: live.ts,
+        t: live.t,
+        type: live.type,
+        cls: live.cls,
+        lvl: live.lvl,
+        round: live.round,
+        phase: live.phase,
+        seat: live.seat,
+        call: live.call,
+        att: live.att,
         parent: parent ?? null,
-        data: draft.data,
+        data: live.data,
       };
       this.events.push(event);
       this.listener?.(event);

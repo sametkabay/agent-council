@@ -1,5 +1,5 @@
 import type { ReplayState } from "@/core/replay";
-import type { CouncilEvent } from "@/core/types";
+import type { CouncilEvent, LiveEvent } from "@/core/types";
 import { initialStage, reduceStage, type StageState } from "@/hall/stage";
 import type { StageDriver } from "@/hall/stageDriver";
 import type { Speed } from "@/hall/tokens";
@@ -65,6 +65,11 @@ export interface ReplaySnapshot {
   version: number;
 }
 
+/** Names one event of a live session without its `seq`, to match a progress event with its log entry. */
+function liveKey(event: LiveEvent): string {
+  return `${event.type}|${event.round}|${event.seat}|${event.call}|${event.att}`;
+}
+
 function stageFloor(speed: ReplaySpeed): Speed {
   return speed === "2x" ? "2x" : speed === "instant" ? "instant" : "1x";
 }
@@ -81,7 +86,7 @@ export function eventsUpTo(events: readonly CouncilEvent[], seq: number): readon
   return events.slice(0, low);
 }
 
-function isStep(event: CouncilEvent, includeTrace: boolean): boolean {
+function isStep(event: LiveEvent, includeTrace: boolean): boolean {
   return includeTrace || event.cls === "core";
 }
 
@@ -98,6 +103,12 @@ export class ReplayController {
   private playing = false;
   private speed: ReplaySpeed = "1x";
   private behind = 0;
+  /**
+   * Live events that happened but are not in the log yet, oldest first. The hall played them when
+   * they happened. A restore erases their effect, so they are played again once the cursor is back
+   * at the live end.
+   */
+  private pending: Array<{ key: string; event: LiveEvent }> = [];
   private version = 0;
   private cancelTimer: (() => void) | null = null;
   private cached: ReplaySnapshot | null = null;
@@ -170,8 +181,21 @@ export class ReplayController {
       // One step forward: the hall plays it. Beats of the step before finish at once, never queue.
       this.options.stage.flush();
       this.options.stage.push(next.events[from] as CouncilEvent);
+      if (isLive(next) && !isLive(previous)) this.replayPending();
     } else {
-      this.options.stage.restore(this.stageAt(next));
+      this.restoreStage(next);
+    }
+  }
+
+  /** Puts the hall at the cursor. At the live end it also shows what the log has not caught up with. */
+  private restoreStage(cursor: ReplayCursor): void {
+    this.options.stage.restore(this.stageAt(cursor));
+    if (isLive(cursor)) this.replayPending();
+  }
+
+  private replayPending(): void {
+    for (const { event } of this.pending) {
+      if (isStep(event, this.includeTrace)) this.options.stage.push(event);
     }
   }
 
@@ -193,6 +217,7 @@ export class ReplayController {
     this.steps = events.filter((event) => isStep(event, this.includeTrace));
     this.cursor = createCursor(this.steps, { at: options.at ?? "start", open: false });
     this.behind = 0;
+    this.pending = [];
     this.options.stage.restore(this.stageAt(this.cursor));
     this.changed();
   }
@@ -205,8 +230,22 @@ export class ReplayController {
     this.steps = [];
     this.cursor = createLiveCursor();
     this.behind = 0;
+    this.pending = [];
     this.options.stage.restore(initialStage(this.options.count, this.options.rounds));
     this.changed();
+  }
+
+  /**
+   * An event that just happened but is not in the log yet (the engine writes parallel seats to the
+   * log together, once all of them are done). The hall plays it now, so a seat that finished shows
+   * as finished while the others still work. The log and the cursor do not see it: the same event
+   * arrives later through `pushLive`, which then leaves the hall alone.
+   */
+  pushProgress(event: LiveEvent): void {
+    if (!this.cursor.open) return;
+    this.pending.push({ key: liveKey(event), event });
+    // A cursor that was stepped back keeps its place; the event is shown when it returns to the end.
+    if (isLive(this.cursor) && isStep(event, this.includeTrace)) this.options.stage.push(event);
   }
 
   /**
@@ -215,6 +254,10 @@ export class ReplayController {
    */
   pushLive(event: CouncilEvent): void {
     const following = isLive(this.cursor);
+    const key = liveKey(event);
+    const index = this.pending.findIndex((item) => item.key === key);
+    const already = index >= 0;
+    if (already) this.pending.splice(index, 1);
     this.all = [...this.all, event];
     if (!isStep(event, this.includeTrace)) {
       this.changed();
@@ -223,7 +266,8 @@ export class ReplayController {
     this.steps = [...this.steps, event];
     this.cursor = append(this.cursor, event);
     if (following) {
-      this.options.stage.push(event);
+      // The hall already played it when it happened.
+      if (!already) this.options.stage.push(event);
     } else {
       this.behind += 1;
     }
@@ -272,7 +316,7 @@ export class ReplayController {
     this.steps = this.all.filter((event) => isStep(event, include));
     const seq = this.cursor.seq;
     this.cursor = seekTo({ events: this.steps, seq, open: this.cursor.open }, seq);
-    this.options.stage.restore(this.stageAt(this.cursor));
+    this.restoreStage(this.cursor);
     this.changed();
   }
 
