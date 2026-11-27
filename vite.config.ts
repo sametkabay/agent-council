@@ -19,5 +19,9 @@ export default defineConfig(({ command }) => {
     server: {
       port: 5175,
     },
+    // Tailscale preview: `npm run build && npm run preview` answers to the Mac mini's host names.
+    preview: {
+      allowedHosts: ["sk-mac-mini", "sk-mac-mini.local"],
+    },
   };
 });

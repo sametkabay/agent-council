@@ -1,19 +1,6 @@
 /** Motion tokens for the hall (design note §3). Durations are for the 1× speed. */
 
-export const ease = {
-  /** Arrival: slows down to a stop. */
-  out: [0.22, 1, 0.36, 1],
-  /** Soft at both ends. */
-  inOut: [0.65, 0, 0.35, 1],
-  /** Speeds up before a strike. */
-  in: [0.5, 0, 0.75, 0],
-} as const;
-
-export const spring = {
-  snap: { type: "spring", stiffness: 420, damping: 32, mass: 0.8 },
-  layout: { type: "spring", stiffness: 300, damping: 32 },
-  settle: { type: "spring", stiffness: 260, damping: 28 },
-} as const;
+export { ease, spring } from "@/ui/motion";
 
 /** Playback speed of the beat queue. */
 export type Speed = "1x" | "2x" | "instant";

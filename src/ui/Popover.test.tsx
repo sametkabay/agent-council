@@ -1,0 +1,79 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { useState } from "react";
+import { afterEach, describe, expect, it } from "vitest";
+import { Button } from "./Button.tsx";
+import { Popover } from "./Popover.tsx";
+
+afterEach(cleanup);
+
+function Harness() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Popover open={open} onOpenChange={setOpen} label="How it works" trigger={<Button>Help</Button>}>
+        <p>Three steps</p>
+        <button>Inside</button>
+      </Popover>
+      <p>outside</p>
+    </>
+  );
+}
+
+const trigger = () => screen.getByRole("button", { name: "Help" });
+
+describe("Popover", () => {
+  it("is closed and describes its trigger", () => {
+    render(<Harness />);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(trigger().getAttribute("aria-expanded")).toBe("false");
+    expect(trigger().getAttribute("aria-haspopup")).toBe("dialog");
+  });
+
+  it("opens on click, names itself, takes focus and is controlled by the trigger", () => {
+    render(<Harness />);
+    fireEvent.click(trigger());
+    const panel = screen.getByRole("dialog", { name: "How it works" });
+    expect(panel.textContent).toContain("Three steps");
+    expect(trigger().getAttribute("aria-expanded")).toBe("true");
+    expect(trigger().getAttribute("aria-controls")).toBe(panel.id);
+    expect(document.activeElement).toBe(panel);
+    fireEvent.click(trigger());
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("Esc closes it and gives the focus back to the trigger", () => {
+    render(<Harness />);
+    fireEvent.click(trigger());
+    fireEvent.keyDown(screen.getByRole("button", { name: "Inside" }), { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(trigger());
+  });
+
+  it("a press outside closes it without moving focus", () => {
+    render(<Harness />);
+    fireEvent.click(trigger());
+    fireEvent.pointerDown(screen.getByText("outside"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).not.toBe(trigger());
+  });
+
+  it("a press inside does not close it", () => {
+    render(<Harness />);
+    fireEvent.click(trigger());
+    fireEvent.pointerDown(screen.getByText("Three steps"));
+    expect(screen.queryByRole("dialog")).not.toBeNull();
+  });
+
+  it("closes when the page scrolls behind it or the window resizes, but not when its own content scrolls", () => {
+    render(<Harness />);
+    fireEvent.click(trigger());
+    fireEvent.scroll(screen.getByRole("dialog"));
+    expect(screen.queryByRole("dialog")).not.toBeNull();
+    fireEvent.scroll(document);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(trigger());
+    fireEvent(window, new Event("resize"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});

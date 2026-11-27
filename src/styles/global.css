@@ -1,68 +1,78 @@
+/*
+ * Page base. Element rules use `:where()` so they carry no specificity: every class in
+ * `ui.css` (and the older hall and inspector styles) wins over them without a reset.
+ */
 :root {
-  font-family: "Iowan Old Style", Palatino, Georgia, serif;
+  font-family: var(--font-body);
+  font-size: 100%;
   background: var(--c-bg);
-  color: var(--c-ink);
+  color: var(--c-text);
+  -webkit-text-size-adjust: 100%;
 }
 
 * { box-sizing: border-box; }
 
 body {
   margin: 0;
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  font-variant-numeric: tabular-nums;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
 }
+
+/* A modal dialog is open: the page behind it does not scroll. */
+body:has(dialog[open]) { overflow: hidden; }
+
+:where(:focus-visible) {
+  outline: 2px solid var(--c-focus);
+  outline-offset: 2px;
+}
+
+:where(a) { color: var(--c-accent-text); }
 
 .app {
   min-height: 100vh;
-  padding: 1.5rem;
+  min-height: 100dvh;
   background: var(--c-bg);
-  color: var(--c-ink);
+  color: var(--c-text);
 }
 
-.topbar, .controls, .panel {
+.app > main {
+  padding: var(--sp-6) var(--sp-4);
+}
+
+@media (min-width: 640px) {
+  .app > main { padding-inline: var(--sp-6); }
+}
+
+.panel {
   max-width: 52rem;
   margin: 0 auto 1rem;
 }
 
-.app[data-screen="setup"] .topbar,
-.app[data-screen="running"] .topbar,
-.app[data-screen="replay"] .topbar { max-width: 1320px; }
+.panel.winner { background: var(--c-surface); border-color: var(--c-border-strong); }
 
-.panel.winner { background: var(--c-paper); border-color: var(--c-line); }
+:where(h1, h2) { font-weight: 600; letter-spacing: -0.01em; }
 
-.topbar {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 1rem;
-  align-items: end;
-}
+:where(h1) { margin: 0.2rem 0 0; }
 
-.eyebrow {
-  margin: 0;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  font-size: 0.75rem;
-  font-family: ui-sans-serif, system-ui, sans-serif;
-}
-
-h1, h2 { font-weight: 600; }
-
-h1 { margin: 0.2rem 0 0; }
-
-.controls { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0; }
-
-button {
+:where(button) {
   font: inherit;
-  border: 1px solid currentColor;
-  background: transparent;
+  border: 1px solid var(--c-border-strong);
+  background: var(--c-surface-2);
   color: inherit;
-  border-radius: 999px;
+  border-radius: var(--r-md);
   padding: 0.35rem 0.8rem;
   cursor: pointer;
 }
 
+:where(button:hover:not(:disabled)) { background: var(--c-surface-3); }
+
 .panel {
-  border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
-  border-radius: 0.9rem;
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-lg);
+  background: var(--c-surface);
   padding: 1rem 1.1rem;
 }
 
@@ -75,24 +85,24 @@ button {
 /* Setup, result, history */
 .panel h2 { margin-top: 0; }
 
-label { display: grid; gap: 0.25rem; font-family: ui-sans-serif, system-ui, sans-serif; font-size: 0.9rem; }
+label { display: grid; gap: 0.25rem; font-size: 0.9rem; }
 label.block { margin-bottom: 0.75rem; }
 label.check { display: flex; align-items: center; gap: 0.4rem; }
 
-input, select, textarea {
+:where(input, select, textarea) {
   font: inherit;
   color: inherit;
-  background: color-mix(in srgb, currentColor 6%, transparent);
-  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
-  border-radius: 0.5rem;
+  background: var(--c-surface-2);
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--r-sm);
   padding: 0.4rem 0.55rem;
 }
 
 textarea { width: 100%; resize: vertical; }
 
 fieldset {
-  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
-  border-radius: 0.7rem;
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-md);
   margin: 0 0 0.75rem;
   padding: 0.6rem 0.8rem 0.8rem;
 }
@@ -102,23 +112,22 @@ fieldset {
 .key-row { grid-template-columns: 1fr auto auto; align-items: end; }
 .key-warning { grid-column: 1 / -1; margin: 0; }
 .seat-row { border: 0; padding: 0; }
-.seat-row legend { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 0.85rem; padding: 0; margin-bottom: 0.3rem; }
+.seat-row legend { font-size: 0.85rem; padding: 0; margin-bottom: 0.3rem; }
 
-button.primary { background: #8b5a3c; color: #fffaf3; border-color: #8b5a3c; }
+button.primary { background: var(--c-accent); color: var(--c-on-accent); border-color: var(--c-accent); }
+button.primary:hover:not(:disabled) { background: var(--c-accent-hover); }
 button:disabled { opacity: 0.45; cursor: not-allowed; }
 
-.issues { color: #b3402a; font-family: ui-sans-serif, system-ui, sans-serif; font-size: 0.9rem; }
-.app[data-theme="dark"] .issues { color: #f0a090; }
+.issues { color: var(--c-danger); font-size: 0.9rem; }
 
 .notice {
-  border-left: 0.3rem solid #b3402a;
+  border-left: 0.3rem solid var(--c-danger);
   padding: 0.5rem 0.8rem;
-  background: color-mix(in srgb, #b3402a 10%, transparent);
+  background: var(--c-danger-soft);
 }
 
 .badge {
   display: inline-block;
-  font-family: ui-sans-serif, system-ui, sans-serif;
   font-size: 0.72rem;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -127,7 +136,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   padding: 0.1rem 0.55rem;
 }
 
-.meta { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 0.85rem; opacity: 0.8; }
+.meta { font-size: 0.85rem; opacity: 0.8; }
 .question { font-style: italic; margin: 0; }
 
 .result, .history { max-width: 52rem; margin: 0 auto; padding: 0; list-style: none; }
@@ -135,7 +144,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .history li > div { flex: 1; min-width: 0; }
 
 details.other, details.full-text { margin: 0.5rem 0; }
-details summary { cursor: pointer; font-family: ui-sans-serif, system-ui, sans-serif; }
+details summary { cursor: pointer; }
 
 .markdown { overflow-wrap: anywhere; }
 .markdown pre { overflow-x: auto; padding: 0.6rem; background: color-mix(in srgb, currentColor 8%, transparent); border-radius: 0.5rem; }

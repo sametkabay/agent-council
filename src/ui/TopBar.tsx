@@ -1,0 +1,58 @@
+import { History, Plus, Settings2 } from "lucide-react";
+import { Button, IconButton } from "./Button.tsx";
+import { LogoMark } from "./LogoMark.tsx";
+import { Tooltip } from "./Tooltip.tsx";
+import type { MessageKey } from "@/i18n";
+
+type Translate = (key: MessageKey) => string;
+
+/**
+ * The 56 px glass bar (ui-ux-v2 §2.2): logo, History, Settings, New session. Language and theme
+ * live in Settings → General, not here.
+ */
+export function TopBar({
+  t,
+  onHome,
+  onNew,
+  onHistory,
+  onSettings,
+  busy,
+}: {
+  t: Translate;
+  onHome: () => void;
+  onNew: () => void;
+  onHistory: () => void;
+  onSettings: () => void;
+  /** A session is running: History and New session wait. */
+  busy: boolean;
+}) {
+  return (
+    <header className="topbar glass">
+      <button type="button" className="topbar__logo" aria-label={t("navHome")} onClick={onHome}>
+        <LogoMark />
+        <span className="topbar__name">{t("title")}</span>
+      </button>
+      <div className="topbar__actions">
+        <IconButton label={t("navHistory")} icon={<History size={20} strokeWidth={1.75} />} disabled={busy} onClick={onHistory} />
+        <IconButton
+          label={t("settings")}
+          icon={<Settings2 size={20} strokeWidth={1.75} />}
+          aria-keyshortcuts="Control+, Meta+,"
+          tooltipAlign="end"
+          onClick={onSettings}
+        />
+        {busy ? (
+          <Tooltip label={t("navBusy")} align="end">
+            <Button className="topbar__new" variant="primary" icon={<Plus size={18} strokeWidth={1.75} />} disabled>
+              {t("navNew")}
+            </Button>
+          </Tooltip>
+        ) : (
+          <Button className="topbar__new" variant="primary" icon={<Plus size={18} strokeWidth={1.75} />} onClick={onNew}>
+            {t("navNew")}
+          </Button>
+        )}
+      </div>
+    </header>
+  );
+}
