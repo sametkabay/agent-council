@@ -3,6 +3,7 @@ import type { CouncilEvent } from "@/core/types";
 import { ARC_BELOW_PX, type HallLayout } from "./geometry";
 import { initialStage, type StageState } from "./stage";
 import { createStageDriver, type StageView } from "./stageDriver";
+import { isReducedMotion, useReducedMotion } from "@/ui/reducedMotion";
 import type { Speed } from "./tokens";
 
 export interface UseStage {
@@ -36,19 +37,9 @@ class MotionFlag {
   }
 }
 
-/** Follows `prefers-reduced-motion` without pulling the animation library into the app shell. */
+/** Follows `prefers-reduced-motion` and the "Reduce" pick in Settings, without the animation library. */
 export function usePrefersReducedMotion(): boolean {
-  const query = "(prefers-reduced-motion: reduce)";
-  const [reduced, setReduced] = useState(() => globalThis.matchMedia?.(query).matches ?? false);
-  useEffect(() => {
-    const media = globalThis.matchMedia?.(query);
-    if (!media) return;
-    const update = () => setReduced(media.matches);
-    update();
-    media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
-  }, []);
-  return reduced;
+  return useReducedMotion();
 }
 
 /** Owns the beat queue. The engine pushes events; the hall plays them at its own pace. */
@@ -64,7 +55,7 @@ export function useStage(count: number, rounds?: number): UseStage {
       createStageDriver({
         count,
         ...(rounds === undefined ? {} : { rounds }),
-        reduced: () => motion.isOff() || (globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false),
+        reduced: () => motion.isOff() || isReducedMotion(),
         now: () => performance.now(),
         schedule: (run, ms) => {
           const id = setTimeout(run, ms);

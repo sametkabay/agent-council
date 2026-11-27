@@ -162,14 +162,21 @@ describe("history list and app shell", () => {
     expect(html).toContain("başarısız");
   });
 
-  it("the app opens on the setup screen with the theme switch and both languages", () => {
+  it("the app opens on the setup screen; language and theme live in Settings, not in the top bar", () => {
     vi.stubGlobal("localStorage", memoryStorage());
     vi.stubGlobal("sessionStorage", memoryStorage());
     const html = renderToStaticMarkup(createElement(App));
     expect(html).toContain("Session setup");
-    expect(html).toContain('data-theme="dark"');
-    expect(html).toContain(">TR<");
-    expect(html).toContain(">Light<");
-    expect(html).toContain("History");
+    const bar = html.slice(html.indexOf("<header"), html.indexOf("</header>"));
+    expect(bar).toContain('aria-label="History"');
+    expect(bar).toContain('aria-label="Settings"');
+    expect(bar).toContain("New session");
+    expect(bar).not.toContain(">TR<");
+    expect(bar).not.toContain(">EN<");
+    expect(bar).not.toContain(">Light<");
+    expect(bar).not.toContain(">Dark<");
+    // Both now sit in the Settings dialog, in General.
+    expect(html).toContain('aria-label="Language"');
+    expect(html).toContain('aria-label="Theme"');
   });
 });

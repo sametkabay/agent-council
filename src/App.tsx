@@ -21,8 +21,8 @@ import type { ReplaySource } from "@/replay/ReplayView";
 import { useReplay } from "@/replay/useReplay";
 import { redactText } from "@/core/redact";
 import type { CouncilEvent } from "@/core/types";
-import { translate, type Locale, type MessageKey } from "@/i18n";
-import { loadPrefs, savePrefs, type Theme } from "@/prefs";
+import { translate, type MessageKey } from "@/i18n";
+import { SettingsDialog } from "@/settings/SettingsDialog";
 import {
   openSessionStore,
   redactRecord,
@@ -32,13 +32,19 @@ import {
   type SessionStore,
 } from "@/storage/db";
 import { createBrowserVault } from "@/vault/keyVault";
+import { ToastProvider } from "@/ui/Toast";
+import { TopBar } from "@/ui/TopBar";
+import { useHashRoute } from "@/ui/useHashRoute";
+import { usePrefs } from "@/ui/usePrefs";
+import { useSettingsShortcut } from "@/ui/useSettingsShortcut";
 
 type View = "setup" | "running" | "result" | "history" | "replay";
 
 export default function App() {
-  const initial = useMemo(() => loadPrefs(globalThis.localStorage, globalThis.navigator.language), []);
-  const [locale, setLocale] = useState<Locale>(initial.locale);
-  const [theme, setTheme] = useState<Theme>(initial.theme);
+  const { prefs, update: updatePrefs, theme } = usePrefs();
+  const { locale } = prefs;
+  const { route, openSettings, selectSettingsTab, closeOverlay } = useHashRoute();
+  useSettingsShortcut(() => openSettings());
   const [view, setView] = useState<View>("setup");
   const [draft, setDraft] = useState<SetupDraft>(createInitialSetup);
   const [question, setQuestion] = useState("");
@@ -57,12 +63,6 @@ export default function App() {
   const vault = useMemo(() => createBrowserVault(), []);
   const storeRef = useRef<SessionStore | null>(null);
   const t = (key: MessageKey, vars?: Record<string, string | number>) => translate(locale, key, vars);
-
-  useEffect(() => {
-    savePrefs(globalThis.localStorage, { locale, theme });
-    document.documentElement.dataset.theme = theme;
-    document.documentElement.lang = locale;
-  }, [locale, theme]);
 
   // The setup screen shows the empty hall with as many seats as the form asks for.
   useEffect(() => {
@@ -254,122 +254,119 @@ export default function App() {
   );
 
   return (
-    <div className="app" data-theme={theme} data-screen={screen}>
-      <header className="topbar">
-        <div>
-          <p className="eyebrow">{t("eyebrow")}</p>
-          <h1>{t("title")}</h1>
-        </div>
-        <div className="controls">
-          <button type="button" onClick={() => setView("setup")} disabled={screen === "running"}>
-            {t("navNew")}
-          </button>
-          <button
-            type="button"
-            disabled={screen === "running"}
-            onClick={() => {
-              void refreshHistory();
-              setView("history");
-            }}
-          >
-            {t("navHistory")}
-          </button>
-          <button type="button" onClick={() => setLocale(locale === "en" ? "tr" : "en")}>
-            {locale === "en" ? "TR" : "EN"}
-          </button>
-          <button type="button" onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>
-            {theme === "dark" ? t("light") : t("dark")}
-          </button>
-        </div>
-      </header>
-      <main>
-        {error ? (
-          <p className="panel notice" role="alert">
-            {error}
-          </p>
-        ) : null}
-        {screen === "setup" ? (
-          <>
+    <ToastProvider closeLabel={t("toastClose")}>
+      <div className="app" data-screen={screen}>
+        <TopBar
+          t={t}
+          busy={screen === "running"}
+          onHome={() => {
+            if (screen !== "running") setView("setup");
+          }}
+          onNew={() => setView("setup")}
+          onHistory={() => {
+            void refreshHistory();
+            setView("history");
+          }}
+          onSettings={() => openSettings()}
+        />
+        <main>
+          {error ? (
+            <p className="panel notice" role="alert">
+              {error}
+            </p>
+          ) : null}
+          {screen === "setup" ? (
+            <>
+              <Suspense fallback={loading}>
+                <LazyCouncilHall
+                  stage={stage}
+                  locale={locale}
+                  seatNames={seatNames}
+                  refereeName={refereeName}
+                  refereePending={draft.referee.mode === "unset"}
+                />
+              </Suspense>
+              <section className="panel demo">
+                <p className="note">{t("demoHelp")}</p>
+                <div className="demo-actions">
+                  <button type="button" onClick={playDemo}>
+                    {t("demoStart")}
+                  </button>
+                  <button type="button" onClick={openDemoReplay}>
+                    {t("io_demoReplay")}
+                  </button>
+                  <ImportButton t={t} onFile={importFile} />
+                </div>
+                <p className="note">{t("io_demoReplayHelp")}</p>
+              </section>
+              <SetupForm
+                locale={locale}
+                draft={draft}
+                onDraft={setDraft}
+                question={question}
+                onQuestion={setQuestion}
+                vault={vault}
+                issues={issues}
+                onKeysChanged={() => setKeysTick((tick) => tick + 1)}
+                onStart={start}
+              />
+            </>
+          ) : null}
+          {screen === "running" || screen === "replay" ? (
             <Suspense fallback={loading}>
-              <LazyCouncilHall
+              <LazyReplayView
+                controller={controller}
+                snapshot={snapshot}
                 stage={stage}
                 locale={locale}
-                seatNames={seatNames}
-                refereeName={refereeName}
-                refereePending={draft.referee.mode === "unset"}
+                seatNames={screen === "replay" ? replayNames.seats : seatNames}
+                refereeName={screen === "replay" ? replayNames.referee : refereeName}
+                source={screen === "replay" ? source : null}
+                {...(screen === "replay" ? { onExit: () => setView("setup") } : {})}
+                onImportFile={importFile}
+                importError={null}
+                secrets={() => vault.secrets()}
+                {...(screen === "replay" && replayConfig !== undefined ? { config: replayConfig } : {})}
+                onDemoReplay={openDemoReplay}
+                demo={screen === "replay" ? source?.kind === "demo" : inDemo}
               />
             </Suspense>
-            <section className="panel demo">
-              <p className="note">{t("demoHelp")}</p>
-              <div className="demo-actions">
-                <button type="button" onClick={playDemo}>
-                  {t("demoStart")}
-                </button>
-                <button type="button" onClick={openDemoReplay}>
-                  {t("io_demoReplay")}
-                </button>
-                <ImportButton t={t} onFile={importFile} />
-              </div>
-              <p className="note">{t("io_demoReplayHelp")}</p>
-            </section>
-            <SetupForm
-              locale={locale}
-              draft={draft}
-              onDraft={setDraft}
-              question={question}
-              onQuestion={setQuestion}
-              vault={vault}
-              issues={issues}
-              onKeysChanged={() => setKeysTick((tick) => tick + 1)}
-              onStart={start}
-            />
-          </>
-        ) : null}
-        {screen === "running" || screen === "replay" ? (
-          <Suspense fallback={loading}>
-            <LazyReplayView
-              controller={controller}
-              snapshot={snapshot}
-              stage={stage}
-              locale={locale}
-              seatNames={screen === "replay" ? replayNames.seats : seatNames}
-              refereeName={screen === "replay" ? replayNames.referee : refereeName}
-              source={screen === "replay" ? source : null}
-              {...(screen === "replay" ? { onExit: () => setView("setup") } : {})}
-              onImportFile={importFile}
-              importError={null}
-              secrets={() => vault.secrets()}
-              {...(screen === "replay" && replayConfig !== undefined ? { config: replayConfig } : {})}
-              onDemoReplay={openDemoReplay}
-              demo={screen === "replay" ? source?.kind === "demo" : inDemo}
-            />
-          </Suspense>
-        ) : null}
-        {screen === "result" && record && view_ ? (
-          <Suspense fallback={loading}>
-            <LazyResultScreen
-              locale={locale}
-              view={view_}
-              record={record}
-              onSummarize={summarize}
-              onNew={() => setView("setup")}
-              onInspect={() =>
-                demo
-                  ? openReplay(
-                      record.events,
-                      { kind: "demo" },
-                      { seats: DEMO_NAMES.slice(0, draft.agentCount), referee: DEMO_REFEREE },
-                    )
-                  : openReplay(record.events, { kind: "history" }, namesFromConfig(record.config), record.config)
-              }
-              onExport={() => exportRecord(record)}
-            />
-          </Suspense>
-        ) : null}
-        {screen === "history" ? (
-          <HistoryList locale={locale} items={history} onOpen={openSession} onDelete={deleteSession} onReplay={replaySaved} />
-        ) : null}
-      </main>
-    </div>
+          ) : null}
+          {screen === "result" && record && view_ ? (
+            <Suspense fallback={loading}>
+              <LazyResultScreen
+                locale={locale}
+                view={view_}
+                record={record}
+                onSummarize={summarize}
+                onNew={() => setView("setup")}
+                onInspect={() =>
+                  demo
+                    ? openReplay(
+                        record.events,
+                        { kind: "demo" },
+                        { seats: DEMO_NAMES.slice(0, draft.agentCount), referee: DEMO_REFEREE },
+                      )
+                    : openReplay(record.events, { kind: "history" }, namesFromConfig(record.config), record.config)
+                }
+                onExport={() => exportRecord(record)}
+              />
+            </Suspense>
+          ) : null}
+          {screen === "history" ? (
+            <HistoryList locale={locale} items={history} onOpen={openSession} onDelete={deleteSession} onReplay={replaySaved} />
+          ) : null}
+        </main>
+        <SettingsDialog
+          t={t}
+          open={route.settings !== null}
+          tab={route.settings?.tab ?? "general"}
+          onTab={selectSettingsTab}
+          onClose={closeOverlay}
+          prefs={prefs}
+          onPrefs={updatePrefs}
+        />
+      </div>
+    </ToastProvider>
   );
 }

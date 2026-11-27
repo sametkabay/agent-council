@@ -1,0 +1,205 @@
+// @vitest-environment jsdom
+import "fake-indexeddb/auto";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DARK_QUERY, PREFS_KEY } from "@/prefs";
+import { installDialogPolyfill, installMatchMedia, type MediaController } from "@/testing/domHelpers";
+import App from "./App";
+
+vi.mock("@/hall/CouncilHall", () => ({ CouncilHall: () => <div data-testid="hall" /> }));
+
+const root = document.documentElement;
+let media: MediaController;
+
+beforeEach(() => {
+  installDialogPolyfill();
+  media = installMatchMedia({ "(min-width: 1024px)": true });
+  localStorage.clear();
+  sessionStorage.clear();
+  history.replaceState(null, "", "/");
+  for (const attribute of ["data-theme", "data-theme-pref", "data-motion"]) root.removeAttribute(attribute);
+  vi.stubGlobal("fetch", () => Promise.reject(new Error("no network in the shell tests")));
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+const dialog = () => document.querySelector("dialog.settings") as HTMLDialogElement;
+const openSettings = () => fireEvent.click(screen.getByRole("button", { name: /^(Settings|Ayarlar)$/ }));
+const inDialog = () => within(dialog());
+
+describe("top bar", () => {
+  it("has the logo, History, Settings and New session, and no language or theme buttons", async () => {
+    render(<App />);
+    const bar = within(document.querySelector("header.topbar") as HTMLElement);
+    expect(bar.getByRole("button", { name: "Agent Council, home" })).toBeTruthy();
+    expect(bar.getByRole("button", { name: "History" })).toBeTruthy();
+    expect(bar.getByRole("button", { name: "Settings" })).toBeTruthy();
+    expect(bar.getByRole("button", { name: "New session" })).toBeTruthy();
+    for (const name of ["TR", "EN", "Light", "Dark", "Aydınlık", "Koyu"]) expect(bar.queryByRole("button", { name })).toBeNull();
+  });
+
+  it("New session and the logo return to the setup screen from History", async () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "History" }));
+    expect(await screen.findByText("Saved sessions")).toBeTruthy();
+    expect(screen.queryByText("Session setup")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "New session" }));
+    expect(await screen.findByText("Session setup")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "History" }));
+    fireEvent.click(screen.getByRole("button", { name: "Agent Council, home" }));
+    expect(await screen.findByText("Session setup")).toBeTruthy();
+  });
+});
+
+describe("Settings dialog", () => {
+  it("is closed at first and opens from the top bar button with the address updated", () => {
+    render(<App />);
+    expect(dialog().open).toBe(false);
+    openSettings();
+    expect(dialog().open).toBe(true);
+    expect(location.hash).toBe("#settings/general");
+    expect(inDialog().getByRole("tab", { name: "General" }).getAttribute("aria-selected")).toBe("true");
+    expect(document.activeElement).toBe(inDialog().getByRole("tab", { name: "General" }));
+  });
+
+  it("opens with Ctrl+, from anywhere", () => {
+    render(<App />);
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: ",", ctrlKey: true, cancelable: true }));
+    });
+    expect(dialog().open).toBe(true);
+  });
+
+  it("a deep link opens it on that tab, and closing keeps the page", async () => {
+    history.replaceState(null, "", "/#settings/models");
+    render(<App />);
+    await waitFor(() => expect(dialog().open).toBe(true));
+    expect(inDialog().getByRole("tab", { name: "Models" }).getAttribute("aria-selected")).toBe("true");
+    fireEvent.click(inDialog().getByRole("button", { name: "Close settings" }));
+    await waitFor(() => expect(dialog().open).toBe(false));
+    expect(location.hash).toBe("");
+  });
+
+  it("#settings/general opens General", async () => {
+    history.replaceState(null, "", "/#settings/general");
+    render(<App />);
+    await waitFor(() => expect(dialog().open).toBe(true));
+    expect(inDialog().getByRole("radiogroup", { name: "Language" })).toBeTruthy();
+  });
+
+  it("Esc closes it, and the back button of a phone closes it too", async () => {
+    render(<App />);
+    openSettings();
+    act(() => {
+      dialog().dispatchEvent(new Event("cancel", { cancelable: true }));
+    });
+    await waitFor(() => expect(dialog().open).toBe(false));
+    expect(location.hash).toBe("");
+
+    openSettings();
+    expect(dialog().open).toBe(true);
+    act(() => history.back());
+    await waitFor(() => expect(dialog().open).toBe(false));
+  });
+
+  it("gives focus back to the button that opened it", async () => {
+    render(<App />);
+    const opener = screen.getByRole("button", { name: "Settings" });
+    opener.focus();
+    fireEvent.click(opener);
+    fireEvent.click(inDialog().getByRole("button", { name: "Close settings" }));
+    await waitFor(() => expect(dialog().open).toBe(false));
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it("the tabs follow the arrow keys, wrap, and write their name in the address", () => {
+    render(<App />);
+    openSettings();
+    const tab = (name: string) => inDialog().getByRole("tab", { name });
+    fireEvent.keyDown(tab("General"), { key: "ArrowDown" });
+    expect(tab("Models").getAttribute("aria-selected")).toBe("true");
+    expect(location.hash).toBe("#settings/models");
+    fireEvent.keyDown(tab("Models"), { key: "End" });
+    expect(tab("About").getAttribute("aria-selected")).toBe("true");
+    fireEvent.keyDown(tab("About"), { key: "ArrowRight" });
+    expect(tab("General").getAttribute("aria-selected")).toBe("true");
+    expect(location.hash).toBe("#settings/general");
+  });
+
+  it("the tabs sit at the side from 1024 px and along the top below", () => {
+    const wide = render(<App />);
+    openSettings();
+    expect(inDialog().getByRole("tablist").getAttribute("aria-orientation")).toBe("vertical");
+    wide.unmount();
+    history.replaceState(null, "", "/");
+    media.set("(min-width: 1024px)", false);
+    render(<App />);
+    openSettings();
+    expect(inDialog().getByRole("tablist").getAttribute("aria-orientation")).toBe("horizontal");
+  });
+});
+
+describe("Settings → General", () => {
+  it("language applies at once to the whole app and survives a reload", () => {
+    const first = render(<App />);
+    openSettings();
+    fireEvent.click(inDialog().getByRole("radio", { name: "Türkçe" }));
+    expect(root.lang).toBe("tr");
+    expect(screen.getByRole("button", { name: "Yeni oturum" })).toBeTruthy();
+    expect(inDialog().getByRole("tab", { name: "Genel" })).toBeTruthy();
+    expect(JSON.parse(localStorage.getItem(PREFS_KEY) ?? "null").locale).toBe("tr");
+    first.unmount();
+
+    render(<App />);
+    expect(root.lang).toBe("tr");
+    expect(screen.getByRole("button", { name: "Yeni oturum" })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "Türkçe" }).getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("theme: dark, light and system apply at once and survive a reload", () => {
+    const first = render(<App />);
+    openSettings();
+    fireEvent.click(inDialog().getByRole("radio", { name: "Dark" }));
+    expect(root.dataset.theme).toBe("dark");
+    fireEvent.click(inDialog().getByRole("radio", { name: "Light" }));
+    expect(root.dataset.theme).toBe("light");
+    expect(JSON.parse(localStorage.getItem(PREFS_KEY) ?? "null").theme).toBe("light");
+    first.unmount();
+
+    render(<App />);
+    expect(root.dataset.theme).toBe("light");
+    expect(screen.getByRole("radio", { name: "Light" }).getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("with Theme = System the page follows the OS without a reload", () => {
+    media.set(DARK_QUERY, false);
+    render(<App />);
+    expect(root.dataset.themePref).toBe("system");
+    expect(root.dataset.theme).toBe("light");
+    act(() => media.set(DARK_QUERY, true));
+    expect(root.dataset.theme).toBe("dark");
+    act(() => media.set(DARK_QUERY, false));
+    expect(root.dataset.theme).toBe("light");
+    openSettings();
+    const theme = within(inDialog().getByRole("radiogroup", { name: "Theme" }));
+    expect(theme.getByRole("radio", { name: "System" }).getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("motion and shortcuts are saved with the rest", () => {
+    render(<App />);
+    openSettings();
+    fireEvent.click(inDialog().getByRole("radio", { name: "Reduce" }));
+    expect(root.dataset.motion).toBe("reduce");
+    fireEvent.click(inDialog().getByRole("switch", { name: "Keyboard shortcuts" }));
+    expect(JSON.parse(localStorage.getItem(PREFS_KEY) ?? "null")).toMatchObject({ motion: "reduce", shortcuts: false });
+  });
+
+  it("Models, Data and About say they are coming", () => {
+    render(<App />);
+    openSettings();
+    fireEvent.click(inDialog().getByRole("tab", { name: "About" }));
+    expect(inDialog().getAllByText("Coming soon").length).toBeGreaterThan(0);
+  });
+});

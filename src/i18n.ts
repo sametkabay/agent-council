@@ -1,12 +1,10 @@
 import { inspectorEn, inspectorTr } from "./i18nInspector";
+import { shellEn, shellTr } from "./i18nShell";
 
 export type Locale = "en" | "tr";
 
 const en = {
-  eyebrow: "Open source · no hosted backend",
   title: "Agent Council",
-  light: "Light",
-  dark: "Dark",
   hall: "The council's round table.",
   inspector: "Inspector",
 
@@ -131,16 +129,14 @@ const en = {
   demoHelp: "A mock model plays a full session in this tab. No keys, no network.",
   demoBadge: "Demo",
   ...inspectorEn,
+  ...shellEn,
 } as const;
 
 export type MessageKey = keyof typeof en;
 type Messages = Record<MessageKey, string>;
 
 const tr: Messages = {
-  eyebrow: "Açık kaynak · barındırılan backend yok",
   title: "Ajan Kurulu",
-  light: "Aydınlık",
-  dark: "Koyu",
   hall: "Kurulun yuvarlak masası.",
   inspector: "Denetçi",
 
@@ -265,6 +261,7 @@ const tr: Messages = {
   demoHelp: "Sahte bir model bu sekmede tam bir oturumu oynatır. Anahtar yok, ağ yok.",
   demoBadge: "Demo",
   ...inspectorTr,
+  ...shellTr,
 };
 
 export const messages: Record<Locale, Messages> = { en, tr };

@@ -28,6 +28,10 @@ export default defineConfig({
         "src/hall/glyphs.tsx",
         "src/i18n.ts",
         "src/prefs.ts",
+        // UI v2 (WP1): primitives, the Settings dialog, and the contrast maths behind tokens.css.
+        "src/ui/**/*.{ts,tsx}",
+        "src/settings/*.tsx",
+        "src/styles/contrast.ts",
       ],
       // `useStage.ts` is the thin React/matchMedia glue around the (tested) driver; the inspector
       // and replay hooks are the same kind of glue and run inside the component tests.

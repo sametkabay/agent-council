@@ -1,96 +1,243 @@
 /*
- * Theme tokens (M2 hall design). Light is candle-lit cream and wood, dark is the night council
- * room with brass accents. `index.html` sets `data-theme` before the first paint, and `App`
- * keeps it in sync, so there is no flash and no media-query copy of the dark values.
- * Contrast pairs were measured against WCAG 2.2 AA when the palette was chosen.
+ * Design tokens v2, "calm glass" (ui-ux-v2 §7). Neutral graphite or white ground, one accent,
+ * agent colours only where they stand for an agent. The script in `index.html` sets `data-theme`
+ * (always "light" or "dark", already resolved from the "system" pick) before the first paint, and
+ * `App` keeps it in sync, so there is no flash and no media-query copy of the dark values.
+ *
+ * CONTRAST RECORD (WCAG 2.2, measured with the same formula as `src/styles/tokens.test.ts`, which
+ * parses this file and fails the build when a pair falls below its floor). Text pairs need 4.5:1,
+ * large text, graphics and the focus ring 3:1. Soft tints are alpha-composited over the surface.
+ *
+ *   pair                                   light    dark
+ *   --c-text on --c-bg                     17.4:1   16.7:1
+ *   --c-text on --c-surface                18.6:1   15.7:1
+ *   --c-text on --c-surface-3              15.0:1   13.2:1
+ *   --c-text-muted on --c-surface          7.9:1    7.7:1
+ *   --c-text-muted on --c-surface-3        6.4:1    6.5:1
+ *   --c-text-subtle on --c-surface         5.4:1    5.3:1
+ *   --c-text-subtle on --c-surface-2       4.7:1    4.9:1
+ *   --c-on-accent on --c-accent            5.3:1    5.3:1
+ *   --c-on-accent on --c-accent-hover      6.4:1    4.6:1
+ *   --c-accent-text on --c-surface         6.6:1    7.6:1
+ *   --c-accent-text on --c-accent-soft     5.7:1    6.0:1
+ *   --c-success on --c-success-soft        4.6:1    7.4:1
+ *   --c-warning on --c-warning-soft        4.6:1    8.0:1
+ *   --c-danger on --c-danger-soft          4.7:1    6.3:1
+ *   --c-info on --c-info-soft              4.9:1    6.7:1
+ *   --c-focus on --c-bg (ring, 3:1)        6.2:1    8.1:1
+ *   --c-focus on --c-surface (ring, 3:1)   6.7:1    7.6:1
+ *   --c-agent-1..6 on --c-surface (3:1)    4.2:1    7.5:1 (lowest of the six)
+ *
+ * Agent colours carry a glyph next to them. Used as text they would need 4.5:1; on the light
+ * theme text uses --c-text with a coloured glyph instead.
  */
+
 :root,
 html[data-theme="light"] {
   color-scheme: light;
-  --c-bg: #f4efe6;
-  --c-surface: #fffaf0;
-  --c-raised: #ffffff;
-  --c-paper: #fffdf7;
-  --c-table: #e3d6bf;
-  --c-table-rim: #c9bba2;
-  --c-seat-bg: #fffaf0;
-  --c-ink: #2a241d;
-  --c-ink-soft: #5a5248;
-  --c-line: #7d6d55;
-  --c-line-soft: #c9bba2;
-  --c-accent: #7a4a1c;
+
+  --c-bg: #f6f7fb;
+  --c-surface: #ffffff;
+  --c-surface-2: #eef0f6;
+  --c-surface-3: #e4e7ef;
+  --glass-bg: rgba(255, 255, 255, 0.68);
+  --glass-border: rgba(15, 18, 30, 0.08);
+  --c-border: rgba(15, 18, 30, 0.1);
+  --c-border-strong: rgba(15, 18, 30, 0.18);
+
+  --c-text: #0e1220;
+  --c-text-muted: #4a5163;
+  --c-text-subtle: #626a7d;
+
+  --c-accent: #6250f0;
+  --c-accent-hover: #5443e0;
+  --c-accent-text: #5240e0;
+  --c-accent-soft: rgba(98, 80, 240, 0.1);
   --c-on-accent: #ffffff;
-  --c-focus: #1f4fd1;
-  --c-ok: #2f6b2f;
-  --c-warn: #8a5a00;
-  --c-neutral: #5a5248;
-  --c-error: #a12d1f;
-  --c-agent-1: #b83a26;
-  --c-agent-2: #0b7a75;
-  --c-agent-3: #4a4fbf;
-  --c-agent-4: #8a6100;
-  --c-agent-5: #a3307a;
-  --c-agent-6: #3f7a21;
-  --c-scrim: rgba(42, 36, 29, 0.35);
-  --shadow-1: 0 6px 18px rgba(60, 45, 30, 0.14);
-  --shadow-2: 0 18px 48px rgba(60, 45, 30, 0.22);
-  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-display: ui-serif, "Iowan Old Style", Georgia, serif;
+  --c-focus: #4f3fe0;
+
+  --c-success: #1e7b45;
+  --c-warning: #94600a;
+  --c-danger: #c2321f;
+  --c-info: #1f63c7;
+  --c-success-soft: rgba(30, 123, 69, 0.1);
+  --c-warning-soft: rgba(148, 96, 10, 0.1);
+  --c-danger-soft: rgba(194, 50, 31, 0.1);
+  --c-info-soft: rgba(31, 99, 199, 0.1);
+
+  --c-diff-del: rgba(194, 50, 31, 0.12);
+  --c-diff-add: rgba(98, 80, 240, 0.12);
+  --c-scrim: rgba(14, 18, 32, 0.32);
+
+  --c-agent-1: #d9480f;
+  --c-agent-2: #0c8599;
+  --c-agent-3: #5f3dc4;
+  --c-agent-4: #a16207;
+  --c-agent-5: #c2255c;
+  --c-agent-6: #2b8a3e;
+
+  --shadow-1: 0 1px 2px rgba(14, 18, 32, 0.06), 0 1px 1px rgba(14, 18, 32, 0.04);
+  --shadow-2: 0 8px 24px -6px rgba(14, 18, 32, 0.12), 0 2px 6px rgba(14, 18, 32, 0.06);
+  --shadow-3: 0 24px 64px -12px rgba(14, 18, 32, 0.22);
+  --glass-shine: rgba(255, 255, 255, 0.06);
 }
 
 html[data-theme="dark"] {
   color-scheme: dark;
-  --c-bg: #12151d;
-  --c-surface: #1c2130;
-  --c-raised: #252b3d;
-  --c-paper: #2a3042;
-  --c-table: #262c3e;
-  --c-table-rim: #3a4256;
-  --c-seat-bg: #1c2130;
-  --c-ink: #ece8de;
-  --c-ink-soft: #aaa498;
-  --c-line: #7480a0;
-  --c-line-soft: #3a4256;
-  --c-accent: #e0b36a;
-  --c-on-accent: #12151d;
-  --c-focus: #8fb4ff;
-  --c-ok: #7fd48a;
-  --c-warn: #f2b84b;
-  --c-neutral: #aaa498;
-  --c-error: #ff8f7d;
-  --c-agent-1: #ff8a73;
-  --c-agent-2: #4fd1c5;
-  --c-agent-3: #a5aaff;
-  --c-agent-4: #f2c14e;
-  --c-agent-5: #f08ccc;
-  --c-agent-6: #8fd16a;
-  --c-scrim: rgba(0, 0, 0, 0.55);
-  --shadow-1: 0 6px 18px rgba(0, 0, 0, 0.45);
-  --shadow-2: 0 18px 48px rgba(0, 0, 0, 0.6);
+
+  --c-bg: #0b0d12;
+  --c-surface: #12151c;
+  --c-surface-2: #181c25;
+  --c-surface-3: #20252f;
+  --glass-bg: rgba(20, 23, 31, 0.62);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --c-border: rgba(255, 255, 255, 0.09);
+  --c-border-strong: rgba(255, 255, 255, 0.16);
+
+  --c-text: #eceef3;
+  --c-text-muted: #a3a9b7;
+  --c-text-subtle: #848b9c;
+
+  --c-accent: #6250f0;
+  --c-accent-hover: #6d5cf8;
+  --c-accent-text: #a89bff;
+  --c-accent-soft: rgba(168, 155, 255, 0.14);
+  --c-on-accent: #ffffff;
+  --c-focus: #a89bff;
+
+  --c-success: #5bd38a;
+  --c-warning: #f5be5b;
+  --c-danger: #ff8a7a;
+  --c-info: #7db7ff;
+  --c-success-soft: rgba(91, 211, 138, 0.14);
+  --c-warning-soft: rgba(245, 190, 91, 0.14);
+  --c-danger-soft: rgba(255, 138, 122, 0.14);
+  --c-info-soft: rgba(125, 183, 255, 0.14);
+
+  --c-diff-del: rgba(255, 138, 122, 0.16);
+  --c-diff-add: rgba(168, 155, 255, 0.18);
+  --c-scrim: rgba(0, 0, 0, 0.56);
+
+  --c-agent-1: #ff8f5a;
+  --c-agent-2: #3bc9db;
+  --c-agent-3: #b197fc;
+  --c-agent-4: #fcc419;
+  --c-agent-5: #f783ac;
+  --c-agent-6: #69db7c;
+
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4), 0 1px 1px rgba(0, 0, 0, 0.3);
+  --shadow-2: 0 8px 24px -6px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.4);
+  --shadow-3: 0 24px 64px -12px rgba(0, 0, 0, 0.6);
+  --glass-shine: rgba(255, 255, 255, 0.06);
 }
 
-/* M3 inspector tokens (design note §7). Contrast pairs were measured against WCAG 2.2 AA. */
-:root,
-html[data-theme="light"] {
-  --c-diff-add: #dcebd5;
-  --c-diff-del: #f5d9d1;
-  --c-diff-add-ink: #1d5a1d;
-  --c-diff-del-ink: #8a2418;
-  --c-hit-bg: #ffe08a;
-  --c-redact-bg: #efe2c4;
-  --c-row-hover: #f3ead8;
-  --c-row-current: #efe2c4;
-  --c-future-bg: #ebe3d2;
+/* Type, space, radius, size and motion do not change with the theme. */
+:root {
+  --font-body: "Inter Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  --fs-display: 2.5rem;
+  --lh-display: 2.75rem;
+  --fs-h1: 1.75rem;
+  --lh-h1: 2.125rem;
+  --fs-h2: 1.25rem;
+  --lh-h2: 1.75rem;
+  --fs-h3: 1rem;
+  --lh-h3: 1.5rem;
+  --fs-body-lg: 1.125rem;
+  --lh-body-lg: 1.75rem;
+  --fs-body: 0.9375rem;
+  --lh-body: 1.5rem;
+  --fs-sm: 0.8125rem;
+  --lh-sm: 1.25rem;
+  --fs-xs: 0.75rem;
+  --lh-xs: 1rem;
+  --fs-mono: 0.8125rem;
+
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+  --sp-10: 40px;
+  --sp-12: 48px;
+  --sp-16: 64px;
+
+  --r-xs: 6px;
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 16px;
+  --r-xl: 24px;
+  --r-full: 999px;
+
+  --ctl-sm: 32px;
+  --ctl-md: 40px;
+  --ctl-lg: 48px;
+  --bar-h: 56px;
+  --ring: 0 0 0 2px var(--c-bg), 0 0 0 4px var(--c-focus);
+
+  --dur-instant: 80ms;
+  --dur-fast: 140ms;
+  --dur-base: 220ms;
+  --dur-slow: 360ms;
+  /* Sliding indicators (tabs, segmented). Zero in reduced motion: they jump. */
+  --dur-move: 220ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.5, 0, 0.75, 0);
+  --ease-emph: cubic-bezier(0.2, 0, 0, 1);
+  /* Offsets that motion uses. Reduced motion zeroes them, so only opacity changes (below). */
+  --shift: 8px;
+  --scale-from: 0.97;
 }
 
-html[data-theme="dark"] {
-  --c-diff-add: #25402e;
-  --c-diff-del: #4a2b2b;
-  --c-diff-add-ink: #9be3a5;
-  --c-diff-del-ink: #ffb0a2;
-  --c-hit-bg: #6b5200;
-  --c-redact-bg: #2f3752;
-  --c-row-hover: #252b3d;
-  --c-row-current: #2f3752;
-  --c-future-bg: #181c27;
+/*
+ * Reduced motion: the OS asks for it, or the user picked "Reduce" in Settings (`data-motion`).
+ * No offsets and no scaling; opacity still fades, for `--dur-fast`.
+ */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --shift: 0px;
+    --scale-from: 1;
+    --dur-base: var(--dur-fast);
+    --dur-slow: var(--dur-fast);
+    --dur-move: 0ms;
+  }
+}
+
+html[data-motion="reduce"] {
+  --shift: 0px;
+  --scale-from: 1;
+  --dur-base: var(--dur-fast);
+  --dur-slow: var(--dur-fast);
+  --dur-move: 0ms;
+}
+
+/*
+ * Old token names, kept as aliases for one release while the hall, inspector and replay are
+ * re-skinned (WP4 to WP6). New code uses the names above; WP6 deletes this block.
+ */
+:root {
+  --c-raised: var(--c-surface);
+  --c-paper: var(--c-surface);
+  --c-table: var(--c-surface-2);
+  --c-table-rim: var(--c-border-strong);
+  --c-seat-bg: var(--c-surface);
+  --c-ink: var(--c-text);
+  --c-ink-soft: var(--c-text-muted);
+  --c-line: var(--c-text-subtle);
+  --c-line-soft: var(--c-border);
+  --c-ok: var(--c-success);
+  --c-warn: var(--c-warning);
+  --c-neutral: var(--c-text-muted);
+  --c-error: var(--c-danger);
+  --c-diff-add-ink: var(--c-accent-text);
+  --c-diff-del-ink: var(--c-danger);
+  --c-hit-bg: var(--c-warning-soft);
+  --c-redact-bg: var(--c-surface-3);
+  --c-row-hover: var(--c-surface-2);
+  --c-row-current: var(--c-surface-3);
+  --c-future-bg: var(--c-surface-2);
+  --font-display: var(--font-body);
 }
