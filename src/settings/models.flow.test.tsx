@@ -9,7 +9,7 @@ import { installDialogPolyfill, installMatchMedia } from "@/testing/domHelpers";
 import { createFakeFetch, type FakeCall, type FakeReply } from "@/testing/fakeFetch";
 import { createMockModel } from "@/core/mockModel";
 import { runCouncil } from "@/core/engine";
-import { createInitialSetup, draftToConfig } from "@/hall/setup";
+import { testConfig } from "@/testing/testConfig";
 import App from "@/App";
 
 vi.mock("@/hall/CouncilHall", () => ({ CouncilHall: () => <div data-testid="hall" /> }));
@@ -648,9 +648,6 @@ describe("Data tab", () => {
   });
 
   it("deletes the history after a question", async () => {
-    const draft = createInitialSetup();
-    draft.seats = draft.seats.map(() => ({ provider: "openai", model: "m" }));
-    draft.referee = { mode: "none" };
     const result = await runCouncil({ question: "Q?", seed: 1, hakemProfileId: null }, createMockModel(1), { sid: "S1" });
     const store = await openSessionStore();
     await store.saveSession(
@@ -660,7 +657,7 @@ describe("Data tab", () => {
         question: "Q?",
         status: "completed",
         winnerSeat: result.winnerSeat,
-        config: draftToConfig(draft, { lang: "en", theme: "dark" }),
+        config: testConfig(),
         events: result.events,
         lazy: {},
       },

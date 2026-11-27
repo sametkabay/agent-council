@@ -2,6 +2,13 @@
 
 export { ease, spring } from "@/ui/motion";
 
+/**
+ * How long a beat is held, as a multiple of its design length (ui-ux-v2 §6.4). A live session plays
+ * a little slower than the design speed so the stage stays readable; a replay plays at it. The
+ * queue rules below (`FAST_ABOVE`, `INSTANT_ABOVE`) are untouched: the engine is never kept waiting.
+ */
+export const PACE = { live: 1.25, replay: 1 } as const;
+
 /** Playback speed of the beat queue. */
 export type Speed = "1x" | "2x" | "instant";
 

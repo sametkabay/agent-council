@@ -19,6 +19,8 @@ export interface DriverOptions {
   onView: (view: StageView) => void;
   /** Called once the session ended and everything it drew has played. */
   onSettled?: () => void;
+  /** Multiplier on every hold (`PACE`). Defaults to 1. */
+  pace?: number;
 }
 
 export interface StageDriver {
@@ -33,6 +35,8 @@ export interface StageDriver {
   restore(next: StageState): void;
   /** The speed never drops below `floor` (replay speed 2× / instant). `1x` is no floor. */
   setFloor(floor: Speed): void;
+  /** Stretches the holds of the beats that follow (`PACE.live` for a live session, 1 for a replay). */
+  setPace(pace: number): void;
   /** A beat is playing or waiting. */
   busy(): boolean;
   view(): StageView;
@@ -53,6 +57,7 @@ export function createStageDriver(options: DriverOptions): StageDriver {
   let calmSince: number | null = null;
   let settled = false;
   let floor: Speed = "1x";
+  let pace = options.pace ?? 1;
 
   const alive = () => state.seats.filter((seat) => !seat.failed).length;
 
@@ -104,7 +109,7 @@ export function createStageDriver(options: DriverOptions): StageDriver {
         state = reduceStage(state, event);
       }
       publish();
-      const hold = holdMs(taken.group.beat, speed, options.reduced());
+      const hold = holdMs(taken.group.beat, speed, options.reduced(), pace);
       if (hold > 0) {
         cancel = options.schedule(pump, hold);
         return;
@@ -147,6 +152,9 @@ export function createStageDriver(options: DriverOptions): StageDriver {
     setFloor(next) {
       floor = next;
       if (speedRank(speed) < speedRank(floor)) speed = floor;
+    },
+    setPace(next) {
+      pace = next;
     },
     busy: () => cancel !== null || queue.length > 0,
     reset(count, rounds) {

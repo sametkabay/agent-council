@@ -37,11 +37,6 @@
   .rv-grid { grid-template-columns: minmax(0, 880px) 460px; justify-content: center; gap: 24px; }
 }
 
-.hs-shell[data-bare="true"] { grid-template-columns: minmax(0, 1fr); }
-@media (min-width: 1024px) {
-  .hs-shell[data-bare="true"] { grid-template-columns: minmax(0, 1fr); }
-}
-
 .app[data-screen="running"] .topbar,
 .app[data-screen="replay"] .topbar { max-width: 1320px; }
 .demo-actions, .result-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.5rem 0; }

@@ -479,20 +479,14 @@ html[data-motion="reduce"] .topbar__new[data-halo="true"] { animation: none; }
 
 @media (min-width: 640px) { .home-ready { padding-inline: var(--sp-6); } }
 
-.home-ready .hs { max-width: none; margin: 0 0 var(--sp-4); }
+.home-ready .cs { margin: 0 0 var(--sp-4); }
+.home-ready .composer { margin: 0 0 var(--sp-4); }
 .home-ready .panel { max-width: none; }
-.home-ready .hs-stage { max-width: none; margin-bottom: var(--sp-4); }
 
 .app > main[data-home] > .notice { max-width: 52rem; margin: var(--sp-4) auto 0; }
 
-/* Without the side panel the hall is a single column. */
-.hs-shell[data-bare="true"] { grid-template-columns: minmax(0, 1fr); }
-
-/* Stands where a seat card will be while the hall's chunk loads. */
-.hs-card--skeleton { height: 58px; }
-
 /* "New session" while the question field is on screen: it shows where it is, for 400 ms. */
-.setup[data-pulse] #setup-question {
+.composer[data-pulse] #setup-question {
   box-shadow: 0 0 0 4px var(--c-accent-soft);
   border-color: var(--c-accent);
   transition: box-shadow var(--dur-fast) var(--ease-out);

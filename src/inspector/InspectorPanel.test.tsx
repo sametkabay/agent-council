@@ -103,3 +103,26 @@ describe("InspectorPanel", () => {
     expect(screen.getByRole("switch", { name: /Follow/ }).getAttribute("aria-checked")).toBe("true");
   });
 });
+
+describe("InspectorPanel seat filter", () => {
+  const panel = (seatFilter: { seat: number; nonce: number } | null, seq = 50) => (
+    <InspectorPanel events={upTo(seq)} seatNames={["Ada", "Bo", "Cy"]} locale="en" started onFilterLog={() => {}} seatFilter={seatFilter} />
+  );
+
+  it("a seat asked for from the stage narrows the list to its calls and shows its latest", () => {
+    const { rerender } = render(panel(null));
+    const before = screen.getAllByRole("option").length;
+    rerender(panel({ seat: 1, nonce: 1 }));
+    const options = screen.getAllByRole("option");
+    expect(options.length).toBeLessThan(before);
+    for (const option of options) expect(option.textContent).toContain("S2");
+    expect(screen.getByRole("option", { selected: true }).textContent).toContain("S2");
+  });
+
+  it("the same seat asked for again counts again, once the filter was changed by hand", () => {
+    const { rerender } = render(panel({ seat: 0, nonce: 1 }));
+    fireEvent.click(within(screen.getByRole("radiogroup", { name: "Seat" })).getByRole("radio", { name: /All/ }));
+    rerender(panel({ seat: 0, nonce: 2 }));
+    for (const option of screen.getAllByRole("option")) expect(option.textContent).toContain("S1");
+  });
+});

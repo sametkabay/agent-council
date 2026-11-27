@@ -3,21 +3,25 @@ import { HomeAmbient } from "@/demo/ambient/HomeAmbient";
 import { resolveHomeMode, useAmbientExit } from "@/demo/ambient/homeMode";
 import { DEMO_NAMES, DEMO_REFEREE, runDemo } from "@/hall/demo";
 import { useStage } from "@/hall/useStage";
-import { HallSkeleton } from "@/hall/HallSkeleton";
 import { HistoryList } from "@/hall/HistoryList";
-import { LazyCouncilHall, LazyReplayView, LazyResultScreen } from "@/hall/lazyScreens";
-import { SetupForm } from "@/hall/SetupForm";
+import { LazyReplayView, LazyResultScreen } from "@/hall/lazyScreens";
+import { preloadResultScreen } from "@/hall/preloadResult";
 import { buildResultView } from "@/hall/resultView";
 import { runSession, summarizeAnswer } from "@/hall/runSession";
 import {
-  configToDraft,
   createInitialSetup,
   draftToConfig,
+  fromComposerRecord,
+  toComposerRecord,
   validateSetup,
+  withSeat,
   type SetupDraft,
+  type SetupIssue,
 } from "@/hall/setup";
+import { HomeReady } from "@/home/HomeReady";
+import { ShortcutsDialog } from "@/home/ShortcutsDialog";
+import { KeyPromptDialog } from "@/models/KeyPromptDialog";
 import { loadDemoRecording, recordedNames } from "@/replay/demoPlayer";
-import { ImportButton } from "@/replay/ImportButton";
 import { buildExport, downloadText, exportFileName, metaFromEvents, readImportFile } from "@/replay/io";
 import { namesFromConfig } from "@/replay/names";
 import type { ReplaySource } from "@/replay/ReplayView";
@@ -44,8 +48,16 @@ import { TopBar } from "@/ui/TopBar";
 import { useHashRoute } from "@/ui/useHashRoute";
 import { usePrefs } from "@/ui/usePrefs";
 import { useSettingsShortcut } from "@/ui/useSettingsShortcut";
+import { useSingleKeyShortcuts } from "@/ui/useShortcuts";
 
 type View = "setup" | "running" | "result" | "history" | "replay";
+type KeyIssue = Extract<SetupIssue, { code: "key_missing" }>;
+
+/** Names a run was started with, kept so the stage does not rename its seats when the library changes. */
+interface RunNames {
+  seats: string[];
+  referee: string | null;
+}
 
 export default function App() {
   const { prefs, update: updatePrefs, theme } = usePrefs();
@@ -56,7 +68,15 @@ export default function App() {
   const [view, setView] = useState<View>("setup");
   const [draft, setDraft] = useState<SetupDraft>(createInitialSetup);
   const [question, setQuestion] = useState("");
-  const [, setKeysTick] = useState(0);
+  const [keysTick, setKeysTick] = useState(0);
+  const [restored, setRestored] = useState({ seats: false, referee: false });
+  const [keyPrompt, setKeyPrompt] = useState<KeyIssue | null>(null);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [runNames, setRunNames] = useState<RunNames | null>(null);
+  /** The seat that asked for "Add a new model…", and the models that were there when it did. */
+  const pendingSeat = useRef<{ seat: number; known: ReadonlySet<string> } | null>(null);
+  /** The composer record has been read; writing it earlier would overwrite the last visit. */
+  const composerLoaded = useRef(false);
   const [record, setRecord] = useState<SessionRecord | null>(null);
   const [history, setHistory] = useState<SessionListItem[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -134,8 +154,12 @@ export default function App() {
         storeRef.current = store;
         // Once per database; a failure leaves it unmarked, so the next load tries again.
         await store.migrateLegacyConfig().catch(() => []);
-        const saved = await store.loadConfig();
-        if (saved && live) setDraft(configToDraft(saved));
+        const saved = await store.loadComposer().catch(() => null);
+        if (saved && live) {
+          setDraft(fromComposerRecord(saved));
+          setRestored({ seats: saved.seatModelIds.some((id) => id !== null), referee: saved.referee !== "unset" });
+        }
+        composerLoaded.current = true;
         if (live) setStore(store);
       })
       .catch(() => {
@@ -157,7 +181,41 @@ export default function App() {
     if (store) setHistory(await store.listSessions());
   }, []);
 
-  const issues = validateSetup(draft, (provider) => vault.has(provider));
+  // The composer's own record: agents, rounds, seats and referee, never the question or a key.
+  useEffect(() => {
+    if (!composerLoaded.current || store === null) return;
+    void store.saveComposer(toComposerRecord(draft)).catch(() => undefined);
+  }, [draft, store]);
+
+  /** Changing a field ends its "last choice" label. */
+  const changeDraft = (next: SetupDraft) => {
+    setRestored((was) => ({
+      seats: was.seats && next.seatModelIds === draft.seatModelIds && next.agentCount === draft.agentCount,
+      referee: was.referee && next.referee === draft.referee,
+    }));
+    setDraft(next);
+  };
+
+  const issues = useMemo(
+    () => validateSetup(draft, { question, models: library.models, hasKey: (keyRef) => vault.has(keyRef) }),
+    // `keysTick` stands for "a key changed in the vault".
+    // oxlint-disable-next-line react/exhaustive-deps
+    [draft, question, library.models, vault, keysTick],
+  );
+
+  // A model saved from "Add a new model…" goes to the seat that asked for it.
+  useEffect(() => {
+    const pending = pendingSeat.current;
+    if (!pending) return;
+    const added = library.models.find((model) => !pending.known.has(model.id));
+    if (!added) return;
+    pendingSeat.current = null;
+    setDraft((current) => withSeat(current, pending.seat, added.id));
+    setRestored((was) => ({ ...was, seats: false }));
+  }, [library.models]);
+  useEffect(() => {
+    if (route.settings === null) pendingSeat.current = null;
+  }, [route.settings]);
 
   const scrub = (message: string) => redactText(message, vault.secrets());
 
@@ -166,8 +224,10 @@ export default function App() {
     controller.pushLive(event);
   }, [controller]);
 
-  const beginRun = (isDemo: boolean) => {
+  const beginRun = (isDemo: boolean, names: RunNames | null) => {
     setError(null);
+    setRunNames(names);
+    preloadResultScreen();
     setDemo(isDemo);
     setEngineDone(false);
     resetStage(draft.agentCount, draft.rounds);
@@ -177,7 +237,7 @@ export default function App() {
   };
 
   const playDemo = async () => {
-    beginRun(true);
+    beginRun(true, null);
     try {
       const run = await runDemo({
         agentCount: draft.agentCount,
@@ -195,9 +255,8 @@ export default function App() {
 
   const start = async () => {
     try {
-      const config = draftToConfig(draft, { lang: locale, theme });
-      beginRun(false);
-      await storeRef.current?.saveConfig(config).catch(() => setError(t("storageError")));
+      const config = draftToConfig(draft, library.models, { lang: locale, theme });
+      beginRun(false, namesFromConfig(config));
       const run = await runSession({ config, question: question.trim(), vault, onEvent });
       const secrets = vault.secrets();
       setRecord(redactRecord(run, secrets));
@@ -321,14 +380,12 @@ export default function App() {
   // The engine never waits for the hall. The result opens once both have finished.
   const screen: View = view === "running" && engineDone && settled ? "result" : view;
   const inDemo = demo && view !== "setup";
-  const seatNames = inDemo
-    ? DEMO_NAMES.slice(0, draft.agentCount)
-    : draft.seats.slice(0, draft.agentCount).map((seat) => seat.model);
-  const refereeName = inDemo
-    ? DEMO_REFEREE
-    : draft.referee.mode === "model" && draft.referee.model.trim() !== ""
-      ? draft.referee.model.trim()
-      : null;
+  // The composer's choices as names for the preview; a running session keeps the names it started with.
+  const labelOf = (id: string | null) => library.models.find((model) => model.id === id)?.label ?? "";
+  const draftSeatNames = draft.seatModelIds.slice(0, draft.agentCount).map(labelOf);
+  const draftReferee = draft.referee === "unset" || draft.referee === "none" ? null : labelOf(draft.referee) || null;
+  const seatNames = inDemo ? DEMO_NAMES.slice(0, draft.agentCount) : view === "setup" || !runNames ? draftSeatNames : runNames.seats;
+  const refereeName = inDemo ? DEMO_REFEREE : view === "setup" || !runNames ? draftReferee : runNames.referee;
   const view_ = record ? buildResultView(record.events) : null;
 
   /** "New session" (§3.3): to Models with no model, to the question with one, home from a result or replay. */
@@ -347,6 +404,25 @@ export default function App() {
     setView("setup");
     focusAfterSettings.current = true;
   };
+  useSingleKeyShortcuts(prefs.shortcuts, {
+    focus: () => {
+      if (screen === "setup" && homeMode === "ready") focusComposer();
+    },
+    new: newSession,
+    history: () => {
+      void refreshHistory();
+      setView("history");
+    },
+    help: () => setHelpOpen(true),
+  });
+
+  const startNow = () => {
+    void start();
+  };
+  const keyIssueModels = keyPrompt ? library.models.filter((model) => keyPrompt.modelIds.includes(model.id)) : [];
+  const startsAfterKey =
+    keyPrompt !== null &&
+    issues.every((issue) => issue.code === "key_missing" && issue.keyRef === keyPrompt.keyRef);
   const ambientHome = screen === "setup" && (homeMode === "ambient" || homeMode === "ambient-once" || exit.leaving);
   const loading = (
     <p className="panel note" role="status">
@@ -390,42 +466,34 @@ export default function App() {
           ) : null}
           {screen === "setup" && homeMode === "loading" ? <div className="home-loading" aria-busy="true" /> : null}
           {screen === "setup" && homeMode === "ready" ? (
-            <div className="home-ready" data-entering={exit.leaving ? "true" : undefined}>
-              <Suspense fallback={<HallSkeleton count={draft.agentCount} />}>
-                <LazyCouncilHall
-                  stage={stage}
-                  locale={locale}
-                  seatNames={seatNames}
-                  refereeName={refereeName}
-                  refereePending={draft.referee.mode === "unset"}
-                  bare
-                />
-              </Suspense>
-              <section className="panel demo">
-                <p className="note">{t("demoHelp")}</p>
-                <div className="demo-actions">
-                  <button type="button" onClick={playDemo}>
-                    {t("demoStart")}
-                  </button>
-                  <button type="button" onClick={openDemoReplay}>
-                    {t("io_demoReplay")}
-                  </button>
-                  <ImportButton t={t} onFile={importFile} />
-                </div>
-                <p className="note">{t("io_demoReplayHelp")}</p>
-              </section>
-              <SetupForm
-                locale={locale}
-                draft={draft}
-                onDraft={setDraft}
-                question={question}
-                onQuestion={setQuestion}
-                vault={vault}
-                issues={issues}
-                onKeysChanged={() => setKeysTick((tick) => tick + 1)}
-                onStart={start}
-              />
-            </div>
+            <HomeReady
+              t={t}
+              stage={stage}
+              entering={exit.leaving}
+              seatNames={seatNames}
+              refereeName={refereeName}
+              refereePending={draft.referee === "unset"}
+              composer={{
+                locale,
+                draft,
+                onDraft: changeDraft,
+                question,
+                onQuestion: setQuestion,
+                models: library.models,
+                vault,
+                restored,
+                issues,
+                onStart: startNow,
+                onAddModel: (seat) => {
+                  pendingSeat.current = { seat, known: new Set(library.models.map((model) => model.id)) };
+                  openSettings("models", "new");
+                },
+                onEnterKey: setKeyPrompt,
+              }}
+              onPlayDemo={playDemo}
+              onDemoReplay={openDemoReplay}
+              onImportFile={importFile}
+            />
           ) : null}
           {screen === "running" || screen === "replay" ? (
             <Suspense fallback={loading}>
@@ -444,6 +512,7 @@ export default function App() {
                 {...(screen === "replay" && replayConfig !== undefined ? { config: replayConfig } : {})}
                 onDemoReplay={openDemoReplay}
                 demo={screen === "replay" ? source?.kind === "demo" : inDemo}
+                onTestModel={() => openSettings("models")}
               />
             </Suspense>
           ) : null}
@@ -454,6 +523,7 @@ export default function App() {
                 view={view_}
                 record={record}
                 onSummarize={summarize}
+                seatNames={demo ? DEMO_NAMES.slice(0, draft.agentCount) : namesFromConfig(record.config).seats}
                 onNew={() => setView("setup")}
                 onInspect={() =>
                   demo
@@ -472,6 +542,25 @@ export default function App() {
             <HistoryList locale={locale} items={history} onOpen={openSession} onDelete={deleteSession} onReplay={replaySaved} />
           ) : null}
         </main>
+        <ShortcutsDialog t={t} open={helpOpen} singleKeys={prefs.shortcuts} onClose={() => setHelpOpen(false)} />
+        {keyPrompt ? (
+          <KeyPromptDialog
+            t={t}
+            open
+            provider={keyPrompt.provider}
+            keyRef={keyPrompt.keyRef}
+            models={keyIssueModels}
+            vault={vault}
+            submitLabel={startsAfterKey && question.trim() !== "" ? t("cmpSaveAndStart") : t("mdlSave")}
+            onSaved={() => {
+              setKeysTick((tick) => tick + 1);
+              const startToo = startsAfterKey;
+              setKeyPrompt(null);
+              if (startToo) startNow();
+            }}
+            onClose={() => setKeyPrompt(null)}
+          />
+        ) : null}
         <SettingsDialog
           t={t}
           locale={locale}

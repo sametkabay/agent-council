@@ -1,7 +1,11 @@
-import { motion } from "motion/react";
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
+import { Download, Microscope, Plus } from "lucide-react";
 import { translate, type Locale, type MessageKey } from "@/i18n";
 import type { LazySummary, SessionRecord } from "@/storage/db";
+import { Button } from "@/ui/Button";
+import { agentColor, glyphChar } from "./glyphChars";
+import { GlyphIcon } from "./glyphs";
+import { seatName } from "./hallText";
 import { Markdown } from "./Markdown";
 import type { AnswerView, ResultView } from "./resultView";
 
@@ -15,6 +19,25 @@ interface ResultScreenProps {
   /** Opens the session in the inspector and replay. */
   onInspect?: () => void;
   onExport?: () => void;
+  /** Model name per seat, for the winner card and the list. Empty names fall back to "Seat n". */
+  seatNames?: readonly string[];
+}
+
+/** The seat's glyph, in its colour, next to its name: colour never stands alone. */
+function Who({ locale, seat, names }: { locale: Locale; seat: number; names: readonly string[] | undefined }) {
+  const t = (key: MessageKey, vars?: Record<string, string | number>) => translate(locale, key, vars);
+  const name = seatName(names ?? [], seat, t);
+  return (
+    <span className="result-who" style={{ "--agent": agentColor(seat) } as CSSProperties}>
+      <span className="result-who__glyph">
+        <GlyphIcon seat={seat} size={18} />
+      </span>
+      <span className="visually-hidden">{glyphChar(seat)} </span>
+      <span className="result-who__name" title={name}>
+        {name}
+      </span>
+    </span>
+  );
 }
 
 function AiBadge({ locale }: { locale: Locale }) {
@@ -38,17 +61,20 @@ interface WinnerProps {
   locale: Locale;
   view: ResultView;
   winner: AnswerView;
+  names: readonly string[] | undefined;
 }
 
-function Winner({ locale, view, winner }: WinnerProps) {
+function Winner({ locale, view, winner, names }: WinnerProps) {
   const t = (key: MessageKey, vars?: Record<string, string | number>) => translate(locale, key, vars);
   const summary = view.summary;
   return (
-    <motion.section layoutId="winner-paper" className="panel winner" aria-label={t("winner")}>
+    <section className="panel winner result-card" aria-label={t("winner")} style={{ "--agent": agentColor(winner.seat) } as CSSProperties}>
       <h2>{t("winner")}</h2>
-      <p className="meta">
-        {t("otherRank", { rank: winner.rank, seat: winner.seat + 1 })} ·{" "}
-        {t("median", { n: winner.median })} · {t("borda", { n: winner.borda })}
+      <p className="meta result-meta">
+        <Who locale={locale} seat={winner.seat} names={names} />
+        <span>
+          {t("otherRank", { rank: winner.rank, seat: winner.seat + 1 })} · {t("median", { n: winner.median })} · {t("borda", { n: winner.borda })}
+        </span>
       </p>
       {view.why ? (
         <p className="why">
@@ -58,8 +84,8 @@ function Winner({ locale, view, winner }: WinnerProps) {
 
       {summary.state === "completed" ? (
         <>
-          <p>
-            <AiBadge locale={locale} />
+          <p className="result-strip">
+            <AiBadge locale={locale} /> <span>{t("resultSummaryStrip")}</span>
           </p>
           <Markdown>{summary.text}</Markdown>
           <FullText locale={locale} text={winner.text} />
@@ -83,7 +109,7 @@ function Winner({ locale, view, winner }: WinnerProps) {
           )}
         </>
       )}
-    </motion.section>
+    </section>
   );
 }
 
@@ -93,9 +119,10 @@ interface OtherProps {
   canSummarize: boolean;
   lazy: LazySummary | undefined;
   onSummarize: ResultScreenProps["onSummarize"];
+  names: readonly string[] | undefined;
 }
 
-function Other({ locale, answer, canSummarize, lazy, onSummarize }: OtherProps) {
+function Other({ locale, answer, canSummarize, lazy, onSummarize, names }: OtherProps) {
   const t = (key: MessageKey, vars?: Record<string, string | number>) => translate(locale, key, vars);
   const [busy, setBusy] = useState(false);
   const run = async () => {
@@ -109,7 +136,7 @@ function Other({ locale, answer, canSummarize, lazy, onSummarize }: OtherProps) 
   return (
     <details className="other">
       <summary>
-        {t("otherRank", { rank: answer.rank, seat: answer.seat + 1 })} ·{" "}
+        {t("otherRank", { rank: answer.rank, seat: answer.seat + 1 })} · <Who locale={locale} seat={answer.seat} names={names} /> ·{" "}
         {t("median", { n: answer.median })} · {t("borda", { n: answer.borda })}
       </summary>
       {lazy?.ok ? (
@@ -125,9 +152,9 @@ function Other({ locale, answer, canSummarize, lazy, onSummarize }: OtherProps) 
           {lazy ? <p className="notice">{t("summaryFailed")}</p> : null}
           <Markdown>{answer.text}</Markdown>
           {canSummarize && answer.long ? (
-            <button type="button" onClick={run} disabled={busy}>
+            <Button size="sm" onClick={run} disabled={busy} loading={busy}>
               {busy ? t("summarizing") : t("summarize")}
-            </button>
+            </Button>
           ) : null}
         </>
       )}
@@ -135,7 +162,7 @@ function Other({ locale, answer, canSummarize, lazy, onSummarize }: OtherProps) 
   );
 }
 
-export function ResultScreen({ locale, view, record, onSummarize, onNew, onInspect, onExport }: ResultScreenProps) {
+export function ResultScreen({ locale, view, record, onSummarize, onNew, onInspect, onExport, seatNames }: ResultScreenProps) {
   const t = (key: MessageKey) => translate(locale, key);
   const canSummarize = record.config.referee.profileId !== null;
   return (
@@ -145,7 +172,7 @@ export function ResultScreen({ locale, view, record, onSummarize, onNew, onInspe
         <p className="question">{view.question}</p>
       </section>
 
-      {view.winner ? <Winner locale={locale} view={view} winner={view.winner} /> : null}
+      {view.winner ? <Winner locale={locale} view={view} winner={view.winner} names={seatNames} /> : null}
 
       {view.status === "failed" ? (
         <section className="panel notice" role="alert">
@@ -165,24 +192,25 @@ export function ResultScreen({ locale, view, record, onSummarize, onNew, onInspe
               canSummarize={canSummarize}
               lazy={record.lazy[String(answer.seat)]}
               onSummarize={onSummarize}
+              names={seatNames}
             />
           ))}
         </section>
       ) : null}
 
       <div className="result-actions">
-        <button type="button" className="primary" onClick={onNew}>
+        <Button variant="primary" icon={<Plus size={16} />} onClick={onNew}>
           {t("newSession")}
-        </button>
+        </Button>
         {onInspect ? (
-          <button type="button" onClick={onInspect}>
+          <Button icon={<Microscope size={16} />} onClick={onInspect}>
             {t("resultInspect")}
-          </button>
+          </Button>
         ) : null}
         {onExport ? (
-          <button type="button" onClick={onExport}>
+          <Button variant="ghost" icon={<Download size={16} />} onClick={onExport}>
             {t("resultExport")}
-          </button>
+          </Button>
         ) : null}
       </div>
     </div>

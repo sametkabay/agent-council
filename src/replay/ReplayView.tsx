@@ -3,14 +3,20 @@ import { CouncilHall } from "@/hall/CouncilHall";
 import { glyphChar } from "@/hall/glyphChars";
 import { GlyphIcon } from "@/hall/glyphs";
 import { numberFormat } from "@/hall/hallText";
+import { PhaseStepper } from "@/hall/PhaseStepper";
+import { RunFooter } from "@/hall/RunFooter";
+import { useElapsed } from "@/hall/useElapsed";
+import { PACE } from "@/hall/tokens";
 import type { UseStage } from "@/hall/useStage";
 import type { Locale } from "@/i18n";
-import { InspectorPanel, type FocusRequest } from "@/inspector/InspectorPanel";
+import { InspectorPanel, type FocusRequest, type SeatFilterRequest } from "@/inspector/InspectorPanel";
 import { LogView } from "@/inspector/LogView";
 import { DEFAULT_LOG_FILTER, type LogUiFilter } from "@/inspector/logUi";
 import { eventSummary, phaseLabel } from "@/inspector/format";
 import { useMediaQuery, useTranslate } from "@/inspector/hooks";
 import { Tabs, type TabSpec } from "@/inspector/ui";
+import { Banner } from "@/ui/Banner";
+import { Button } from "@/ui/Button";
 import type { CouncilEvent } from "@/core/types";
 import { REPLAY_SPEEDS, type ReplayController, type ReplaySnapshot, type ReplaySpeed } from "./controller";
 import { ImportButton } from "./ImportButton";
@@ -47,6 +53,8 @@ interface ReplayViewProps {
   config?: unknown;
   onDemoReplay?: () => void;
   demo?: boolean;
+  /** Offered with a failed run: the way to Settings to test the model. */
+  onTestModel?: () => void;
 }
 
 const MOBILE_QUERY = "(max-width: 767px)";
@@ -81,9 +89,11 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
   const t = useTranslate(locale);
   const mobile = useMediaQuery(MOBILE_QUERY);
   const narrow = useMediaQuery(NARROW_QUERY);
-  const [tab, setTab] = useState<ShellTab>("inspector");
+  // A live run opens on the stage on a phone; a replay opens on the inspector.
+  const [tab, setTab] = useState<ShellTab>(source === null ? "hall" : "inspector");
   const [filter, setFilter] = useState<LogUiFilter>({ ...DEFAULT_LOG_FILTER });
   const [focus, setFocus] = useState<FocusRequest | null>(null);
+  const [seatFilter, setSeatFilter] = useState<SeatFilterRequest | null>(null);
   const [dragging, setDragging] = useState(false);
   const [exported, setExported] = useState("");
   const root = useRef<HTMLElement | null>(null);
@@ -99,6 +109,15 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
     if (source === null) return;
     root.current?.querySelector<HTMLElement>(".rp-play")?.focus();
   }, [source]);
+
+  // A live run plays a little slower than its design speed; a replay plays at it (ui-ux-v2 §6.4).
+  const live = source === null;
+  const { setPace } = stage;
+  useEffect(() => {
+    setPace(live ? PACE.live : PACE.replay);
+  }, [live, setPace]);
+  const running = stage.view.state.status === "running";
+  const elapsed = useElapsed(live && running);
 
   // A hidden tab must not keep playing.
   useEffect(() => {
@@ -134,6 +153,11 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
   const filterLogToCall = useCallback((call: string) => {
     setFilter({ ...DEFAULT_LOG_FILTER, text: call });
     setTab("log");
+  }, []);
+
+  const showSeat = useCallback((seat: number) => {
+    setSeatFilter({ seat, nonce: Date.now() + Math.random() });
+    setTab("inspector");
   }, []);
 
   const openInInspector = useCallback((event: CouncilEvent) => {
@@ -245,7 +269,19 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
 
       <div className="rv-grid">
         <div className="rv-main" id="rv-shell-panel-hall" role={mobile ? "tabpanel" : undefined} aria-labelledby={mobile ? "rv-shell-tab-hall" : undefined} hidden={mobile && shown !== "hall"}>
-          <p className="rp-strip">{stripText}</p>
+          <PhaseStepper state={stage.view.state} locale={locale} />
+          {stage.view.state.status === "failed" ? (
+            <Banner
+              tone="danger"
+              title={t("runFailedTitle")}
+              {...(props.onTestModel ? { action: <Button size="sm" onClick={props.onTestModel}>{t("runFailedSettings")}</Button> } : {})}
+            >
+              <details>
+                <summary>{t("runFailedDetails")}</summary>
+                <p className="note">{stage.view.state.failure}</p>
+              </details>
+            </Banner>
+          ) : null}
           {strip.stopped !== null ? (
             <p className="ins-error" role="status">
               {t("rp_stopped", { reason: strip.stopped })}
@@ -256,14 +292,15 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
             locale={locale}
             seatNames={seatNames}
             refereeName={refereeName}
-            {...(props.demo === undefined ? {} : { demo: props.demo })}
-            bare
+            pace={live ? PACE.live : PACE.replay}
+            onSeat={showSeat}
           />
-          {source === null && stage.view.state.status === "running" ? (
-            <button type="button" className="ins-btn" onClick={stage.skip}>
-              {t("hallSkip")}
-            </button>
-          ) : null}
+          <RunFooter
+            locale={locale}
+            text={stripText}
+            {...(live ? { elapsedMs: elapsed } : {})}
+            {...(live && running ? { onSkip: stage.skip } : {})}
+          />
           {!mobile ? toolbar : null}
           {board.length > 0 ? (
             <ol className="rv-standing" aria-label={t("hallBoard")}>
@@ -316,6 +353,7 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
               started={snapshot.applied.length > 0}
               onFilterLog={filterLogToCall}
               focus={focus}
+              seatFilter={seatFilter}
             />
           </div>
           <div id="rv-shell-panel-log" role="tabpanel" aria-labelledby="rv-shell-tab-log" hidden={shown !== "log"} className="rv-panel">

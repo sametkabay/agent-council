@@ -4,6 +4,8 @@ export interface FieldError {
   /** `id` of the field the message is about. */
   fieldId: string;
   message: string;
+  /** A fix offered next to the message, such as "Enter the key". */
+  action?: { label: string; onClick: () => void };
 }
 
 /**
@@ -29,6 +31,11 @@ export function ErrorSummary({ title, errors, ref }: { title: string; errors: re
             >
               {error.message}
             </a>
+            {error.action ? (
+              <button type="button" className="error-summary__action" onClick={error.action.onClick}>
+                {error.action.label}
+              </button>
+            ) : null}
           </li>
         ))}
       </ul>

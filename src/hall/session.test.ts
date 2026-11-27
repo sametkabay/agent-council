@@ -9,24 +9,18 @@ import { memoryStorage } from "@/testing/memoryStorage";
 import { KeyVault } from "@/vault/keyVault";
 import { buildResultView } from "./resultView.ts";
 import { runSession, summarizeAnswer } from "./runSession.ts";
-import { createInitialSetup, draftToConfig, type SetupDraft } from "./setup.ts";
+import { testConfig, type ModelSpec } from "@/testing/testConfig";
 
 const LONG = "The report lists 42 findings across 7 sections. ".repeat(60);
 const SHORT = "The report lists 42 findings.";
 
-function draft(referee: SetupDraft["referee"]): SetupDraft {
-  const base = createInitialSetup();
-  base.seats = base.seats.map((_, index) => ({
-    provider: index % 2 === 0 ? "openai" : "openrouter",
-    model: `typed-${index}`,
-  }));
-  return { ...base, referee };
-}
+const withReferee: ModelSpec = { provider: "openrouter", model: "ref" };
 
-const withReferee: SetupDraft["referee"] = { mode: "model", provider: "openrouter", model: "ref" };
-
-function configFor(referee = withReferee): CouncilProfileConfig {
-  return draftToConfig(draft(referee), { lang: "en", theme: "dark" });
+function configFor(referee: "none" | ModelSpec = withReferee): CouncilProfileConfig {
+  return testConfig({
+    seats: [0, 1, 2].map((index) => ({ provider: index % 2 === 0 ? "openai" : "openrouter", model: `typed-${index}` }) as ModelSpec),
+    referee,
+  });
 }
 
 function vaultWith(...keys: string[]): KeyVault {
@@ -104,7 +98,7 @@ describe("a council over fake providers", () => {
   });
 
   it("with no referee there is no summary call: the long text stays whole", async () => {
-    const { record, server } = await run({}, configFor({ mode: "none" }));
+    const { record, server } = await run({}, configFor("none"));
     expect(server.calls).toHaveLength(2 * 3 * 2);
     const view = buildResultView(record.events);
     expect(view.summary).toEqual({ state: "skipped", reason: "no_model" });
@@ -137,7 +131,7 @@ describe("a council over fake providers", () => {
     const seen: number[] = [];
     const server = createCouncilServer({ answer: () => "short" });
     await runSession({
-      config: configFor({ mode: "none" }),
+      config: configFor("none"),
       question: "Q?",
       vault: vaultWith(),
       fetch: server.fetch,
@@ -177,7 +171,7 @@ describe("answers the user opens (lazy summaries)", () => {
   it("makes no call at all when no referee was chosen", async () => {
     const server = createCouncilServer({ answer: () => LONG });
     const outcome = await summarizeAnswer({
-      config: configFor({ mode: "none" }),
+      config: configFor("none"),
       question: "Q?",
       text: LONG,
       vault: vaultWith(),

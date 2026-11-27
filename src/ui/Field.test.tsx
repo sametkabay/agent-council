@@ -171,6 +171,14 @@ describe("Checkbox", () => {
 });
 
 describe("ErrorSummary", () => {
+  it("offers a fix next to a line, and the fix is its own button", () => {
+    const fix = vi.fn();
+    render(<ErrorSummary title="Fix these" errors={[{ fieldId: "k", message: "The key is missing", action: { label: "Enter the key", onClick: fix } }, { fieldId: "q", message: "Write" }]} />);
+    fireEvent.click(screen.getByRole("button", { name: "Enter the key" }));
+    expect(fix).toHaveBeenCalledTimes(1);
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+  });
+
   it("renders nothing without errors", () => {
     const { container } = render(<ErrorSummary title="Fix these" errors={[]} />);
     expect(container.textContent).toBe("");

@@ -20,6 +20,8 @@ export interface UseStage {
   busy: () => boolean;
   /** The speed never drops below this. */
   setFloor: (floor: Speed) => void;
+  /** Stretches the holds of the beats that follow (`PACE`). */
+  setPace: (pace: number) => void;
   /** Replay speed "off": nothing moves, things fade in place, as with `prefers-reduced-motion`. */
   setMotionOff: (off: boolean) => void;
   /** True once the session ended and the hall played everything it drew. */
@@ -83,11 +85,12 @@ export function useStage(count: number, rounds?: number): UseStage {
   const restore = useCallback((state: StageState) => driver.restore(state), [driver]);
   const busy = useCallback(() => driver.busy(), [driver]);
   const setFloor = useCallback((floor: Speed) => driver.setFloor(floor), [driver]);
+  const setPace = useCallback((pace: number) => driver.setPace(pace), [driver]);
   const setMotionOff = useCallback((off: boolean) => {
     motion.set(off);
     setMotionOffState(off);
   }, [motion]);
-  return { view, reduced, push, skip, reset, flush, restore, busy, setFloor, setMotionOff, settled };
+  return { view, reduced, push, skip, reset, flush, restore, busy, setFloor, setPace, setMotionOff, settled };
 }
 
 /** The wide table from 640 px up, the half-arc below (design note §1). */
