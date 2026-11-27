@@ -17,9 +17,13 @@ vi.mock("@/hall/CouncilHall", () => ({
   ),
 }));
 
+/** The widths the tests ask for: a 1280 px screen (the inspector is a split panel) unless a test narrows it. */
+let matching: (query: string) => boolean = (query) => query === "(min-width: 1280px)";
+
 beforeEach(() => {
+  matching = (query) => query === "(min-width: 1280px)";
   vi.stubGlobal("matchMedia", (query: string) => ({
-    matches: false,
+    matches: matching(query),
     media: query,
     addEventListener: () => {},
     removeEventListener: () => {},
@@ -164,12 +168,14 @@ describe("ReplayView", () => {
     expect(current?.getAttribute("data-now")).toBe("true");
   });
 
-  it("imports a file chosen with the button", () => {
+  it("imports a file dropped on the replay (the button lives in History)", () => {
     const onImport = vi.fn();
     render(<Harness onImport={onImport} />);
-    const input = screen.getAllByTestId("import-input")[0] as HTMLInputElement;
+    expect(screen.queryByTestId("import-input")).toBeNull();
     const file = new File(["{}"], "run.json", { type: "application/json" });
-    fireEvent.change(input, { target: { files: [file] } });
+    fireEvent.dragOver(shell(), { dataTransfer: { types: ["Files"], files: [file] } });
+    expect(screen.getByText("Drop the file")).toBeTruthy();
+    fireEvent.drop(shell(), { dataTransfer: { types: ["Files"], files: [file] } });
     expect(onImport).toHaveBeenCalledWith(file);
   });
 
@@ -179,7 +185,7 @@ describe("ReplayView", () => {
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     render(<Harness />);
     key(shell(), { key: "End" });
-    fireEvent.click(within(document.querySelector(".rv-io")!).getByRole("button", { name: "Export JSON" }));
+    fireEvent.click(within(document.querySelector(".rv-top")!).getByRole("button", { name: "Export JSON" }));
     expect(created).toEqual(["blob"]);
     expect(screen.getByText(/Exported: \d+ events/).textContent).toContain("redacted");
   });
@@ -261,5 +267,99 @@ describe("ReplayView on the new stage", () => {
     expect(within(banner).getByText("Details")).toBeTruthy();
     fireEvent.click(within(banner).getByRole("button", { name: "Test the model in Settings" }));
     expect(onTestModel).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("ReplayView: where the inspector sits (ui-ux-v2 §9.2)", () => {
+  const side = () => document.querySelector<HTMLElement>("#rv-side")!;
+  const toggle = () => screen.getByRole("button", { name: "Inspector" });
+
+  it("from 1280 px it is a split panel, open at first, and the button folds it away and back", () => {
+    render(<Harness />);
+    expect(side().getAttribute("data-layout")).toBe("split");
+    expect(side().hidden).toBe(false);
+    expect(toggle().getAttribute("aria-pressed")).toBe("true");
+    expect(document.querySelector(".rv-grid")?.getAttribute("data-inspector")).toBe("open");
+    fireEvent.click(toggle());
+    expect(side().hidden).toBe(true);
+    expect(document.querySelector(".rv-grid")?.getAttribute("data-inspector")).toBe("closed");
+    fireEvent.click(toggle());
+    expect(side().hidden).toBe(false);
+  });
+
+  it("below 1280 px it is a drawer, closed at first; the button opens it and Esc closes it and gives the focus back", () => {
+    matching = () => false;
+    render(<Harness />);
+    expect(side().getAttribute("data-layout")).toBe("drawer");
+    expect(side().hidden).toBe(true);
+    expect(toggle().getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(toggle());
+    expect(side().hidden).toBe(false);
+    expect(within(side()).getByRole("button", { name: "Close the inspector" })).toBeTruthy();
+    fireEvent.keyDown(within(side()).getByRole("tab", { name: "Inspector" }), { key: "Escape" });
+    expect(side().hidden).toBe(true);
+    expect(document.activeElement).toBe(toggle());
+  });
+
+  it("the close button of the drawer closes it, and Alt+I toggles it from anywhere in the replay", () => {
+    matching = () => false;
+    render(<Harness />);
+    fireEvent.keyDown(shell(), { key: "i", code: "KeyI", altKey: true });
+    expect(side().hidden).toBe(false);
+    fireEvent.click(within(side()).getByRole("button", { name: "Close the inspector" }));
+    expect(side().hidden).toBe(true);
+    fireEvent.keyDown(shell(), { key: "i", code: "KeyI", altKey: true });
+    expect(side().hidden).toBe(false);
+    fireEvent.keyDown(shell(), { key: "i", code: "KeyI", altKey: true });
+    expect(side().hidden).toBe(true);
+  });
+
+  it("Esc closes the drawer from the playback bar too, and a field keeps its own Esc", () => {
+    matching = () => false;
+    render(<Harness />);
+    fireEvent.click(toggle());
+    expect(side().hidden).toBe(false);
+    // Focus on the play button, outside the drawer.
+    const play = document.querySelector<HTMLElement>(".rp-play")!;
+    play.focus();
+    fireEvent.keyDown(play, { key: "Escape" });
+    expect(side().hidden).toBe(true);
+    expect(document.activeElement).toBe(toggle());
+
+    fireEvent.click(toggle());
+    const field = document.createElement("input");
+    shell().appendChild(field);
+    fireEvent.keyDown(field, { key: "Escape" });
+    expect(side().hidden).toBe(false);
+    field.remove();
+  });
+
+  it("Alt+I that opens the drawer moves focus into it; Esc then closes it and gives the focus back", () => {
+    matching = () => false;
+    render(<Harness />);
+    fireEvent.keyDown(shell(), { key: "i", code: "KeyI", altKey: true });
+    expect(side().hidden).toBe(false);
+    expect(side().contains(document.activeElement)).toBe(true);
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    expect(side().hidden).toBe(true);
+    expect(document.activeElement).toBe(toggle());
+  });
+
+  it("clicking a seat opens the drawer on that seat", () => {
+    matching = () => false;
+    render(<Harness />);
+    key(shell(), { key: "End" });
+    expect(side().hidden).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "seat two" }));
+    expect(side().hidden).toBe(false);
+    expect(within(screen.getByRole("radiogroup", { name: /Seat/ })).getByRole("radio", { name: /S2/ }).getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("on a phone there is no button: the stage, the inspector and the log are tabs", () => {
+    matching = (query) => query === "(max-width: 767px)";
+    render(<Harness />);
+    expect(screen.queryByRole("button", { name: "Inspector" })).toBeNull();
+    expect(screen.getByRole("tab", { name: "Inspector" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Hall" })).toBeTruthy();
   });
 });

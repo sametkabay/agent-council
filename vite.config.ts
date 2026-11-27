@@ -16,6 +16,11 @@ export default defineConfig(({ command }) => {
         "@": path.resolve(rootDir, "src"),
       },
     },
+    build: {
+      // The Turkish font subsets are under the 4 KB inline limit; keep them as files so a
+      // page without ğ ş İ never downloads them, instead of carrying them as base64 in the CSS.
+      assetsInlineLimit: (file: string) => (file.endsWith(".woff2") ? false : undefined),
+    },
     server: {
       port: 5175,
     },

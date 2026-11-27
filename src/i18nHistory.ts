@@ -1,0 +1,63 @@
+/*
+ * Strings of the History drawer and of the inspector's new place (UI v2, WP6).
+ * English and Turkish side by side; `i18n.test.ts` checks both have the same keys and placeholders.
+ */
+export const historyEn = {
+  hsTitle: "History",
+  hsClose: "Close history",
+  hsSearch: "Search questions",
+  hsSearchPlaceholder: "Search saved questions",
+  hsImport: "Import a record (.json)",
+  hsSample: "Sample record (demo replay)",
+  hsSampleHelp: "A recorded council. No key needed; no provider is called.",
+  hsSampleBadge: "Sample",
+  hsToday: "Today",
+  hsWeek: "This week",
+  hsOlder: "Earlier",
+  hsEmpty: "No saved sessions yet",
+  hsEmptyHelp: "Finished sessions are kept here, in this browser only.",
+  hsNoMatch: "No session matches “{query}”.",
+  hsCount: "{n} sessions",
+  hsReplay: "Replay",
+  hsExport: "Export",
+  hsDelete: "Delete",
+  hsWinner: "Winner: {name}",
+  hsDone: "Completed",
+  hsFailed: "Failed",
+  hsDeleted: "Session deleted",
+  hsRestored: "Session restored",
+  hsRestoreFailed: "The session could not be restored.",
+
+  insToggle: "Inspector",
+  insClose: "Close the inspector",
+} as const;
+
+export const historyTr: Record<keyof typeof historyEn, string> = {
+  hsTitle: "Geçmiş",
+  hsClose: "Geçmişi kapat",
+  hsSearch: "Soruları ara",
+  hsSearchPlaceholder: "Kayıtlı sorularda ara",
+  hsImport: "Kayıt içe aktar (.json)",
+  hsSample: "Örnek kayıt (demo replay)",
+  hsSampleHelp: "Kaydedilmiş bir kurul. Anahtar gerekmez; sağlayıcı çağrılmaz.",
+  hsSampleBadge: "Örnek",
+  hsToday: "Bugün",
+  hsWeek: "Bu hafta",
+  hsOlder: "Daha eski",
+  hsEmpty: "Henüz kayıtlı oturum yok",
+  hsEmptyHelp: "Biten oturumlar burada, yalnız bu tarayıcıda tutulur.",
+  hsNoMatch: "“{query}” ile eşleşen oturum yok.",
+  hsCount: "{n} oturum",
+  hsReplay: "Replay",
+  hsExport: "Dışa aktar",
+  hsDelete: "Sil",
+  hsWinner: "Kazanan: {name}",
+  hsDone: "Tamamlandı",
+  hsFailed: "Başarısız",
+  hsDeleted: "Oturum silindi",
+  hsRestored: "Oturum geri getirildi",
+  hsRestoreFailed: "Oturum geri getirilemedi.",
+
+  insToggle: "Denetçi",
+  insClose: "Denetçiyi kapat",
+};

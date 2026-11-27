@@ -297,7 +297,7 @@
   border: 1px solid var(--c-border);
   border-radius: var(--r-full);
   color: var(--c-text-subtle);
-  font-family: var(--font-mono);
+  /* Body type, not mono: the first screen must not fetch the 40 kB mono font for a 3-letter badge. */
   font-size: 11px;
   line-height: 16px;
 }

@@ -1,8 +1,10 @@
+import { Upload } from "lucide-react";
 import { useRef, type ReactElement } from "react";
+import { Button } from "@/ui/Button";
 import type { Translate } from "@/inspector/format";
 import { LARGE_FILE_BYTES } from "./io";
 
-/** A button that opens the file picker. The picker is the keyboard path; drag and drop is extra. */
+/** A button that opens the file picker (History: "Import a record"). The picker is the keyboard path; drag and drop is extra. */
 export function ImportButton({ t, onFile }: { t: Translate; onFile: (file: File) => void }): ReactElement {
   const input = useRef<HTMLInputElement | null>(null);
   return (
@@ -21,9 +23,9 @@ export function ImportButton({ t, onFile }: { t: Translate; onFile: (file: File)
           onFile(file);
         }}
       />
-      <button type="button" className="ins-btn" onClick={() => input.current?.click()}>
-        {t("io_import")}
-      </button>
+      <Button variant="secondary" size="sm" icon={<Upload size={16} strokeWidth={1.75} />} onClick={() => input.current?.click()}>
+        {t("hsImport")}
+      </Button>
     </>
   );
 }

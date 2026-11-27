@@ -9,7 +9,7 @@ This repository is local-only until a GitHub remote exists. Do not add a remote,
 1. Install the locked dependencies: `npm ci`
 2. Build and serve the static site: `npm run build && npm run preview`
 3. Open the URL it prints (normally <http://localhost:4173/>). If that port is taken, Vite picks the next free one and prints it.
-4. Click **Play the demo (no keys)** for a full session on the built-in mock model, or **Open demo replay** to step through a real recording in the inspector. Neither needs a key or sends a network request.
+4. Open **History** (clock icon in the top bar, or `h`) and pick **Sample record (demo replay)** to step through a real recording in the inspector. It needs no key and sends no network request. **Import a record (.json)** in the same drawer opens an exported session the same way.
 5. Optional, bring your own key: pick a provider and a model for every seat and for the referee, paste your key, and start. The key stays in this browser tab (`sessionStorage`) unless you tick "Remember on this device", and goes only to the provider you chose.
 
 `dist/index.html` does not open from `file://`; use `npm run preview` or any static host.
@@ -31,9 +31,11 @@ npm run e2e
 
 Language and theme (Light, Dark, System) live in **Settings → General**, opened from the top bar or with Ctrl/⌘+`,` (deep link `#settings/general`). They apply at once and are remembered on this device. The colour contrast record for both themes is at the top of `src/styles/tokens.css`; a unit test keeps it in step with the tokens.
 
-`npm run dev` opens the hall. "Play the demo (no keys)" runs a full session against the mock model in your tab: no keys, no network. `npm run build` writes a static site to `dist/` with a relative base, so it can be hosted from any folder or GitHub Pages path (`BASE_PATH=/agent-council/ npm run build` pins an absolute base).
+`npm run dev` opens the hall. The first screen is an ambient demo; **History → Sample record** is the no-key way to see a whole session. `npm run build` writes a static site to `dist/` with a relative base, so it can be hosted from any folder or GitHub Pages path (`BASE_PATH=/agent-council/ npm run build` pins an absolute base).
 
 `src/demo/sample-session.json` is a real recording of a 3-seat, 2-round session. Re-record it with `node scripts/record-demo.ts [--model composer-2.5]`; the script drives your own signed-in `cursor-agent` CLI, reads no key or `.env`, redacts the events and refuses to write a file that holds a key, e-mail address or local path. Replay never calls a provider.
+
+Fonts (Inter and JetBrains Mono, OFL) ship in the build. Each family has the stock Fontsource `latin` file plus a small Turkish subset in `src/assets/fonts/` (Ğ ğ Ş ş İ and ₺, weight axis kept; about 3 KB each) instead of the 83 KB `latin-ext` file. Rebuild the subsets with `node scripts/subset-fonts.ts` after upgrading the font packages or changing the character set. A character outside `latin` and the subset falls back to the system font.
 
 ## Product shape
 

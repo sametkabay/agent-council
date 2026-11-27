@@ -24,6 +24,13 @@ export const rootAttr = (page: Page, name: string): Promise<string | null> =>
 
 export const FAKE_KEY = "sk-test-0000";
 
+export interface ProviderRequest {
+  url: string;
+  method: string;
+  headers: Record<string, string>;
+  body: string | null;
+}
+
 export interface ProviderReply {
   status?: number;
   json?: unknown;
@@ -38,9 +45,9 @@ export interface ProviderReply {
 export async function mockProvider(
   page: Page,
   url: string | RegExp,
-  reply: (request: { url: string; method: string; headers: Record<string, string> }) => ProviderReply,
-): Promise<Array<{ url: string; method: string; headers: Record<string, string> }>> {
-  const seen: Array<{ url: string; method: string; headers: Record<string, string> }> = [];
+  reply: (request: ProviderRequest) => ProviderReply,
+): Promise<ProviderRequest[]> {
+  const seen: ProviderRequest[] = [];
   const cors = {
     "access-control-allow-origin": "*",
     "access-control-allow-headers": "*",
@@ -49,7 +56,7 @@ export async function mockProvider(
   await page.route(url, async (route) => {
     const request = route.request();
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
-    const info = { url: request.url(), method: request.method(), headers: request.headers() };
+    const info = { url: request.url(), method: request.method(), headers: request.headers(), body: request.postData() };
     seen.push(info);
     const answer = reply(info);
     if (answer.abort) return route.abort("failed");

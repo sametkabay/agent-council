@@ -168,6 +168,7 @@ export function LogView(props: LogViewProps): ReactElement {
       event.preventDefault();
       setSelectedSeq(row.seq);
     } else if (event.key === "Escape" && selectedSeq !== null) {
+      event.preventDefault();
       setSelectedSeq(null);
     }
   };

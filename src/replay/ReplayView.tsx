@@ -1,3 +1,4 @@
+import { Download, PanelRight, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type ReactElement } from "react";
 import { CouncilHall } from "@/hall/CouncilHall";
 import { glyphChar } from "@/hall/glyphChars";
@@ -16,10 +17,9 @@ import { eventSummary, phaseLabel } from "@/inspector/format";
 import { useMediaQuery, useTranslate } from "@/inspector/hooks";
 import { Tabs, type TabSpec } from "@/inspector/ui";
 import { Banner } from "@/ui/Banner";
-import { Button } from "@/ui/Button";
+import { Button, IconButton } from "@/ui/Button";
 import type { CouncilEvent } from "@/core/types";
 import { REPLAY_SPEEDS, type ReplayController, type ReplaySnapshot, type ReplaySpeed } from "./controller";
-import { ImportButton } from "./ImportButton";
 import { buildExport, downloadText, exportFileName, metaFromEvents } from "./io";
 import { actionForKey, targetInfo, type ReplayAction } from "./keys";
 import { ReplayToolbar } from "./ReplayToolbar";
@@ -52,13 +52,14 @@ interface ReplayViewProps {
   secrets: () => readonly string[];
   config?: unknown;
   onDemoReplay?: () => void;
-  demo?: boolean;
   /** Offered with a failed run: the way to Settings to test the model. */
   onTestModel?: () => void;
 }
 
 const MOBILE_QUERY = "(max-width: 767px)";
 const NARROW_QUERY = "(max-width: 639px)";
+/** From here the inspector is a split panel beside the stage; below it is a drawer (ui-ux-v2 §9.2). */
+const WIDE_QUERY = "(min-width: 1280px)";
 const ANNOUNCE_MS = 400;
 
 function runAction(controller: ReplayController, action: ReplayAction): void {
@@ -89,14 +90,19 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
   const t = useTranslate(locale);
   const mobile = useMediaQuery(MOBILE_QUERY);
   const narrow = useMediaQuery(NARROW_QUERY);
+  const wide = useMediaQuery(WIDE_QUERY);
   // A live run opens on the stage on a phone; a replay opens on the inspector.
   const [tab, setTab] = useState<ShellTab>(source === null ? "hall" : "inspector");
   const [filter, setFilter] = useState<LogUiFilter>({ ...DEFAULT_LOG_FILTER });
   const [focus, setFocus] = useState<FocusRequest | null>(null);
   const [seatFilter, setSeatFilter] = useState<SeatFilterRequest | null>(null);
+  /** The user's own choice for the inspector; until there is one it follows the width (split open, drawer closed). */
+  const [inspectorPick, setInspectorPick] = useState<boolean | null>(null);
   const [dragging, setDragging] = useState(false);
   const [exported, setExported] = useState("");
   const root = useRef<HTMLElement | null>(null);
+  const toggleButton = useRef<HTMLButtonElement | null>(null);
+  const inspectorOpen = inspectorPick ?? wide;
 
   const strip = useMemo(() => stripInfo(snapshot.applied, snapshot.all, snapshot.live), [snapshot.applied, snapshot.all, snapshot.live]);
   const board = useMemo(() => standing(snapshot.applied), [snapshot.applied]);
@@ -143,7 +149,46 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
     return () => clearTimeout(id);
   }, [snapshot.playing, snapshot.applied, snapshot.cursor.seq, snapshot.total, t, locale]);
 
+  const toggleInspector = useCallback(() => {
+    setInspectorPick(!inspectorOpen);
+  }, [inspectorOpen]);
+
+  /** Alt+I that opens the drawer moves focus into it, so Esc and Tab work from there. */
+  const focusSide = useRef(false);
+  useEffect(() => {
+    if (!inspectorOpen || !focusSide.current) return;
+    focusSide.current = false;
+    root.current?.querySelector<HTMLElement>("#rv-side [role=tab][aria-selected=true], #rv-side button")?.focus();
+  }, [inspectorOpen]);
+
+  const closeDrawer = useCallback(() => {
+    setInspectorPick(false);
+    toggleButton.current?.focus();
+  }, []);
+
   const onKeyDown = (event: KeyboardEvent) => {
+    if (event.altKey && event.code === "KeyI" && !mobile) {
+      event.preventDefault();
+      if (!wide) {
+        if (inspectorOpen) {
+          if ((event.target as Element).closest("#rv-side")) toggleButton.current?.focus();
+        } else focusSide.current = true;
+      }
+      toggleInspector();
+      return;
+    }
+    // As a drawer the inspector closes with Esc from anywhere in the view; fields, dialogs and
+    // widgets that used the key themselves (open lists, a selected log row) keep it.
+    if (event.key === "Escape" && !mobile && !wide && inspectorOpen && !event.defaultPrevented) {
+      const target = event.target as Element;
+      const own = target.closest("input, textarea, select, dialog, [role=dialog], [role=listbox], [role=menu]");
+      if (!own && !target.matches("[aria-expanded=true]") && !targetInfo(target).editable) {
+        event.preventDefault();
+        event.stopPropagation();
+        closeDrawer();
+        return;
+      }
+    }
     const action = actionForKey(event.nativeEvent, targetInfo(event.target as Element));
     if (!action) return;
     event.preventDefault();
@@ -152,17 +197,20 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
 
   const filterLogToCall = useCallback((call: string) => {
     setFilter({ ...DEFAULT_LOG_FILTER, text: call });
+    setInspectorPick(true);
     setTab("log");
   }, []);
 
   const showSeat = useCallback((seat: number) => {
     setSeatFilter({ seat, nonce: Date.now() + Math.random() });
+    setInspectorPick(true);
     setTab("inspector");
   }, []);
 
   const openInInspector = useCallback((event: CouncilEvent) => {
     if (event.call === null) return;
     setFocus({ call: event.call, nonce: Date.now() + Math.random() });
+    setInspectorPick(true);
     setTab("inspector");
   }, []);
 
@@ -227,7 +275,6 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
             ))}
           </select>
         </label>
-        <ImportButton t={t} onFile={onImportFile} />
         <button type="button" onClick={exportJson} disabled={snapshot.all.length === 0}>
           {t("io_export")}
         </button>
@@ -267,8 +314,41 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
 
       {mobile ? <Tabs label={t("insp_shell_label")} tabs={shellTabs} active={shown} onChange={setTab} idBase="rv-shell" className="rv-tabs" /> : null}
 
-      <div className="rv-grid">
+      <div className="rv-grid" data-inspector={mobile || inspectorOpen ? "open" : "closed"}>
         <div className="rv-main" id="rv-shell-panel-hall" role={mobile ? "tabpanel" : undefined} aria-labelledby={mobile ? "rv-shell-tab-hall" : undefined} hidden={mobile && shown !== "hall"}>
+          {!mobile ? (
+            <div className="rv-top">
+              <Button
+                ref={toggleButton}
+                size="sm"
+                variant={inspectorOpen ? "primary" : "secondary"}
+                icon={<PanelRight size={16} strokeWidth={1.75} />}
+                aria-pressed={inspectorOpen}
+                aria-controls="rv-side"
+                aria-keyshortcuts="Alt+I"
+                onClick={toggleInspector}
+              >
+                {t("insToggle")}
+              </Button>
+              <IconButton
+                size="sm"
+                label={t("io_export")}
+                icon={<Download size={16} strokeWidth={1.75} />}
+                tooltipAlign="end"
+                disabled={snapshot.all.length === 0}
+                onClick={exportJson}
+              />
+            </div>
+          ) : null}
+          {importError ? (
+            <p className="ins-error" role="alert">
+              {importError}
+            </p>
+          ) : null}
+          <p className="ins-note rv-exported" role="status">
+            {exported}
+            {exported ? ` · ${t("io_exportNote")}` : ""}
+          </p>
           <PhaseStepper state={stage.view.state} locale={locale} />
           {stage.view.state.status === "failed" ? (
             <Banner
@@ -326,25 +406,27 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
           </details>
         </div>
 
-        <aside className="rv-side" aria-label={t("inspector")} hidden={mobile && shown === "hall"}>
-          {!mobile ? <Tabs label={t("insp_shell_label")} tabs={shellTabs} active={shown} onChange={setTab} idBase="rv-shell" className="rv-tabs" /> : null}
+        <aside
+          id="rv-side"
+          className="rv-side"
+          data-layout={wide ? "split" : "drawer"}
+          aria-label={t("inspector")}
+          hidden={mobile ? shown === "hall" : !inspectorOpen}
+        >
           {!mobile ? (
-            <div className="rv-io">
-              <ImportButton t={t} onFile={onImportFile} />
-              <button type="button" className="ins-btn" onClick={exportJson} disabled={snapshot.all.length === 0}>
-                {t("io_export")}
-              </button>
+            <div className="rv-side__head">
+              <Tabs label={t("insp_shell_label")} tabs={shellTabs} active={shown} onChange={setTab} idBase="rv-shell" className="rv-tabs" />
+              {!wide ? (
+                <IconButton
+                  size="sm"
+                  label={t("insClose")}
+                  icon={<X size={16} strokeWidth={1.75} />}
+                  tooltipAlign="end"
+                  onClick={closeDrawer}
+                />
+              ) : null}
             </div>
           ) : null}
-          {importError ? (
-            <p className="ins-error" role="alert">
-              {importError}
-            </p>
-          ) : null}
-          <p className="ins-note" role="status">
-            {exported}
-            {exported ? ` · ${t("io_exportNote")}` : ""}
-          </p>
           <div id="rv-shell-panel-inspector" role="tabpanel" aria-labelledby="rv-shell-tab-inspector" hidden={shown !== "inspector"} className="rv-panel">
             <InspectorPanel
               events={snapshot.applied}

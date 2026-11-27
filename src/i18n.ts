@@ -1,4 +1,5 @@
 import { composerEn, composerTr } from "./i18nComposer";
+import { historyEn, historyTr } from "./i18nHistory";
 import { homeEn, homeTr } from "./i18nHome";
 import { inspectorEn, inspectorTr } from "./i18nInspector";
 import { modelsEn, modelsTr } from "./i18nModels";
@@ -82,12 +83,6 @@ const en = {
   newSession: "Start another session",
   back: "Back",
 
-  historyTitle: "Saved sessions",
-  historyEmpty: "No saved sessions yet.",
-  historyOpen: "Open",
-  historyDelete: "Delete",
-  historyFailed: "failed",
-  historyWinner: "winner: seat {seat}",
   storageError: "Saving to this browser failed. The result is still shown.",
   loading: "Loading…",
 
@@ -128,14 +123,12 @@ const en = {
   hallNote_winner: "Winner: {name}, median {median}",
   hallNote_seatFailed: "{name} failed",
   hallNote_sessionFailed: "The council did not finish",
-  demoStart: "Play the demo (no keys)",
-  demoHelp: "A mock model plays a full session in this tab. No keys, no network.",
-  demoBadge: "Demo",
   ...inspectorEn,
   ...shellEn,
   ...homeEn,
   ...modelsEn,
   ...composerEn,
+  ...historyEn,
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -217,12 +210,6 @@ const tr: Messages = {
   newSession: "Yeni oturum başlat",
   back: "Geri",
 
-  historyTitle: "Kayıtlı oturumlar",
-  historyEmpty: "Henüz kayıtlı oturum yok.",
-  historyOpen: "Aç",
-  historyDelete: "Sil",
-  historyFailed: "başarısız",
-  historyWinner: "kazanan: koltuk {seat}",
   storageError: "Bu tarayıcıya kayıt başarısız oldu. Sonuç yine de gösteriliyor.",
   loading: "Yükleniyor…",
 
@@ -263,14 +250,12 @@ const tr: Messages = {
   hallNote_winner: "Kazanan: {name}, medyan {median}",
   hallNote_seatFailed: "{name} hata verdi",
   hallNote_sessionFailed: "Kurul tamamlanamadı",
-  demoStart: "Demoyu oynat (anahtarsız)",
-  demoHelp: "Sahte bir model bu sekmede tam bir oturumu oynatır. Anahtar yok, ağ yok.",
-  demoBadge: "Demo",
   ...inspectorTr,
   ...shellTr,
   ...homeTr,
   ...modelsTr,
   ...composerTr,
+  ...historyTr,
 };
 
 export const messages: Record<Locale, Messages> = { en, tr };

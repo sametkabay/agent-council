@@ -708,17 +708,20 @@ describe("About tab", () => {
   const home = () => document.querySelector("main")?.getAttribute("data-home") ?? null;
   const appScreen = () => document.querySelector(".app")?.getAttribute("data-screen") ?? null;
 
-  it("goes home from History and plays one pass of the demo", async () => {
+  it("goes home from a replay and plays one pass of the demo", async () => {
     await openApp();
     await addPreset("OpenAI", "gpt-x", KEY);
     click(inSettings().getByRole("button", { name: "Close settings" }));
     await waitFor(() => expect(settings().open).toBe(false));
     click(screen.getByRole("button", { name: "History" }));
-    await waitFor(() => expect(appScreen()).toBe("history"));
+    click(await screen.findByRole("button", { name: /Sample record/ }));
+    await waitFor(() => expect(appScreen()).toBe("replay"));
+    // Closing the History drawer is a `history.back()`; let it land before the next overlay opens.
+    await waitFor(() => expect(location.hash).toBe(""));
     click(screen.getByRole("button", { name: "Settings" }));
     await waitFor(() => expect(settings().open).toBe(true));
-    click(inSettings().getByRole("tab", { name: "About" }));
-    click(inSettings().getByRole("button", { name: "Watch the demo" }));
+    click(await inSettings().findByRole("tab", { name: "About" }));
+    click(await inSettings().findByRole("button", { name: "Watch the demo" }));
     await waitFor(() => expect(settings().open).toBe(false));
     expect(appScreen()).toBe("setup");
     expect(home()).toBe("ambient-once");
