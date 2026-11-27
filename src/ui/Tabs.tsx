@@ -79,6 +79,17 @@ export function Tabs({
     else list.scrollLeft = left;
   }, [selectedIndex, horizontal]);
 
+  // The selection can change without a key press here (hash navigation, back/forward). When focus
+  // sat on another tab of this list, follow the selection so focus is never on a `tabindex=-1` tab.
+  // Focus outside the list stays where it is.
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    const tab = tabRefs.current[selectedIndex];
+    const active = document.activeElement;
+    if (!list || !tab || !active || active === tab || !list.contains(active)) return;
+    if (active instanceof HTMLElement && active.getAttribute("role") === "tab") tab.focus({ preventScroll: true });
+  }, [selectedIndex]);
+
   const onKeyDown = (event: KeyboardEvent, index: number) => {
     const next = resolveTabKeyIndex(event, index, tabs.length);
     const tab = next === null ? undefined : tabs[next];
