@@ -118,7 +118,9 @@ describe("setup form", () => {
 
   it("starts blocked, with no provider, model or referee chosen and no key fields", () => {
     const html = form(createInitialSetup());
-    expect(html).toContain("Choose a referee model, or choose");
+    // A blank form is not an error yet: the list of what is missing waits for the first touch.
+    expect(html).not.toContain("Choose a referee model, or choose");
+    expect(html).not.toContain('class="issues"');
     expect(html).toMatch(/<button type="submit" class="primary" disabled="">/);
     expect(html).not.toContain('type="password"');
     const selected = [...html.matchAll(/<option value="([^"]*)" selected/g)].map((match) => match[1]);
@@ -166,7 +168,9 @@ describe("history list and app shell", () => {
     vi.stubGlobal("localStorage", memoryStorage());
     vi.stubGlobal("sessionStorage", memoryStorage());
     const html = renderToStaticMarkup(createElement(App));
-    expect(html).toContain("Session setup");
+    // The library is still being read, so the home screen draws neither the demo nor the form.
+    expect(html).toContain('data-screen="setup"');
+    expect(html).toContain('class="home-loading"');
     const bar = html.slice(html.indexOf("<header"), html.indexOf("</header>"));
     expect(bar).toContain('aria-label="History"');
     expect(bar).toContain('aria-label="Settings"');

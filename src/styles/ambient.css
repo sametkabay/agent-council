@@ -1,0 +1,499 @@
+/*
+ * The home screen (UI v2, WP4): the ambient demo, its welcome card, the aurora behind it, and the
+ * ready screen's entrance. Everything moves with `transform` and `opacity`, never with `left`,
+ * `top` or a size, so nothing here is a layout shift. Reduced motion (the OS, or "Reduce" in
+ * Settings) stops every loop in this file; the slide layout of the stage needs no motion at all.
+ */
+
+.app > main[data-home] {
+  position: relative;
+  padding: 0;
+}
+
+/* ---- The ambient home -------------------------------------------------------------------- */
+
+.home-ambient {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100dvh - var(--bar-h));
+  overflow: hidden;
+}
+
+/* The aurora: slow light from the agent colours. Calm, low, and behind everything. */
+.home-ambient__aurora {
+  position: absolute;
+  inset: -15%;
+  z-index: -1;
+  background:
+    radial-gradient(38% 46% at 18% 28%, color-mix(in srgb, var(--c-agent-1) 17%, transparent), transparent 72%),
+    radial-gradient(34% 44% at 82% 24%, color-mix(in srgb, var(--c-agent-2) 15%, transparent), transparent 72%),
+    radial-gradient(40% 44% at 76% 78%, color-mix(in srgb, var(--c-agent-3) 15%, transparent), transparent 72%),
+    radial-gradient(34% 40% at 24% 76%, color-mix(in srgb, var(--c-agent-4) 12%, transparent), transparent 72%);
+  animation: aurora-drift 56s ease-in-out infinite alternate;
+  will-change: transform;
+  pointer-events: none;
+}
+
+@keyframes aurora-drift {
+  from { transform: translate3d(-3%, 2%, 0) scale(1); }
+  to { transform: translate3d(3%, -2%, 0) scale(1.08); }
+}
+
+.home-ambient__foot {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  padding: 0 var(--sp-4) var(--sp-8);
+}
+
+.home-ambient__welcome {
+  display: grid;
+  gap: var(--sp-2);
+  width: min(560px, 100%);
+  padding: var(--sp-5) var(--sp-6);
+  border-radius: var(--r-lg);
+  text-align: center;
+}
+
+.home-ambient__title {
+  margin: 0;
+  font-size: var(--fs-h2);
+  line-height: var(--lh-h2);
+}
+
+.home-ambient__body {
+  margin: 0;
+  color: var(--c-text-muted);
+}
+
+.home-ambient__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--sp-2);
+  margin-top: var(--sp-2);
+}
+
+.home-ambient__how {
+  display: grid;
+  gap: var(--sp-2);
+  width: 288px;
+  max-width: calc(100vw - 48px);
+  padding: var(--sp-1);
+}
+
+.home-ambient__how ol {
+  display: grid;
+  gap: var(--sp-2);
+  margin: 0;
+  padding-left: var(--sp-5);
+}
+
+.home-ambient__pause {
+  position: absolute;
+  right: var(--sp-4);
+  bottom: var(--sp-4);
+  z-index: 2;
+}
+
+.home-ambient__close {
+  position: absolute;
+  top: var(--sp-3);
+  right: var(--sp-4);
+  z-index: 2;
+}
+
+@media (max-width: 639px) {
+  .home-ambient__pause { top: var(--sp-2); bottom: auto; right: var(--sp-3); }
+  .home-ambient__close { top: var(--sp-2); right: var(--sp-3); }
+  .home-ambient__welcome { padding: var(--sp-4); }
+}
+
+/* The first model was saved: the demo leaves over the screen that arrives under it (§3.2). */
+.home-ambient[data-leaving] {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  min-height: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 900ms var(--ease-out);
+}
+
+/* ---- The stage --------------------------------------------------------------------------- */
+
+.ambient {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 420px;
+  container-type: inline-size;
+}
+
+/* The three rows are 142 px apart (a third of the scene), and a card is 134 px: the stage reserves a 440 px scene, so rows never touch. */
+.ambient[data-layout="stack"] {
+  min-height: calc(var(--sp-6) + 2 * var(--lh-body) + 440px + var(--sp-2) + var(--lh-sm) + var(--sp-3));
+  flex: 0 0 auto;
+}
+
+.ambient__inner {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: var(--sp-6) var(--sp-4) var(--sp-3);
+}
+
+.ambient__question {
+  align-self: center;
+  max-width: 44rem;
+  min-height: var(--lh-body);
+  margin: 0;
+  color: var(--c-text-muted);
+  font-size: var(--fs-body);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.ambient[data-layout="stack"] .ambient__question { min-height: calc(var(--lh-body) * 2); padding-inline: var(--sp-8); font-size: var(--fs-sm); line-height: var(--lh-sm); }
+
+.ambient__scene {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.ambient__caption {
+  height: var(--lh-sm);
+  margin: var(--sp-2) 0 0;
+  color: var(--c-text-muted);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  text-align: center;
+  animation: caption-in 240ms var(--ease-out) both;
+}
+
+@keyframes caption-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* The table: a quiet ring between the seats. The stack layout has no room for it. */
+.ambient__table {
+  position: absolute;
+  left: 50%;
+  top: 48%;
+  width: min(14cqw, 210px);
+  aspect-ratio: 0.72;
+  translate: -50% -50%;
+  border: 1.5px solid var(--c-border-strong);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--c-surface) 55%, transparent), transparent);
+}
+
+.ambient[data-layout="stack"] .ambient__table { display: none; }
+
+/* Seats */
+.ambient__avatar-spot {
+  position: absolute;
+  display: grid;
+  justify-items: center;
+  gap: var(--sp-1);
+  translate: -50% -50%;
+}
+
+.ambient__avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--c-border);
+  border-radius: 50%;
+  background: var(--c-surface);
+  box-shadow: var(--shadow-1);
+}
+
+/* The thinking ring: a slow cone of the seat's own colour around the avatar. */
+.ambient__ring {
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  background: conic-gradient(transparent 0 50%, var(--seat) 100%);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+  opacity: 0;
+  transition: opacity 360ms var(--ease-out);
+}
+
+.ambient__avatar[data-ring="true"] .ambient__ring {
+  opacity: 1;
+  animation: ambient-spin 2.4s linear infinite;
+}
+
+@keyframes ambient-spin { to { transform: rotate(360deg); } }
+
+.ambient__name {
+  color: var(--c-text-muted);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+}
+
+/* Cards: a wrapper the size of the scene is moved by `transform`; the card sits at its corner. */
+.ambient__pos {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.ambient__card {
+  position: absolute;
+  left: 0;
+  top: 0;
+  translate: -50% -50%;
+  width: min(264px, 34cqw);
+  /* The height is reserved for the longest revision (old words struck, new ones added): header, six lines, a strip for notes. */
+  display: flex;
+  flex-direction: column;
+  height: 184px;
+  padding: 28px 14px 0;
+  overflow: hidden;
+  border: 1px solid var(--c-border);
+  border-top: 3px solid var(--seat);
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--c-surface) 88%, transparent);
+  box-shadow:
+    var(--shadow-1),
+    0 0 calc(var(--halo, 0) * 32px) color-mix(in srgb, var(--seat) calc(var(--halo, 0) * 42%), transparent);
+}
+
+.ambient__text {
+  margin: 0;
+  color: var(--c-text);
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  /* Six lines at most; a longer line is cut at the strip, never under the marks. */
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  line-clamp: 6;
+}
+
+.ambient__seal {
+  position: absolute;
+  top: 8px;
+  left: 12px;
+  display: inline-flex;
+}
+
+.ambient__badge {
+  position: absolute;
+  top: 7px;
+  right: 12px;
+  padding: 0 6px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-full);
+  color: var(--c-text-subtle);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.ambient__seg--del {
+  text-decoration: line-through;
+  text-decoration-color: var(--c-danger);
+}
+
+.ambient__seg--add {
+  border-radius: 3px;
+  color: var(--c-accent-text);
+  background: color-mix(in srgb, var(--c-accent) calc(var(--mark, 0) * 14%), transparent);
+  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--c-accent) calc(var(--mark, 0) * 70%), transparent);
+}
+
+/* Not typed yet: it holds its room so the lines never move. */
+.ambient__unseen {
+  /* `visibility` keeps the room but is not content, so a line that wraps later is no layout shift. */
+  visibility: hidden;
+  user-select: none;
+}
+
+.ambient__cursor {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 2px;
+  background: var(--seat);
+  vertical-align: text-bottom;
+  animation: ambient-blink 1s steps(2, start) infinite;
+}
+
+@keyframes ambient-blink { to { visibility: hidden; } }
+
+/* Out of the text flow: when the first letter lands, the lines under the dots must not move. */
+.ambient__dots {
+  position: absolute;
+  top: 33px;
+  left: 14px;
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  height: 1.2em;
+}
+
+.ambient[data-layout="stack"] .ambient__dots { top: 27px; left: 10px; }
+
+.ambient__dots i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--c-text-subtle);
+  animation: ambient-dot 1.3s ease-in-out infinite;
+}
+
+.ambient__dots i:nth-child(2) { animation-delay: 0.16s; }
+.ambient__dots i:nth-child(3) { animation-delay: 0.32s; }
+
+@keyframes ambient-dot {
+  0%, 80%, 100% { opacity: 0.3; }
+  40% { opacity: 1; }
+}
+
+/* A neighbour is reading the card: a soft light sweeps across it. */
+.ambient__card[data-scan]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    100deg,
+    transparent calc(var(--scan, 0) * 150% - 45%),
+    color-mix(in srgb, var(--seat) 20%, transparent) calc(var(--scan, 0) * 150% - 28%),
+    transparent calc(var(--scan, 0) * 150% - 10%)
+  );
+}
+
+/* Notes: small marks in a strip of their own under the text, always there so the card never grows. No numbers. */
+.ambient__notes {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--sp-1);
+  height: 30px;
+}
+
+.ambient__note {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+
+.ambient__note--agree { color: var(--c-success); background: var(--c-success-soft); }
+.ambient__note--partial { color: var(--c-warning); background: var(--c-warning-soft); }
+.ambient__note--disagree { color: var(--c-danger); background: var(--c-danger-soft); }
+
+/* A phone: three rows, cards the width of the screen's body. */
+.ambient[data-layout="stack"] .ambient__card {
+  width: 74cqw;
+  height: 134px;
+  padding: 22px 10px 0;
+}
+
+.ambient[data-layout="stack"] .ambient__text { font-size: 12px; line-height: 16px; -webkit-line-clamp: 5; line-clamp: 5; }
+.ambient[data-layout="stack"] .ambient__notes { height: 28px; }
+.ambient[data-layout="stack"] .ambient__seal { top: 5px; left: 10px; }
+.ambient[data-layout="stack"] .ambient__badge { top: 4px; right: 10px; }
+.ambient[data-layout="stack"] .ambient__avatar { width: 38px; height: 38px; }
+
+/* Paused: every loop holds still along with the clock. */
+.ambient[data-paused] .ambient__ring,
+.ambient[data-paused] .ambient__cursor,
+.ambient[data-paused] .ambient__dots i,
+.home-ambient[data-paused] .home-ambient__aurora {
+  animation-play-state: paused;
+}
+
+/* The slide layout, and reduced motion: no loops, no flight. Opacity still fades. */
+.ambient[data-slide] .ambient__ring,
+.ambient[data-slide] .ambient__cursor,
+.ambient[data-slide] .ambient__dots i,
+.home-ambient[data-reduced] .home-ambient__aurora {
+  animation: none;
+}
+
+.ambient[data-slide] .ambient__dots i { opacity: 0.7; }
+
+@media (prefers-reduced-motion: reduce) {
+  .home-ambient__aurora { animation: none; }
+  .home-ambient[data-leaving] { transition-duration: var(--dur-fast); }
+}
+
+html[data-motion="reduce"] .home-ambient__aurora { animation: none; }
+html[data-motion="reduce"] .home-ambient[data-leaving] { transition-duration: var(--dur-fast); }
+
+/* ---- The ready screen -------------------------------------------------------------------- */
+
+/* When the first model arrives the screen slides up under the fading demo (spring.gentle, ~360 ms). */
+.home-ready[data-entering] {
+  animation: ready-in var(--dur-slow) var(--ease-out) both;
+}
+
+@keyframes ready-in {
+  from { opacity: 0; transform: translateY(calc(var(--shift) * 3)); }
+  to { opacity: 1; transform: none; }
+}
+
+/* "New session" wakes once: a soft halo around the button (not in reduced motion). */
+.topbar__new[data-halo="true"] {
+  animation: new-halo 600ms var(--ease-out) 1;
+}
+
+@keyframes new-halo {
+  from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--c-accent) 55%, transparent); }
+  to { box-shadow: 0 0 0 12px color-mix(in srgb, var(--c-accent) 0%, transparent); }
+}
+
+@media (prefers-reduced-motion: reduce) { .topbar__new[data-halo="true"] { animation: none; } }
+html[data-motion="reduce"] .topbar__new[data-halo="true"] { animation: none; }
+
+/* "New session" while there is no model: soft, but still a button you can reach (§3.3). */
+.topbar__new[aria-disabled="true"] { opacity: 0.72; }
+
+/* ---- The ready screen's layout ----------------------------------------------------------- */
+
+/* One column for the hall, the demo card and the form, so they share a width and a centre line. */
+.home-loading { min-height: calc(100dvh - var(--bar-h)); }
+
+.home-ready {
+  max-width: 52rem;
+  margin: 0 auto;
+  padding: var(--sp-6) var(--sp-4) var(--sp-10);
+}
+
+@media (min-width: 640px) { .home-ready { padding-inline: var(--sp-6); } }
+
+.home-ready .hs { max-width: none; margin: 0 0 var(--sp-4); }
+.home-ready .panel { max-width: none; }
+.home-ready .hs-stage { max-width: none; margin-bottom: var(--sp-4); }
+
+.app > main[data-home] > .notice { max-width: 52rem; margin: var(--sp-4) auto 0; }
+
+/* Without the side panel the hall is a single column. */
+.hs-shell[data-bare="true"] { grid-template-columns: minmax(0, 1fr); }
+
+/* Stands where a seat card will be while the hall's chunk loads. */
+.hs-card--skeleton { height: 58px; }
+
+/* "New session" while the question field is on screen: it shows where it is, for 400 ms. */
+.setup[data-pulse] #setup-question {
+  box-shadow: 0 0 0 4px var(--c-accent-soft);
+  border-color: var(--c-accent);
+  transition: box-shadow var(--dur-fast) var(--ease-out);
+}

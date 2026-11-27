@@ -101,7 +101,7 @@ describe("Models tab: empty state and the add flow", () => {
     await addPreset("OpenAI", "gpt-x", KEY);
     expect(location.hash).toBe("#settings/models");
     // The toast lives inside the open dialog: outside it, the page is inert and nobody could press Undo.
-    expect((await screen.findByText("Model added: gpt-x")).closest("dialog.settings")).toBeTruthy();
+    expect((await screen.findByText(/^Model added: gpt-x/)).closest("dialog.settings")).toBeTruthy();
     const row = rowOf("gpt-x");
     expect(within(row).getByText("In this tab")).toBeTruthy();
     expect(within(row).getByText("Not tested")).toBeTruthy();
@@ -591,6 +591,8 @@ describe("Data tab", () => {
 
   it("refuses a file that carries a key, one that is not ours, and one over the limit", async () => {
     await openApp();
+    // The library opens a moment after the page; an import before that has nothing to import into.
+    await inSettings().findByText("No models yet");
     click(inSettings().getByRole("tab", { name: "Data" }));
     pick("data-import-input", file(modelsFile([{ label: "x", provider: "openai", model: "m", apiKey: KEY }])));
     const refused = await inSettings().findByText("The file has a key-like value, so it was refused.");
@@ -705,5 +707,39 @@ describe("About tab", () => {
     expect(inSettings().getByText(/second as a custom endpoint/)).toBeTruthy();
     click(inSettings().getByRole("button", { name: "Watch the demo" }));
     await waitFor(() => expect(settings().open).toBe(false));
+  });
+  const home = () => document.querySelector("main")?.getAttribute("data-home") ?? null;
+  const appScreen = () => document.querySelector(".app")?.getAttribute("data-screen") ?? null;
+
+  it("goes home from History and plays one pass of the demo", async () => {
+    await openApp();
+    await addPreset("OpenAI", "gpt-x", KEY);
+    click(inSettings().getByRole("button", { name: "Close settings" }));
+    await waitFor(() => expect(settings().open).toBe(false));
+    click(screen.getByRole("button", { name: "History" }));
+    await waitFor(() => expect(appScreen()).toBe("history"));
+    click(screen.getByRole("button", { name: "Settings" }));
+    await waitFor(() => expect(settings().open).toBe(true));
+    click(inSettings().getByRole("tab", { name: "About" }));
+    click(inSettings().getByRole("button", { name: "Watch the demo" }));
+    await waitFor(() => expect(settings().open).toBe(false));
+    expect(appScreen()).toBe("setup");
+    expect(home()).toBe("ambient-once");
+  });
+
+  it("with no model, watching sets no flag, so the first model still opens the composer", async () => {
+    await openApp();
+    await waitFor(() => expect(home()).toBe("ambient"));
+    click(inSettings().getByRole("tab", { name: "About" }));
+    click(inSettings().getByRole("button", { name: "Watch the demo" }));
+    await waitFor(() => expect(settings().open).toBe(false));
+    expect(home()).toBe("ambient");
+    act(() => {
+      history.replaceState(null, "", "/#settings/models");
+      globalThis.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    await waitFor(() => expect(settings().open).toBe(true));
+    await addPreset("OpenAI", "gpt-x", KEY);
+    await waitFor(() => expect(home()).toBe("ready"));
   });
 });

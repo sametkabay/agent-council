@@ -51,6 +51,8 @@ export function ModelsTab({
   onNavigate,
   onDirty,
   ask,
+  notice = null,
+  onCreateSession,
 }: {
   t: T;
   locale: Locale;
@@ -60,6 +62,10 @@ export function ModelsTab({
   onNavigate: (sub: string | null) => void;
   onDirty: (dirty: boolean) => void;
   ask: Confirm["ask"];
+  /** A line above the add flow, e.g. "At least one model is needed for a session." */
+  notice?: string | null;
+  /** The toast after the very first model offers to go to the composer. */
+  onCreateSession?: () => void;
 }) {
   const toast = useToast();
   const { models, vault } = library;
@@ -113,8 +119,17 @@ export function ModelsTab({
         if (!confirmed) return "cancelled";
       }
     }
+    const first = !input.existing && models.length === 0;
     const saved = await library.save(input);
-    toast({ tone: "success", message: t(input.existing ? "mdlSaved" : "mdlAdded", { name: saved.label }) });
+    toast(
+      first
+        ? {
+            tone: "success",
+            message: t("mdlAddedFirst", { name: saved.label }),
+            ...(onCreateSession ? { action: { label: t("mdlCreateSession"), onAction: onCreateSession } } : {}),
+          }
+        : { tone: "success", message: t(input.existing ? "mdlSaved" : "mdlAdded", { name: saved.label }) },
+    );
     trackDirty(false);
     onNavigate(null);
     return "saved";
@@ -167,9 +182,12 @@ export function ModelsTab({
     );
   }
 
+  const noticeBanner = notice ? <Banner tone="info" role="status">{notice}</Banner> : null;
+
   if (view === "providers") {
     return (
       <div className="models">
+        {noticeBanner}
         <div className="models__head">
           <Button variant="ghost" size="sm" icon={<ArrowLeft size={16} strokeWidth={1.75} />} onClick={() => void leave()}>
             {t("mdlBackToList")}
@@ -184,6 +202,7 @@ export function ModelsTab({
   if (view === "new" && flow.provider) {
     return (
       <div className="models">
+        {noticeBanner}
         <ModelForm
           key={`new-${flow.provider}-${flow.from?.id ?? ""}`}
           t={t}

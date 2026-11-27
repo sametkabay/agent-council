@@ -1,15 +1,20 @@
 // @vitest-environment jsdom
 import sample from "@/demo/sample-session.json";
 import "fake-indexeddb/auto";
+import { IDBFactory } from "fake-indexeddb";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { seedModels } from "@/testing/seedModel";
 import App from "./App";
 
 vi.mock("@/hall/CouncilHall", () => ({ CouncilHall: () => <div data-testid="hall" /> }));
 
 const fetchSpy = vi.fn(() => Promise.reject(new Error("the demo replay must not call a provider")));
 
-beforeEach(() => {
+beforeEach(async () => {
+  // With a model in the library the home screen is the ready screen, which offers the demo replay.
+  globalThis.indexedDB = new IDBFactory();
+  await seedModels(1);
   fetchSpy.mockClear();
   vi.stubGlobal("fetch", fetchSpy);
   vi.stubGlobal("matchMedia", (query: string) => ({

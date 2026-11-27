@@ -136,6 +136,8 @@ function usedProviders(draft: SetupDraft): ProviderId[] {
 
 export function SetupForm(props: SetupFormProps) {
   const { locale, draft, onDraft, vault, issues } = props;
+  // A blank form is not an error: the list of what is missing appears once the user has touched the form.
+  const [touched, setTouched] = useState(false);
   const t = (key: MessageKey) => translate(locale, key);
   const referee = draft.referee;
   const setSeat = (index: number, next: SeatDraft) =>
@@ -148,8 +150,10 @@ export function SetupForm(props: SetupFormProps) {
   return (
     <form
       className="panel setup"
+      onChange={() => setTouched(true)}
       onSubmit={(event) => {
         event.preventDefault();
+        setTouched(true);
         if (!blocked) props.onStart();
       }}
     >
@@ -159,6 +163,7 @@ export function SetupForm(props: SetupFormProps) {
       <label className="block">
         <span>{t("question")}</span>
         <textarea
+          id="setup-question"
           value={props.question}
           rows={3}
           placeholder={t("questionPlaceholder")}
@@ -246,7 +251,7 @@ export function SetupForm(props: SetupFormProps) {
         </fieldset>
       ) : null}
 
-      {issues.length > 0 ? (
+      {touched && issues.length > 0 ? (
         <div role="status">
           <ul className="issues">
             {issues.map((issue, index) => (

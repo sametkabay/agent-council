@@ -41,3 +41,23 @@ describe("TopBar", () => {
     expect(h.onNew).not.toHaveBeenCalled();
   });
 });
+
+describe("TopBar without a model", () => {
+  it("keeps New session reachable but soft, says why, and still opens the way to Models", () => {
+    const handlers = { onHome: vi.fn(), onNew: vi.fn(), onHistory: vi.fn(), onSettings: vi.fn() };
+    render(<TopBar t={t} busy={false} needsModel {...handlers} />);
+    const button = screen.getByRole("button", { name: "New session" });
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    expect((button as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(button);
+    expect(handlers.onNew).toHaveBeenCalledTimes(1);
+  });
+
+  it("glows once after the first model, and not otherwise", () => {
+    const handlers = { onHome: vi.fn(), onNew: vi.fn(), onHistory: vi.fn(), onSettings: vi.fn() };
+    const { rerender } = render(<TopBar t={t} busy={false} {...handlers} />);
+    expect(screen.getByRole("button", { name: "New session" }).getAttribute("data-halo")).toBeNull();
+    rerender(<TopBar t={t} busy={false} halo {...handlers} />);
+    expect(screen.getByRole("button", { name: "New session" }).getAttribute("data-halo")).toBe("true");
+  });
+});
