@@ -29,6 +29,8 @@ npm run e2e
 
 `npm run e2e` runs the Playwright suite (Chromium, WebKit and a Pixel 7 profile) against the production build, which it builds and serves itself on port 4183. It is not part of the pre-commit hook; run it before a review request. The first time, install the browsers with `npx playwright install chromium webkit`. Every request that leaves the preview is aborted, so the suite fails if the app ever reaches for a CDN or a provider.
 
+`e2e/real-model.spec.ts` is the one optional exception: it runs a whole session against a local OpenAI-compatible gateway (LiteLLM) and is skipped unless `LITELLM_KEY` is set (`LITELLM_KEY=... npm run e2e -- e2e/real-model.spec.ts --project=chromium`). The key is read from the environment only. The checklist it follows is the "Real-model pass" in `AGENTS.md`.
+
 Language and theme (Light, Dark, System) live in **Settings → General**, opened from the top bar or with Ctrl/⌘+`,` (deep link `#settings/general`). They apply at once and are remembered on this device. The colour contrast record for both themes is at the top of `src/styles/tokens.css`; a unit test keeps it in step with the tokens.
 
 `npm run dev` opens the hall. The first screen is an ambient demo; **History → Sample record** is the no-key way to see a whole session. `npm run build` writes a static site to `dist/` with a relative base, so it can be hosted from any folder or GitHub Pages path (`BASE_PATH=/agent-council/ npm run build` pins an absolute base).

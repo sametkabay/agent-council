@@ -34,3 +34,24 @@ Any change a user can see is checked in a real browser, not only in jsdom.
    `node ~/Projects/agentic/tools/ui-shot.mjs http://127.0.0.1:4180/ <outDir> [--click "selector"]...`
 3. Open the PNGs and `report.json`. Look for console errors, horizontal overflow and CLS at or above 0.1, and fix what you find.
 4. Stop your own preview when you are done. Put what you saw in the issue comment.
+
+### Real-model pass
+
+Run this when a change touches streaming, call timing, seat status, the hall or the inspector, and before a release. The mocks cannot show what a real provider does.
+
+1. Run one full council session end to end with real models (LiteLLM at `http://localhost:4000/v1`, Bearer auth). Type the key only into the browser BYOK field.
+2. Call and seat times are above zero and realistic. No `0ms` anywhere, in the call list or the metrics.
+3. Per-seat transitions: each seat moves waiting → thinking → done on its own. A slow seat never holds the fast ones back.
+4. Streaming: the reply text grows live in the seat cards and in the inspector's live call.
+5. Reasoning/thinking tokens show live where the model emits them (card toggle, inspector "Thinking").
+6. Header alignment: the top bar spans the window with no gap on the right at 1440×900.
+7. Desktop scroll at 1440×900: the page and the table stay fixed; only the log panel scrolls.
+8. Check desktop 1440×900 and mobile 390×844, in light and dark.
+
+The optional spec covers 2–8 (mobile and dark as overflow and header checks plus screenshots):
+
+```
+LITELLM_KEY=... npm run e2e -- e2e/real-model.spec.ts --project=chromium
+```
+
+It is skipped without `LITELLM_KEY`. `LITELLM_URL` and `LITELLM_MODELS` (comma separated) override the gateway and the three seats. Never put the key in traces, reports, screenshots, file names or fixtures: the spec turns trace, video and automatic screenshots off and sets the key from the page, so keep it that way. Look at the screenshots it writes to `test-results/`; the spec does not judge how they look.
