@@ -35,6 +35,8 @@ Language and theme (Light, Dark, System) live in **Settings → General**, opene
 
 `src/demo/sample-session.json` is a real recording of a 3-seat, 2-round session. Re-record it with `node scripts/record-demo.ts [--model composer-2.5]`; the script drives your own signed-in `cursor-agent` CLI, reads no key or `.env`, redacts the events and refuses to write a file that holds a key, e-mail address or local path. Replay never calls a provider.
 
+Fonts (Inter and JetBrains Mono, OFL) ship in the build. Each family has the stock Fontsource `latin` file plus a small Turkish subset in `src/assets/fonts/` (Ğ ğ Ş ş İ and ₺, weight axis kept; about 3 KB each) instead of the 83 KB `latin-ext` file. Rebuild the subsets with `node scripts/subset-fonts.ts` after upgrading the font packages or changing the character set. A character outside `latin` and the subset falls back to the system font.
+
 ## Product shape
 
 - 2–6 agents (default 3), 2–4 rounds (default 2).
