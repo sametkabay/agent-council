@@ -314,6 +314,37 @@ describe("ReplayView: where the inspector sits (ui-ux-v2 §9.2)", () => {
     expect(side().hidden).toBe(true);
   });
 
+  it("Esc closes the drawer from the playback bar too, and a field keeps its own Esc", () => {
+    matching = () => false;
+    render(<Harness />);
+    fireEvent.click(toggle());
+    expect(side().hidden).toBe(false);
+    // Focus on the play button, outside the drawer.
+    const play = document.querySelector<HTMLElement>(".rp-play")!;
+    play.focus();
+    fireEvent.keyDown(play, { key: "Escape" });
+    expect(side().hidden).toBe(true);
+    expect(document.activeElement).toBe(toggle());
+
+    fireEvent.click(toggle());
+    const field = document.createElement("input");
+    shell().appendChild(field);
+    fireEvent.keyDown(field, { key: "Escape" });
+    expect(side().hidden).toBe(false);
+    field.remove();
+  });
+
+  it("Alt+I that opens the drawer moves focus into it; Esc then closes it and gives the focus back", () => {
+    matching = () => false;
+    render(<Harness />);
+    fireEvent.keyDown(shell(), { key: "i", code: "KeyI", altKey: true });
+    expect(side().hidden).toBe(false);
+    expect(side().contains(document.activeElement)).toBe(true);
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    expect(side().hidden).toBe(true);
+    expect(document.activeElement).toBe(toggle());
+  });
+
   it("clicking a seat opens the drawer on that seat", () => {
     matching = () => false;
     render(<Harness />);

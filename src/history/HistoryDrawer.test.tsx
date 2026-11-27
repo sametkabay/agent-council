@@ -149,6 +149,17 @@ describe("HistoryDrawer", () => {
     expect(await screen.findByText("Session restored")).toBeTruthy();
   });
 
+  it("an Undo that fails says so instead of staying silent", async () => {
+    const restore = vi.fn(async () => {
+      throw new Error("quota");
+    });
+    setup({ onDelete: vi.fn(async () => restore) });
+    fireEvent.click(within(screen.getByRole("group", { name: "Rewrite it in Rust?" })).getByRole("button", { name: "Delete" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    expect(await screen.findByText("The session could not be restored.")).toBeTruthy();
+    expect(screen.queryByText("Session restored")).toBeNull();
+  });
+
   it("a delete that cannot be undone offers no Undo", async () => {
     setup();
     fireEvent.click(within(screen.getByRole("group", { name: "Rewrite it in Rust?" })).getByRole("button", { name: "Delete" }));

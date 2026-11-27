@@ -63,7 +63,7 @@ export function HistoryDrawer(props: HistoryDrawerProps) {
     const restore = await props.onDelete(item.sid);
     toast({
       message: t("hsDeleted"),
-      ...(restore ? { action: { label: t("mdlUndo"), onAction: () => void restore().then(() => toast({ tone: "success", message: t("hsRestored") })) } } : {}),
+      ...(restore ? { action: { label: t("mdlUndo"), onAction: () => void restore().then(() => toast({ tone: "success", message: t("hsRestored") }), () => toast({ tone: "danger", message: t("hsRestoreFailed") })) } } : {}),
     });
   };
 

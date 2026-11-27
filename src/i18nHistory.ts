@@ -26,6 +26,7 @@ export const historyEn = {
   hsFailed: "Failed",
   hsDeleted: "Session deleted",
   hsRestored: "Session restored",
+  hsRestoreFailed: "The session could not be restored.",
 
   insToggle: "Inspector",
   insClose: "Close the inspector",
@@ -55,6 +56,7 @@ export const historyTr: Record<keyof typeof historyEn, string> = {
   hsFailed: "Başarısız",
   hsDeleted: "Oturum silindi",
   hsRestored: "Oturum geri getirildi",
+  hsRestoreFailed: "Oturum geri getirilemedi.",
 
   insToggle: "Denetçi",
   insClose: "Denetçiyi kapat",

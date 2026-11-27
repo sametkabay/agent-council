@@ -186,10 +186,27 @@ export default function App() {
   /** The History drawer: the list is read each time it opens, so it never shows a stale session. */
   const showHistory = useCallback(() => {
     setHistoryError(null);
-    setHistoryNow(Date.now());
-    void refreshHistory().catch(() => setHistory([]));
     openHistory();
-  }, [refreshHistory, openHistory]);
+  }, [openHistory]);
+
+  // The drawer is a route (`#history`), so a reload, a link or Forward can open it without `showHistory`:
+  // the list and the clock are read whenever it is open and the store is ready (or has failed).
+  useEffect(() => {
+    if (!route.history) return;
+    const read = store ? store.listSessions() : storageFailed ? Promise.resolve([]) : null;
+    if (!read) return;
+    let live = true;
+    void read
+      .catch(() => [])
+      .then((items) => {
+        if (!live) return;
+        setHistoryNow(Date.now());
+        setHistory(items);
+      });
+    return () => {
+      live = false;
+    };
+  }, [route.history, store, storageFailed]);
 
   // The composer's own record: agents, rounds, seats and referee, never the question or a key.
   useEffect(() => {

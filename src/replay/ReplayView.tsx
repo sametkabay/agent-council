@@ -153,11 +153,41 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
     setInspectorPick(!inspectorOpen);
   }, [inspectorOpen]);
 
+  /** Alt+I that opens the drawer moves focus into it, so Esc and Tab work from there. */
+  const focusSide = useRef(false);
+  useEffect(() => {
+    if (!inspectorOpen || !focusSide.current) return;
+    focusSide.current = false;
+    root.current?.querySelector<HTMLElement>("#rv-side [role=tab][aria-selected=true], #rv-side button")?.focus();
+  }, [inspectorOpen]);
+
+  const closeDrawer = useCallback(() => {
+    setInspectorPick(false);
+    toggleButton.current?.focus();
+  }, []);
+
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.altKey && event.code === "KeyI" && !mobile) {
       event.preventDefault();
+      if (!wide) {
+        if (inspectorOpen) {
+          if ((event.target as Element).closest("#rv-side")) toggleButton.current?.focus();
+        } else focusSide.current = true;
+      }
       toggleInspector();
       return;
+    }
+    // As a drawer the inspector closes with Esc from anywhere in the view; fields, dialogs and
+    // widgets that used the key themselves (open lists, a selected log row) keep it.
+    if (event.key === "Escape" && !mobile && !wide && inspectorOpen && !event.defaultPrevented) {
+      const target = event.target as Element;
+      const own = target.closest("input, textarea, select, dialog, [role=dialog], [role=listbox], [role=menu]");
+      if (!own && !target.matches("[aria-expanded=true]") && !targetInfo(target).editable) {
+        event.preventDefault();
+        event.stopPropagation();
+        closeDrawer();
+        return;
+      }
     }
     const action = actionForKey(event.nativeEvent, targetInfo(event.target as Element));
     if (!action) return;
@@ -382,13 +412,6 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
           data-layout={wide ? "split" : "drawer"}
           aria-label={t("inspector")}
           hidden={mobile ? shown === "hall" : !inspectorOpen}
-          onKeyDown={(event) => {
-            // As a drawer it closes with Esc and hands the focus back to its button.
-            if (event.key !== "Escape" || mobile || wide) return;
-            event.stopPropagation();
-            setInspectorPick(false);
-            toggleButton.current?.focus();
-          }}
         >
           {!mobile ? (
             <div className="rv-side__head">
@@ -399,10 +422,7 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
                   label={t("insClose")}
                   icon={<X size={16} strokeWidth={1.75} />}
                   tooltipAlign="end"
-                  onClick={() => {
-                    setInspectorPick(false);
-                    toggleButton.current?.focus();
-                  }}
+                  onClick={closeDrawer}
                 />
               ) : null}
             </div>

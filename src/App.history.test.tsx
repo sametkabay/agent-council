@@ -69,6 +69,24 @@ describe("History drawer in the app", () => {
     expect(rows[1]).toContain("Rewrite it in Rust?");
   });
 
+  it("a reload on #history lists the sessions, with their groups, instead of staying a skeleton", async () => {
+    history.replaceState(null, "", "/#history");
+    render(<App />);
+    await within(drawer()).findByText("Which database for the cache?");
+    expect(drawer().querySelector("[aria-busy=true]")).toBeNull();
+    expect(within(drawer()).getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Today", "This week"]);
+  });
+
+  it("#history with no usable storage shows the empty state, not a skeleton", async () => {
+    history.replaceState(null, "", "/#history");
+    vi.stubGlobal("indexedDB", undefined);
+    globalThis.indexedDB = undefined as unknown as IDBFactory;
+    render(<App />);
+    await waitFor(() => expect(drawer()).toBeTruthy());
+    await waitFor(() => expect(drawer().querySelector("[aria-busy=true]")).toBeNull());
+    expect(within(drawer()).queryAllByRole("button", { name: "Replay" })).toHaveLength(0);
+  });
+
   it("the question opens the result screen, and the drawer closes", async () => {
     await openHistory();
     fireEvent.click(within(drawer()).getByRole("button", { name: /Rewrite it in Rust\?/ }));

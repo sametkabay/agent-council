@@ -123,6 +123,29 @@ test.describe("E9 · History", () => {
     await expect(replayView(page)).toHaveCount(0);
   });
 
+  test("a reload on #history shows the saved sessions, not a skeleton", async ({ page }) => {
+    await mockCouncil(page);
+    await twoModels(page);
+    await runCouncil(page, "Should the main street close at weekends?");
+    await expect(page.locator(".result")).toContainText("Answer");
+    await page.goto("/#history");
+    await page.reload();
+    await expect(drawer(page)).toBeVisible();
+    await expect(rows(page)).toHaveCount(1);
+    await expect(rows(page).first()).toContainText("Should the main street close at weekends?");
+    await expect(drawer(page).locator("[aria-busy=true]")).toHaveCount(0);
+  });
+
+  test("#history with no storage shows the empty state, not a skeleton", async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(window, "indexedDB", { value: undefined, configurable: true });
+    });
+    await page.goto("/#history");
+    await expect(drawer(page)).toBeVisible();
+    await expect(drawer(page).locator("[aria-busy=true]")).toHaveCount(0);
+    await expect(rows(page)).toHaveCount(0);
+  });
+
   test("the setup screen has no demo or import buttons any more", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByRole("button", { name: /Play the demo|Open demo replay|Import a record/ })).toHaveCount(0);
@@ -168,17 +191,42 @@ test.describe("keyboard", () => {
     }
   });
 
-  test("Alt+I toggles the inspector, and Esc closes it when it is a drawer", async ({ page, viewport }) => {
-    test.skip((viewport?.width ?? 0) >= 1280 || (viewport?.width ?? 0) < 768, "the drawer sizes only");
+  test.describe("the inspector as a drawer (1024 × 768)", () => {
+    test.use({ viewport: { width: 1024, height: 768 } });
+
+    test("Alt+I opens it with focus inside, Esc closes it and gives the focus to the Inspector button", async ({ page }) => {
+      await page.goto("/");
+      await openSample(page);
+      await expect(sideCard(page)).toBeHidden();
+      await page.keyboard.press("Alt+KeyI");
+      await expect(sideCard(page)).toBeVisible();
+      await expect(sideCard(page).locator(":focus")).toHaveCount(1);
+      await page.keyboard.press("Escape");
+      await expect(sideCard(page)).toBeHidden();
+      await expect(inspectorToggle(page)).toBeFocused();
+    });
+
+    test("Esc closes it from the playback bar as well", async ({ page }) => {
+      await page.goto("/");
+      await openSample(page);
+      await inspectorToggle(page).click();
+      await expect(sideCard(page)).toBeVisible();
+      await page.locator(".rp-play").focus();
+      await page.keyboard.press("Escape");
+      await expect(sideCard(page)).toBeHidden();
+      await expect(inspectorToggle(page)).toBeFocused();
+    });
+  });
+
+  test("the drawer layout is left alone at 1280 px", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto("/");
     await openSample(page);
-    await expect(sideCard(page)).toBeHidden();
-    await page.keyboard.press("Alt+KeyI");
     await expect(sideCard(page)).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(sideCard(page)).toBeHidden();
-    await expect(inspectorToggle(page)).toBeFocused();
+    await expect(sideCard(page)).toBeVisible();
   });
+
 });
 
 for (const size of [
