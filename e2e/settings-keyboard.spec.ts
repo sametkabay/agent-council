@@ -136,6 +136,52 @@ test.describe("Settings dialog and history", () => {
     await expect(page.getByRole("button", { name: "Settings", exact: true })).toBeFocused();
   });
 
+  const focusedTab = (page: import("@playwright/test").Page) =>
+    page.evaluate(() => {
+      const active = document.activeElement;
+      return { role: active?.getAttribute("role") ?? null, tabIndex: (active as HTMLElement | null)?.tabIndex ?? null, name: active?.textContent?.trim() ?? null };
+    });
+
+  test("a hash change while open moves focus to the new tab, never to a tabindex=-1 tab", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/#settings/models");
+    const dialog = await settingsOpen(page);
+    await expect(dialog.getByRole("tab", { name: "Models" })).toBeFocused();
+
+    // An in-app link to another tab.
+    await page.evaluate(() => {
+      location.hash = "#settings/data";
+    });
+    await expect(dialog.getByRole("tab", { name: "Data" })).toHaveAttribute("aria-selected", "true");
+    await expect(dialog.getByRole("tab", { name: "Data" })).toBeFocused();
+    expect(await focusedTab(page)).toMatchObject({ role: "tab", tabIndex: 0, name: "Data" });
+    await expect(dialog.getByRole("tab", { selected: true })).toHaveCount(1);
+
+    // Back: the previous tab is selected and focused again, and the arrows start from it.
+    await page.goBack();
+    await expect(dialog.getByRole("tab", { name: "Models" })).toHaveAttribute("aria-selected", "true");
+    await expect(dialog.getByRole("tab", { name: "Models" })).toBeFocused();
+    expect(await focusedTab(page)).toMatchObject({ role: "tab", tabIndex: 0 });
+    await page.keyboard.press("ArrowDown");
+    await expect(dialog.getByRole("tab", { name: "Data" })).toBeFocused();
+
+    await page.goForward();
+    await expect(dialog.getByRole("tab", { name: "Data" })).toBeFocused();
+  });
+
+  test("a hash change leaves focus alone when it was outside the tab list", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/#settings/models");
+    const dialog = await settingsOpen(page);
+    const close = dialog.getByRole("button", { name: "Close settings" });
+    await close.focus();
+    await page.evaluate(() => {
+      location.hash = "#settings/data";
+    });
+    await expect(dialog.getByRole("tab", { name: "Data" })).toHaveAttribute("aria-selected", "true");
+    await expect(close).toBeFocused();
+  });
+
   test("the close button closes it", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "Settings", exact: true }).click();

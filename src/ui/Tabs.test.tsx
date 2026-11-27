@@ -21,6 +21,14 @@ function Harness({ orientation = "horizontal" as "horizontal" | "vertical" }) {
   );
 }
 
+function Controlled({ selected }: { selected: string }) {
+  return (
+    <Tabs tabs={tabs} selected={selected} onSelect={() => {}} label="Sections" orientation="horizontal">
+      {(id) => <p>Panel {id}</p>}
+    </Tabs>
+  );
+}
+
 const tab = (name: string) => screen.getByRole("tab", { name });
 
 describe("Tabs", () => {
@@ -97,6 +105,33 @@ describe("Tabs", () => {
     expect(list.scrollLeft).toBe(240);
     fireEvent.scroll(list);
     expect(list.getAttribute("data-scroll-edge")).toBe("left right");
+  });
+
+  it("moves focus to the new selected tab when the selection changes from outside and focus was on a tab", () => {
+    const { rerender } = render(<Controlled selected="one" />);
+    tab("One").focus();
+    rerender(<Controlled selected="three" />);
+    expect(tab("Three").getAttribute("aria-selected")).toBe("true");
+    expect(document.activeElement).toBe(tab("Three"));
+    expect((document.activeElement as HTMLElement).tabIndex).toBe(0);
+  });
+
+  it("leaves focus alone when it was outside the tab list", () => {
+    const { rerender } = render(
+      <>
+        <button type="button">Elsewhere</button>
+        <Controlled selected="one" />
+      </>,
+    );
+    const other = screen.getByRole("button", { name: "Elsewhere" });
+    other.focus();
+    rerender(
+      <>
+        <button type="button">Elsewhere</button>
+        <Controlled selected="two" />
+      </>,
+    );
+    expect(document.activeElement).toBe(other);
   });
 
   it("a vertical rail does not scroll sideways, so it reports no edges", () => {
