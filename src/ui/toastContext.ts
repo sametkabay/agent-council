@@ -19,3 +19,32 @@ export function useToast(): (toast: ToastInput) => void {
   if (!show) throw new Error("useToast needs a ToastProvider");
   return show;
 }
+
+/**
+ * A modal `<dialog>` sits in the browser's top layer and makes everything outside it inert, so a
+ * toast shown while one is open would be unreachable behind it. Modals register here, and the
+ * toast region moves into the topmost one for as long as it is open.
+ */
+const overlays: HTMLElement[] = [];
+const overlayListeners = new Set<() => void>();
+const notifyOverlays = () => overlayListeners.forEach((listener) => listener());
+
+export function pushOverlay(element: HTMLElement): void {
+  if (!overlays.includes(element)) overlays.push(element);
+  notifyOverlays();
+}
+
+export function popOverlay(element: HTMLElement): void {
+  const index = overlays.indexOf(element);
+  if (index >= 0) overlays.splice(index, 1);
+  notifyOverlays();
+}
+
+export function topOverlay(): HTMLElement | null {
+  return overlays.at(-1) ?? null;
+}
+
+export function subscribeOverlays(listener: () => void): () => void {
+  overlayListeners.add(listener);
+  return () => void overlayListeners.delete(listener);
+}

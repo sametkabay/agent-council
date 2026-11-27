@@ -2,6 +2,7 @@ import { Eye, EyeOff, LoaderCircle, CircleAlert } from "lucide-react";
 import { useId, useState, type InputHTMLAttributes, type ReactNode, type Ref, type TextareaHTMLAttributes } from "react";
 import { cx } from "./cx.ts";
 import { IconButton } from "./Button.tsx";
+import { describedBy } from "./fieldIds.ts";
 
 interface FieldShellProps {
   label: string;
@@ -13,7 +14,7 @@ interface FieldShellProps {
   mono?: boolean;
 }
 
-function FieldFrame({
+export function FieldFrame({
   id,
   label,
   hint,
@@ -52,10 +53,6 @@ function FieldFrame({
   );
 }
 
-const describedBy = (id: string, hint?: string, error?: string): string | undefined => {
-  const ids = [hint ? `${id}-hint` : "", error ? `${id}-error` : ""].filter(Boolean).join(" ");
-  return ids || undefined;
-};
 
 export type TextFieldProps = FieldShellProps &
   Omit<InputHTMLAttributes<HTMLInputElement>, "id"> & { id?: string; ref?: Ref<HTMLInputElement>; trailing?: ReactNode };

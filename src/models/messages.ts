@@ -48,3 +48,23 @@ const MESSAGES: Record<ConnectionCode, Record<MessageLocale, string>> = {
 export function connectionMessage(code: ConnectionCode, locale: MessageLocale): string {
   return MESSAGES[code][locale];
 }
+
+const SHORT: Record<ConnectionCode, Record<MessageLocale, string>> = {
+  auth: { en: "Key rejected", tr: "Anahtar reddedildi" },
+  not_found: { en: "Not found", tr: "Bulunamadı" },
+  rate_limit: { en: "Rate limit", tr: "Hız sınırı" },
+  server: { en: "Provider error", tr: "Sağlayıcı hatası" },
+  bad_request: { en: "Request refused", tr: "İstek reddedildi" },
+  network: { en: "CORS / network error", tr: "CORS / ağ hatası" },
+  local_unreachable: { en: "Local server unreachable", tr: "Yerel sunucuya ulaşılamadı" },
+  timeout: { en: "Timed out", tr: "Zaman aşımı" },
+  bad_response: { en: "Reply not understood", tr: "Yanıt anlaşılamadı" },
+  no_key: { en: "No key", tr: "Anahtar yok" },
+  no_base_url: { en: "No base URL", tr: "Base URL yok" },
+  aborted: { en: "Cancelled", tr: "İptal edildi" },
+};
+
+/** A few words for a model row: what failed, without the sentence of `connectionMessage`. */
+export function connectionShort(code: ConnectionCode, locale: MessageLocale): string {
+  return SHORT[code][locale];
+}

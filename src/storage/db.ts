@@ -83,6 +83,10 @@ export interface SessionStore {
   putModels(entries: readonly ModelEntry[]): Promise<void>;
   deleteModel(id: string): Promise<void>;
   clearModels(): Promise<void>;
+  /** Every saved session. The model library and the settings stay. */
+  clearSessions(): Promise<void>;
+  /** Sessions, models and settings: everything this app keeps in IndexedDB. */
+  resetAll(): Promise<void>;
   /**
    * Once per database: turns the profiles of a config saved before the library into models, and
    * records that it did (`settings.migratedV2`). Returns the models it made.
@@ -162,6 +166,10 @@ export async function openSessionStore(name = "agent-council"): Promise<SessionS
     putModels: (entries) => writeModels(entries),
     deleteModel: (id) => db.delete("models", id),
     clearModels: () => db.clear("models"),
+    clearSessions: () => db.clear("sessions"),
+    async resetAll() {
+      await Promise.all([db.clear("sessions"), db.clear("models"), db.clear("settings")]);
+    },
     async migrateLegacyConfig(now = Date.now()) {
       if ((await db.get("settings", MIGRATED_KEY)) === true) return [];
       const parsed = parseConfig(await db.get("settings", CONFIG_KEY));

@@ -13,8 +13,6 @@ export const shellEn = {
   tabModels: "Models",
   tabData: "Data",
   tabAbout: "About",
-  tabSoonTitle: "Coming soon",
-  tabSoonText: "This section arrives in a later update.",
 
   genLanguage: "Language",
   genLanguageHelp: "Applies at once and is remembered on this device.",
@@ -44,8 +42,6 @@ export const shellTr: Record<keyof typeof shellEn, string> = {
   tabModels: "Modeller",
   tabData: "Veri",
   tabAbout: "Hakkında",
-  tabSoonTitle: "Yakında",
-  tabSoonText: "Bu bölüm sonraki bir güncellemede gelecek.",
 
   genLanguage: "Dil",
   genLanguageHelp: "Hemen uygulanır ve bu cihazda hatırlanır.",

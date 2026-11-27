@@ -21,3 +21,68 @@ export async function storedPrefs(page: Page): Promise<Record<string, unknown>> 
 
 export const rootAttr = (page: Page, name: string): Promise<string | null> =>
   page.evaluate((attr) => document.documentElement.getAttribute(attr), name);
+
+export const FAKE_KEY = "sk-test-0000";
+
+export interface ProviderReply {
+  status?: number;
+  json?: unknown;
+  /** Abort the request the way a browser reports a CORS block. */
+  abort?: boolean;
+}
+
+/**
+ * Answers the requests a page makes to a provider, preflight included, so the browser's CORS rules
+ * still apply to the answer. Returns the requests seen, for assertions.
+ */
+export async function mockProvider(
+  page: Page,
+  url: string | RegExp,
+  reply: (request: { url: string; method: string; headers: Record<string, string> }) => ProviderReply,
+): Promise<Array<{ url: string; method: string; headers: Record<string, string> }>> {
+  const seen: Array<{ url: string; method: string; headers: Record<string, string> }> = [];
+  const cors = {
+    "access-control-allow-origin": "*",
+    "access-control-allow-headers": "*",
+    "access-control-allow-methods": "GET, POST, OPTIONS",
+  };
+  await page.route(url, async (route) => {
+    const request = route.request();
+    if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+    const info = { url: request.url(), method: request.method(), headers: request.headers() };
+    seen.push(info);
+    const answer = reply(info);
+    if (answer.abort) return route.abort("failed");
+    return route.fulfill({
+      status: answer.status ?? 200,
+      headers: { ...cors, "content-type": "application/json" },
+      body: JSON.stringify(answer.json ?? {}),
+    });
+  });
+  return seen;
+}
+
+/** Everything in every IndexedDB database of the page, as one string, for leak checks. */
+export async function dumpIndexedDb(page: Page): Promise<string> {
+  return page.evaluate(async () => {
+    const out: unknown[] = [];
+    for (const info of await indexedDB.databases()) {
+      if (!info.name) continue;
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open(info.name as string);
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      for (const name of Array.from(db.objectStoreNames)) {
+        const rows = await new Promise<unknown[]>((resolve, reject) => {
+          const request = db.transaction(name).objectStore(name).getAll();
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error);
+        });
+        out.push({ store: name, rows });
+      }
+      db.close();
+    }
+    return JSON.stringify(out);
+  });
+}
