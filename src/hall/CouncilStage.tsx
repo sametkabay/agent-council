@@ -186,6 +186,7 @@ export function CouncilStage(props: CouncilStageProps): ReactElement {
   const hasReferee = refereeName !== null || state.referee !== "none";
   const sceneStyle = {
     aspectRatio: layout === "wide" ? `${geo.width} / ${geo.height}` : undefined,
+    "--cs-ratio": layout === "wide" ? `${geo.width / geo.height}` : undefined,
     "--cs-scale": scale,
     "--cs-card-w": layout === "wide" ? `${cardSize(state.count).width / geo.width}` : undefined,
     "--cs-av": `${((geo.seatRadius * 2) / geo.width) * 100}`,
