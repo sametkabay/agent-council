@@ -57,7 +57,8 @@
 @media (min-width: 1280px) {
   .app[data-screen="running"],
   .app[data-screen="replay"] {
-    /* Height taken by everything on the stage column except the table (a replay also has its banner). */
+    /* Height taken by everything on the stage column except the table (a replay also has its banner).
+       The text part is in rem so a larger root font keeps the table from overflowing; px + rem add up to the old value at 16 px. */
     --stage-chrome: 380px;
     display: flex;
     flex-direction: column;
@@ -67,9 +68,9 @@
     /* The containing block of the visually hidden helpers inside, so the clip catches them too. */
     position: relative;
   }
-  .app[data-screen="replay"] { --stage-chrome: 520px; }
+  .app[data-screen="replay"] { --stage-chrome: calc(176px + 21.5rem); }
   /* Touch targets make the replay toolbar taller on a coarse pointer. */
-  @media (pointer: coarse) { .app[data-screen="replay"] { --stage-chrome: 545px; } }
+  @media (pointer: coarse) { .app[data-screen="replay"] { --stage-chrome: calc(177px + 23rem); } }
   /* The bar keeps its full height; only <main> gives way. */
   .app[data-screen="running"] > .topbar,
   .app[data-screen="replay"] > .topbar { flex: none; }

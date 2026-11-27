@@ -134,3 +134,29 @@ test.describe("AGE-70 · desktop layout at 1440×900", () => {
     });
   });
 });
+
+// AGE-77: `--stage-chrome` carries a rem part, so a larger root font keeps the stage column from overflowing.
+test.describe("AGE-77 · replay stage with a larger root font", () => {
+  const cases: Array<{ width: number; height: number; root: number }> = [
+    { width: 1440, height: 900, root: 18 },
+    { width: 1920, height: 1080, root: 18 },
+    { width: 1536, height: 864, root: 18 },
+    { width: 1440, height: 900, root: 20 },
+    { width: 1920, height: 1080, root: 20 },
+  ];
+  for (const { width, height, root } of cases) {
+    test(`replay at ${width}×${height} with a ${root}px root font: the stage column does not overflow`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto("/");
+      // `:root` in global.css outranks a bare `html` rule, so the override needs `!important`.
+      await page.addStyleTag({ content: `:root { font-size: ${root}px !important; }` });
+      await page.getByRole("button", { name: "History", exact: true }).click();
+      await page.locator("dialog.hd[open]").getByRole("button", { name: /Sample record/ }).click();
+      await expect(page.locator(".rv")).toBeVisible();
+      await pressReplay(page, "To end");
+      expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe(`${root}px`);
+      await expectNoPageScroll(page);
+      await expectStageFits(page);
+    });
+  }
+});
