@@ -203,6 +203,30 @@ test.describe("layout", () => {
   });
 });
 
+test.describe("Fetch models button lines up with the Model input at 1440 px", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  for (const theme of ["light", "dark"] as const) {
+    for (const provider of [/^OpenAI/, /^Custom endpoint/]) {
+      test(`${theme}, ${String(provider)}: same top and bottom edge (±1 px)`, async ({ page, isMobile }) => {
+        test.skip(isMobile, "touch targets are 44 px tall on a coarse pointer; the fine-pointer layout is measured");
+        await page.emulateMedia({ colorScheme: theme });
+        const dialog = await openModels(page);
+        await dialog.getByRole("button", { name: "Add your first model" }).click();
+        await dialog.getByRole("button", { name: provider }).click();
+        const button = dialog.getByRole("button", { name: "Fetch models" });
+        await expect(button).toBeVisible();
+        const input = await dialog.getByLabel("Model", { exact: true }).boundingBox();
+        const action = await button.boundingBox();
+        expect(input).not.toBeNull();
+        expect(action).not.toBeNull();
+        expect(Math.abs(action!.y - input!.y)).toBeLessThanOrEqual(1);
+        expect(Math.abs(action!.y + action!.height - (input!.y + input!.height))).toBeLessThanOrEqual(1);
+      });
+    }
+  }
+});
+
 test.describe("tab strip at 390 px", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
