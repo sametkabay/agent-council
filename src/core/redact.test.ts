@@ -100,6 +100,46 @@ describe("createStreamRedactor", () => {
     }
   });
 
+  /** Every chunk size from 1 to 40: the text is released as one unit per size, nothing raw leaks. */
+  function everyChunkSize(text: string, secrets: string[], forbidden: RegExp, expected: string): void {
+    for (let size = 1; size <= 40; size += 1) {
+      const chunks: string[] = [];
+      for (let at = 0; at < text.length; at += size) chunks.push(text.slice(at, at + size));
+      const out = run(chunks, secrets);
+      expect(out.join(""), `chunk size ${size}`).toBe(expected);
+      for (const piece of out) expect(piece, `chunk size ${size}`).not.toMatch(forbidden);
+    }
+  }
+
+  it("masks a JWT longer than the hold-back limit at every chunk size", () => {
+    const header = `eyJ${"h".repeat(37)}`;
+    const payload = "p".repeat(400);
+    const signature = "s".repeat(50);
+    const jwt = `${header}.${payload}.${signature}`;
+    expect(jwt.length).toBeGreaterThan(256);
+    everyChunkSize(`token ${jwt} done`, [], /eyJ|hhhh|pppp|ssss/, "token [REDACTED] done");
+    everyChunkSize(`${jwt}`, [], /eyJ|hhhh|pppp|ssss/, "[REDACTED]");
+  });
+
+  it("masks a long key with a known prefix, and a long Bearer token, at every chunk size", () => {
+    const anthropic = `sk-ant-api03-${"A1b2".repeat(100)}`;
+    everyChunkSize(`use ${anthropic} ok`, [], /sk-|A1b2/, "use [REDACTED] ok");
+    const bearer = `Bearer ${"Zy9x".repeat(100)}`;
+    everyChunkSize(`Authorization: ${bearer} ok`, [], /Zy9x|Bearer/, "Authorization: [REDACTED] ok");
+  });
+
+  it("masks a --api-key / --token value that contains punctuation, at every chunk size", () => {
+    everyChunkSize("run --api-key abc!defghij now", [], /abc|defg|ghij/, "run --api-key [REDACTED] now");
+    everyChunkSize("run --token=ab,cd:ef/gh.ij;kl now", [], /ab,|cd:|ef\/|gh\.|ij;|kl/, "run --token=[REDACTED] now");
+    everyChunkSize("run --api-key a!b@c#d$e%f^g&h now", [], /a!b|c#d|e%f|g&h/, "run --api-key [REDACTED] now");
+  });
+
+  it("still lets ordinary words through while a prefix lookalike is only a word", () => {
+    const out = run(["the task-list and a risk-free --tokens list arrive. ", "ok "], []);
+    expect(out.join("")).toBe("the task-list and a risk-free --tokens list arrive. ok ");
+    expect(out[0]).toBe("the task-list and a risk-free --tokens list arrive. ");
+  });
+
   it("ignores secrets that are too short to be told apart from words", () => {
     expect(run(["a sk b"], ["sk"]).join("")).toBe("a sk b");
   });

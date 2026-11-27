@@ -55,6 +55,18 @@ const KEY_CHARS_AT_END = new RegExp(`[A-Za-z0-9_\\-.~+/=]{0,${HOLD_BACK_CHARS}}$
 /** A prefix of a `Bearer <token>` or `--api-key <value>` that is still waiting for its value. */
 const OPEN_PREFIX_AT_END = /(?:\bBearer\s*|--(?:api-key|token)(?:\s+|=)?)$/i;
 
+/**
+ * A secret that has started and has no end yet. The hold-back cap above does not apply to these:
+ * a key with a known prefix, a `Bearer` token and a `--api-key`/`--token` value are held from their
+ * first character until a character that cannot belong to them arrives, however long they run
+ * (a JWT is often longer than the cap, and a flag value can carry punctuation).
+ */
+const OPEN_SECRET_AT_END: readonly RegExp[] = [
+  /\b(?:sk-|xai-|gsk_|github_pat_|ghp_|AIza|eyJ)[A-Za-z0-9_\-.]*$/,
+  /\bBearer\s+[A-Za-z0-9\-._~+/]*=*$/i,
+  /--(?:api-key|token)(?:(?:\s+|=)\S*)?$/i,
+];
+
 export interface StreamRedactor {
   /** Adds a chunk. Returns the part that is safe to show: no secret in it, whole or in part. */
   push(chunk: string): string;
@@ -75,6 +87,10 @@ export function createStreamRedactor(secrets: readonly string[] = []): StreamRed
 
   const safeCut = (): number => {
     let cut = pending.length - (KEY_CHARS_AT_END.exec(pending)?.[0].length ?? 0);
+    for (const rule of OPEN_SECRET_AT_END) {
+      const started = rule.exec(pending);
+      if (started) cut = Math.min(cut, started.index);
+    }
     const open = OPEN_PREFIX_AT_END.exec(pending.slice(0, cut));
     if (open) cut -= open[0].length;
     // The end of the text may be the start of a verbatim secret (one with characters a key does not usually have).
