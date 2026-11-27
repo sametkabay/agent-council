@@ -1,3 +1,4 @@
+import { composerEn, composerTr } from "./i18nComposer";
 import { homeEn, homeTr } from "./i18nHome";
 import { inspectorEn, inspectorTr } from "./i18nInspector";
 import { modelsEn, modelsTr } from "./i18nModels";
@@ -134,6 +135,7 @@ const en = {
   ...shellEn,
   ...homeEn,
   ...modelsEn,
+  ...composerEn,
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -268,6 +270,7 @@ const tr: Messages = {
   ...shellTr,
   ...homeTr,
   ...modelsTr,
+  ...composerTr,
 };
 
 export const messages: Record<Locale, Messages> = { en, tr };

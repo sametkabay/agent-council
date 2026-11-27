@@ -49,12 +49,12 @@ describe("top bar", () => {
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: "History" }));
     expect(await screen.findByText("Saved sessions")).toBeTruthy();
-    expect(screen.queryByText("Session setup")).toBeNull();
+    expect(screen.queryByText("What do you want to ask the council?")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "New session" }));
-    expect(await screen.findByText("Session setup")).toBeTruthy();
+    expect(await screen.findByText("What do you want to ask the council?")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "History" }));
     fireEvent.click(screen.getByRole("button", { name: "Agent Council, home" }));
-    expect(await screen.findByText("Session setup")).toBeTruthy();
+    expect(await screen.findByText("What do you want to ask the council?")).toBeTruthy();
   });
 });
 

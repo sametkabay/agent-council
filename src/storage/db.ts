@@ -2,6 +2,7 @@ import { openDB, type DBSchema, type IDBPDatabase } from "idb";
 import { parseConfig, type CouncilProfileConfig } from "@/core/config";
 import { redactEvent, redactText } from "@/core/redact";
 import type { CouncilEvent } from "@/core/types";
+import { parseComposer, type ComposerRecord } from "@/models/composer";
 import { entriesFromLegacyConfig } from "@/models/migrate";
 import { MODEL_LIMIT, parseModelEntry, type ModelEntry } from "@/models/types";
 
@@ -43,6 +44,7 @@ export const DB_VERSION = 2;
 
 const CONFIG_KEY = "config";
 const MIGRATED_KEY = "migratedV2";
+const COMPOSER_KEY = "composer";
 
 /** The library is full. The 31st model is refused, not silently dropped. */
 export class ModelLimitError extends Error {
@@ -75,6 +77,10 @@ export interface SessionStore {
   deleteSession(sid: string): Promise<void>;
   saveConfig(config: CouncilProfileConfig): Promise<void>;
   loadConfig(): Promise<CouncilProfileConfig | null>;
+  /** The composer's seats, rounds and referee choice (ui-ux-v2 §5.2). Never the question, never a key. */
+  saveComposer(record: ComposerRecord): Promise<void>;
+  /** `null` when nothing was saved or what is there does not fit the schema. */
+  loadComposer(): Promise<ComposerRecord | null>;
   /** Oldest first. An unreadable record is left out rather than shown half-valid. */
   listModels(): Promise<ModelEntry[]>;
   /** Adds or replaces one model. Throws `ModelLimitError` when a new one would pass the limit. */
@@ -160,6 +166,12 @@ export async function openSessionStore(name = "agent-council"): Promise<SessionS
     async loadConfig() {
       const parsed = parseConfig(await db.get("settings", CONFIG_KEY));
       return parsed.ok ? parsed.config : null;
+    },
+    async saveComposer(record) {
+      await db.put("settings", record, COMPOSER_KEY);
+    },
+    async loadComposer() {
+      return parseComposer(await db.get("settings", COMPOSER_KEY));
     },
     listModels: readModels,
     putModel: (entry) => writeModels([entry]),

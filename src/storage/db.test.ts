@@ -2,18 +2,16 @@ import "fake-indexeddb/auto";
 import { describe, expect, it } from "vitest";
 import { createMockModel } from "@/core/mockModel";
 import { runCouncil } from "@/core/engine";
-import { draftToConfig, createInitialSetup } from "@/hall/setup";
+import { testConfig } from "@/testing/testConfig";
 import { openDB } from "idb";
+import type { ComposerRecord } from "@/models/composer";
 import { createModelEntry, MODEL_LIMIT, type ModelDraft } from "@/models/types";
 import { DB_VERSION, ModelLimitError, openSessionStore, redactRecord, type SessionRecord } from "./db.ts";
 
 let counter = 0;
 const fresh = () => openSessionStore(`db-test-${(counter += 1)}`);
 
-async function record(sid: string, createdAt: number, question = "Q?"): Promise<SessionRecord> {
-  const draft = createInitialSetup();
-  draft.seats = draft.seats.map(() => ({ provider: "openai", model: "m" }));
-  draft.referee = { mode: "none" };
+async function recordFor(sid: string, createdAt: number, question = "Q?"): Promise<SessionRecord> {
   const result = await runCouncil(
     { question, seed: 1, hakemProfileId: null },
     createMockModel(1),
@@ -25,7 +23,7 @@ async function record(sid: string, createdAt: number, question = "Q?"): Promise<
     question,
     status: "completed",
     winnerSeat: result.winnerSeat,
-    config: draftToConfig(draft, { lang: "en", theme: "dark" }),
+    config: testConfig(),
     events: result.events,
     lazy: {},
   };
@@ -34,9 +32,9 @@ async function record(sid: string, createdAt: number, question = "Q?"): Promise<
 describe("IndexedDB session history", () => {
   it("saves, lists newest first, opens and deletes sessions", async () => {
     const store = await fresh();
-    await store.saveSession(await record("A", 100, "first"), []);
-    await store.saveSession(await record("B", 300, "third"), []);
-    await store.saveSession(await record("C", 200, "second"), []);
+    await store.saveSession(await recordFor("A", 100, "first"), []);
+    await store.saveSession(await recordFor("B", 300, "third"), []);
+    await store.saveSession(await recordFor("C", 200, "second"), []);
     expect((await store.listSessions()).map((item) => item.question)).toEqual(["third", "second", "first"]);
     const opened = await store.getSession("C");
     expect(opened?.events.length).toBeGreaterThan(10);
@@ -50,7 +48,7 @@ describe("IndexedDB session history", () => {
   it("history survives closing and reopening the database", async () => {
     const name = `db-persist-${(counter += 1)}`;
     const first = await openSessionStore(name);
-    await first.saveSession(await record("P", 1), []);
+    await first.saveSession(await recordFor("P", 1), []);
     first.close();
     const second = await openSessionStore(name);
     expect((await second.listSessions()).map((item) => item.sid)).toEqual(["P"]);
@@ -60,10 +58,7 @@ describe("IndexedDB session history", () => {
   it("stores the config through the schema, and a corrupt one loads as null", async () => {
     const store = await fresh();
     expect(await store.loadConfig()).toBeNull();
-    const draft = createInitialSetup();
-    draft.seats = draft.seats.map(() => ({ provider: "gemini", model: "typed" }));
-    draft.referee = { mode: "none" };
-    const config = draftToConfig(draft, { lang: "tr", theme: "light" });
+    const config = testConfig({ seats: { provider: "gemini", model: "typed" }, lang: "tr", theme: "light" });
     await store.saveConfig(config);
     expect(await store.loadConfig()).toEqual(config);
     await store.saveConfig({ ...config, version: 9 } as unknown as typeof config);
@@ -71,8 +66,35 @@ describe("IndexedDB session history", () => {
     store.close();
   });
 
+  it("keeps the composer record across reopening; a corrupt one loads as null", async () => {
+    const name = `db-composer-${(counter += 1)}`;
+    const first = await openSessionStore(name);
+    expect(await first.loadComposer()).toBeNull();
+    const record: ComposerRecord = { version: 1, agentCount: 4, rounds: 3, seatModelIds: ["m-abc1", null, "m-abc2", null, null, null], referee: "none" };
+    await first.saveComposer(record);
+    first.close();
+    const again = await openSessionStore(name);
+    expect(await again.loadComposer()).toEqual(record);
+    await again.saveComposer({ ...record, referee: "gpt-4o" } as never);
+    expect(await again.loadComposer()).toBeNull();
+    again.close();
+  });
+
+  it("the composer record holds no question: clearing the history leaves it, resetting everything removes it", async () => {
+    const store = await fresh();
+    const record: ComposerRecord = { version: 1, agentCount: 2, rounds: 2, seatModelIds: [null, null], referee: "unset" };
+    await store.saveComposer(record);
+    await store.saveSession(await recordFor("A", 100), []);
+    await store.clearSessions();
+    expect(await store.loadComposer()).toEqual(record);
+    expect(JSON.stringify(await store.loadComposer())).not.toContain("Q?");
+    await store.resetAll();
+    expect(await store.loadComposer()).toBeNull();
+    store.close();
+  });
+
   it("redactRecord drops trace events and scrubs every text field", async () => {
-    const base = await record("R", 1, "uses plain-secret-key-000111");
+    const base = await recordFor("R", 1, "uses plain-secret-key-000111");
     const trace = { ...base.events[0]!, seq: 999, type: "call.delta" as const, cls: "trace" as const };
     const out = redactRecord(
       { ...base, events: [...base.events, trace], lazy: { "0": { ok: false, reason: "plain-secret-key-000111" } } },
@@ -96,7 +118,7 @@ describe("model library store (db v2)", () => {
         upgrade.createObjectStore("settings");
       },
     });
-    const sample = await record("OLD", 5, "from v1");
+    const sample = await recordFor("OLD", 5, "from v1");
     await old.put("sessions", sample);
     old.close();
     const store = await openSessionStore(name);
@@ -126,17 +148,14 @@ describe("model library store (db v2)", () => {
 
   it("clears the sessions alone, and resets everything the app keeps", async () => {
     const store = await fresh();
-    await store.saveSession(await record("A", 100), []);
+    await store.saveSession(await recordFor("A", 100), []);
     await store.putModel(createModelEntry(draft(), { now: 10 }));
-    const setup = createInitialSetup();
-    setup.seats = setup.seats.map(() => ({ provider: "gemini", model: "typed" }));
-    setup.referee = { mode: "none" };
-    await store.saveConfig(draftToConfig(setup, { lang: "en", theme: "dark" }));
+    await store.saveConfig(testConfig({ seats: { provider: "gemini", model: "typed" } }));
     expect(await store.loadConfig()).not.toBeNull();
     await store.clearSessions();
     expect(await store.listSessions()).toEqual([]);
     expect(await store.listModels()).toHaveLength(1);
-    await store.saveSession(await record("B", 200), []);
+    await store.saveSession(await recordFor("B", 200), []);
     await store.resetAll();
     expect(await store.listSessions()).toEqual([]);
     expect(await store.listModels()).toEqual([]);
@@ -184,13 +203,16 @@ describe("model library store (db v2)", () => {
 
   it("migrates an old config once: a model per distinct (provider, model), then never again", async () => {
     const store = await fresh();
-    const old = createInitialSetup();
-    old.agentCount = 3;
-    old.seats = old.seats.map((seat, i) =>
-      i === 1 ? { provider: "anthropic", model: "claude-y" } : i < 3 ? { provider: "openai", model: "gpt-x" } : seat,
+    await store.saveConfig(
+      testConfig({
+        seats: [
+          { provider: "openai", model: "gpt-x" },
+          { provider: "anthropic", model: "claude-y" },
+          { provider: "openai", model: "gpt-x" },
+        ],
+        referee: { provider: "openai", model: "gpt-x" },
+      }),
     );
-    old.referee = { mode: "model", provider: "openai", model: "gpt-x" };
-    await store.saveConfig(draftToConfig(old, { lang: "en", theme: "dark" }));
     const made = await store.migrateLegacyConfig(1000);
     expect(made.map((m) => [m.label, m.provider, m.keyRef])).toEqual([
       ["gpt-x", "openai", "openai"],
@@ -209,10 +231,7 @@ describe("model library store (db v2)", () => {
   it("with no config, migration still marks itself done; a corrupt config makes nothing", async () => {
     const empty = await fresh();
     expect(await empty.migrateLegacyConfig()).toEqual([]);
-    const config = createInitialSetup();
-    config.seats = config.seats.map(() => ({ provider: "openai", model: "m" }));
-    config.referee = { mode: "none" };
-    await empty.saveConfig(draftToConfig(config, { lang: "en", theme: "dark" }));
+    await empty.saveConfig(testConfig());
     expect(await empty.migrateLegacyConfig()).toEqual([]);
     empty.close();
     const name = `db-badcfg-${(counter += 1)}`;

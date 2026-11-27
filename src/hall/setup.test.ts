@@ -1,31 +1,53 @@
 import { describe, expect, it } from "vitest";
 import { PROVIDER_LIST } from "@/providers-http";
 import { LIMITS } from "@/core/types";
+import { parseComposer } from "@/models/composer";
+import { createModelEntry, type ModelEntry } from "@/models/types";
 import { describeIssue } from "./issues.ts";
 import {
-  configToDraft,
+  assignSameModel,
+  clearSeats,
   createInitialSetup,
+  distributeModels,
   draftToConfig,
   estimateCalls,
+  fromComposerRecord,
+  repeatedModel,
   seatProfileId,
+  toComposerRecord,
   validateSetup,
   withAgentCount,
+  withReferee,
   withRounds,
+  withSeat,
   type SetupDraft,
 } from "./setup.ts";
 
-const always = () => true;
-const never = () => false;
 const options = { lang: "en", theme: "dark" } as const;
+
+function library(): ModelEntry[] {
+  const specs = [
+    { provider: "openai", model: "model-0" },
+    { provider: "anthropic", model: "model-1" },
+    { provider: "gemini", model: "ref-model" },
+    { provider: "ollama", model: "local" },
+  ] as const;
+  return specs.map((spec, index) => createModelEntry({ label: `Label ${index}`, ...spec }, { now: 10 + index, id: `m-lib${index}` }));
+}
+
+const models = library();
+const hasAll = () => true;
+const hasNone = () => false;
+const check = (draft: SetupDraft, question = "Q?", hasKey: (keyRef: string) => boolean = hasAll) =>
+  validateSetup(draft, { question, models, hasKey });
 
 function ready(): SetupDraft {
   const draft = createInitialSetup();
-  draft.seats = draft.seats.map((_, index) => ({
-    provider: index % 2 === 0 ? "openai" : "anthropic",
-    model: `model-${index}`,
-  }));
-  draft.referee = { mode: "model", provider: "gemini", model: "ref-model" };
-  return draft;
+  return {
+    ...draft,
+    seatModelIds: draft.seatModelIds.map((_, index) => (index % 2 === 0 ? "m-lib0" : "m-lib1")),
+    referee: "m-lib2",
+  };
 }
 
 describe("there is no default model", () => {
@@ -33,28 +55,28 @@ describe("there is no default model", () => {
     const draft = createInitialSetup();
     expect(draft.agentCount).toBe(3);
     expect(draft.rounds).toBe(2);
-    expect(draft.seats).toHaveLength(LIMITS.maxAgents);
-    for (const seat of draft.seats) expect(seat).toEqual({ provider: "", model: "" });
-    expect(draft.referee).toEqual({ mode: "unset" });
+    expect(draft.seatModelIds).toHaveLength(LIMITS.maxAgents);
+    for (const seat of draft.seatModelIds) expect(seat).toBeNull();
+    expect(draft.referee).toBe("unset");
   });
 
   it("a fresh setup cannot start and says why, including the referee", () => {
-    const issues = validateSetup(createInitialSetup(), always);
+    const issues = check(createInitialSetup(), "");
     expect(issues.map((issue) => issue.code)).toContain("referee_unset");
-    expect(issues.filter((issue) => issue.code === "seat_provider")).toHaveLength(3);
-    expect(issues.filter((issue) => issue.code === "seat_model")).toHaveLength(3);
+    expect(issues.map((issue) => issue.code)).toContain("question_empty");
+    expect(issues.filter((issue) => issue.code === "seat_empty")).toHaveLength(3);
   });
 
   it("with seats filled but no referee choice, the session still does not start", () => {
-    const draft = { ...ready(), referee: { mode: "unset" } } as SetupDraft;
-    expect(validateSetup(draft, always)).toEqual([{ code: "referee_unset" }]);
-    expect(() => draftToConfig(draft, options)).toThrow("choose a referee");
+    const draft = withReferee(ready(), "unset");
+    expect(check(draft)).toEqual([{ code: "referee_unset" }]);
+    expect(() => draftToConfig(draft, models, options)).toThrow("choose a referee");
   });
 
   it("'no referee' is an explicit choice that starts, and saves as null", () => {
-    const draft = { ...ready(), referee: { mode: "none" } } as SetupDraft;
-    expect(validateSetup(draft, always)).toEqual([]);
-    expect(draftToConfig(draft, options).referee.profileId).toBeNull();
+    const draft = withReferee(ready(), "none");
+    expect(check(draft)).toEqual([]);
+    expect(draftToConfig(draft, models, options).referee.profileId).toBeNull();
   });
 
   it("no provider list entry carries a model to pre-fill", () => {
@@ -64,46 +86,57 @@ describe("there is no default model", () => {
 
 describe("validateSetup", () => {
   it("is empty for a complete setup", () => {
-    expect(validateSetup(ready(), always)).toEqual([]);
+    expect(check(ready())).toEqual([]);
+  });
+
+  it("a blank question blocks the start", () => {
+    expect(check(ready(), "   ")).toEqual([{ code: "question_empty" }]);
   });
 
   it("only checks the seats in use", () => {
-    const draft = withAgentCount(ready(), 2);
-    draft.seats[5] = { provider: "", model: "" };
-    expect(validateSetup(draft, always)).toEqual([]);
+    const draft = withSeat(withAgentCount(ready(), 2), 5, null);
+    expect(check(draft)).toEqual([]);
   });
 
-  it("asks for a key per provider in use, once", () => {
-    const issues = validateSetup(ready(), never);
+  it("asks for a key per key slot in use, once", () => {
+    const issues = check(ready(), "Q?", hasNone);
     expect(issues.map((issue) => issue.code)).toEqual(["key_missing", "key_missing", "key_missing"]);
-    expect(issues.map((issue) => (issue as { provider: string }).provider).sort()).toEqual([
-      "anthropic",
-      "gemini",
-      "openai",
-    ]);
+    const slots = issues.map((issue) => (issue as { keyRef: string }).keyRef).sort();
+    expect(slots).toEqual(["anthropic", "gemini", "openai"]);
+    // Seats 0 and 2 share the OpenAI slot: one line, naming the one model.
+    const openai = issues.find((issue) => issue.code === "key_missing" && issue.keyRef === "openai");
+    expect(openai).toMatchObject({ provider: "openai", modelIds: ["m-lib0"] });
   });
 
-  it("an incomplete referee model is reported", () => {
-    const draft = { ...ready(), referee: { mode: "model", provider: "", model: " " } } as SetupDraft;
-    expect(validateSetup(draft, always).map((issue) => issue.code)).toEqual(["referee_provider", "referee_model"]);
+  it("a model that needs no key never asks for one", () => {
+    const draft = { ...ready(), seatModelIds: ready().seatModelIds.map(() => "m-lib3"), referee: "none" } as SetupDraft;
+    expect(check(draft, "Q?", hasNone)).toEqual([]);
+  });
+
+  it("a seat or the referee that points at a deleted model is reported", () => {
+    const draft = withReferee(withSeat(ready(), 1, "m-gone"), "m-gone");
+    expect(check(draft).map((issue) => issue.code)).toEqual(["seat_model_missing", "referee_model_missing"]);
+    expect(check(draft)[0]).toEqual({ code: "seat_model_missing", seat: 1 });
   });
 
   it("every issue has a message in both languages", () => {
     const issues = [
-      ...validateSetup(createInitialSetup(), never),
-      { code: "referee_provider" as const },
-      { code: "referee_model" as const },
-      { code: "key_missing" as const, provider: "openai" as const },
+      ...check(createInitialSetup(), "", hasNone),
+      { code: "seat_model_missing" as const, seat: 0 },
+      { code: "referee_model_missing" as const },
+      { code: "key_missing" as const, provider: "openai" as const, keyRef: "openai", modelIds: ["m-lib0"] },
     ];
     for (const issue of issues) {
       for (const locale of ["en", "tr"] as const) {
         expect(describeIssue(locale, issue).length).toBeGreaterThan(3);
       }
     }
+    expect(describeIssue("en", { code: "seat_empty", seat: 2 })).toContain("3");
+    expect(describeIssue("en", issues.at(-1)!)).toContain("OpenAI");
   });
 });
 
-describe("limits and cost", () => {
+describe("limits, cost and seat helpers", () => {
   it("clamps agents to 2–6 and rounds to 2–4", () => {
     expect(withAgentCount(createInitialSetup(), 1).agentCount).toBe(2);
     expect(withAgentCount(createInitialSetup(), 9).agentCount).toBe(6);
@@ -112,39 +145,75 @@ describe("limits and cost", () => {
     expect(withRounds(createInitialSetup(), 3.4).rounds).toBe(3);
   });
 
+  it("changing the agent count keeps what was chosen for the seats", () => {
+    const wide = withAgentCount(withSeat(createInitialSetup(), 4, "m-lib1"), 2);
+    expect(wide.seatModelIds[4]).toBe("m-lib1");
+    expect(withAgentCount(wide, 6).seatModelIds[4]).toBe("m-lib1");
+  });
+
   it("2·N·R protocol calls", () => {
     expect(estimateCalls(3, 2)).toBe(12);
     expect(estimateCalls(6, 4)).toBe(48);
   });
+
+  it("'same model' copies seat 1, or the fallback when seat 1 is empty", () => {
+    const first = assignSameModel(withSeat(createInitialSetup(), 0, "m-lib1"));
+    expect(first.seatModelIds.every((id) => id === "m-lib1")).toBe(true);
+    expect(assignSameModel(createInitialSetup(), "m-lib0").seatModelIds[3]).toBe("m-lib0");
+    const none = createInitialSetup();
+    expect(assignSameModel(none)).toBe(none);
+  });
+
+  it("'spread' walks the library in order, round and round; 'clear' empties every seat", () => {
+    const spread = distributeModels(createInitialSetup(), models.slice(0, 2));
+    expect(spread.seatModelIds.slice(0, 4)).toEqual(["m-lib0", "m-lib1", "m-lib0", "m-lib1"]);
+    const same = createInitialSetup();
+    expect(distributeModels(same, [])).toBe(same);
+    expect(clearSeats(spread).seatModelIds.every((id) => id === null)).toBe(true);
+  });
+
+  it("notes a model that sits in more than two of the seats in use", () => {
+    expect(repeatedModel(ready())).toBe(false);
+    expect(repeatedModel(assignSameModel(withSeat(createInitialSetup(), 0, "m-lib0")))).toBe(true);
+    expect(repeatedModel(withAgentCount(assignSameModel(withSeat(createInitialSetup(), 0, "m-lib0")), 2))).toBe(false);
+  });
 });
 
-describe("saved as config@1", () => {
+describe("saved as config@1, a snapshot of the library", () => {
   it("round-trips through the schema", () => {
-    const config = draftToConfig(withAgentCount(ready(), 4), options);
+    const config = draftToConfig(withAgentCount(ready(), 4), models, options);
     expect(config.version).toBe(1);
     expect(config.defaults.seats).toEqual([0, 1, 2, 3].map(seatProfileId));
     expect(config.referee).toEqual({ profileId: "referee", summarizeOverChars: 2400 });
     expect(config.ui).toEqual({ theme: "dark" });
-    const back = configToDraft(config);
-    expect(back.agentCount).toBe(4);
-    expect(back.seats.slice(0, 4)).toEqual(ready().seats.slice(0, 4));
-    expect(back.referee).toEqual({ mode: "model", provider: "gemini", model: "ref-model" });
-    expect(configToDraft(draftToConfig({ ...ready(), referee: { mode: "none" } }, options)).referee).toEqual({
-      mode: "none",
-    });
+    expect(config.profiles.map((profile) => profile.model)).toEqual(["model-0", "model-1", "model-0", "model-1", "ref-model"]);
+    // The label travels with the snapshot, so a past session keeps its names.
+    expect(config.profiles[0]).toMatchObject({ label: "Label 0", provider: "openai", keyRef: "openai" });
   });
 
   it("holds no key: the config JSON has no secret-looking field", () => {
-    const text = JSON.stringify(draftToConfig(ready(), options));
+    const text = JSON.stringify(draftToConfig(ready(), models, options));
     expect(text).not.toMatch(/api[-_]?key|token|secret|authorization/i);
   });
 
   it("refuses to save a draft that cannot start", () => {
-    expect(() => draftToConfig(createInitialSetup(), options)).toThrow("no provider");
-    const noRefProvider = { ...ready(), referee: { mode: "model", provider: "", model: "m" } } as SetupDraft;
-    expect(() => draftToConfig(noRefProvider, options)).toThrow("referee has no provider");
-    const blankModel = ready();
-    blankModel.seats[0] = { provider: "openai", model: "  " };
-    expect(() => draftToConfig(blankModel, options)).toThrow();
+    expect(() => draftToConfig(createInitialSetup(), models, options)).toThrow("no model");
+    expect(() => draftToConfig(withSeat(ready(), 0, "m-gone"), models, options)).toThrow("not in the library");
+    expect(() => draftToConfig(withReferee(ready(), "m-gone"), models, options)).toThrow("referee uses a model");
+  });
+});
+
+describe("the composer record", () => {
+  it("keeps agents, rounds, seats and referee, and nothing else", () => {
+    const record = toComposerRecord(ready());
+    expect(Object.keys(record).sort()).toEqual(["agentCount", "referee", "rounds", "seatModelIds", "version"]);
+    const back = fromComposerRecord(parseComposer(JSON.parse(JSON.stringify(record)))!);
+    expect(back).toEqual(ready());
+  });
+
+  it("pads a short seat list with empty seats", () => {
+    const back = fromComposerRecord({ version: 1, agentCount: 2, rounds: 3, seatModelIds: ["m-lib1"], referee: "none" });
+    expect(back.seatModelIds).toEqual(["m-lib1", null, null, null, null, null]);
+    expect(back).toMatchObject({ agentCount: 2, rounds: 3, referee: "none" });
   });
 });

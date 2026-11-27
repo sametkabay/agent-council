@@ -4,10 +4,18 @@ import { useEffect, type ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useStage } from "@/hall/useStage";
 import { sampleEvents } from "@/testing/sampleEvents";
-import { ReplayView } from "./ReplayView";
+import { ReplayView, type ReplaySource } from "./ReplayView";
 import { useReplay } from "./useReplay";
 
-vi.mock("@/hall/CouncilHall", () => ({ CouncilHall: () => <div data-testid="hall" /> }));
+vi.mock("@/hall/CouncilHall", () => ({
+  CouncilHall: ({ onSeat, pace }: { onSeat?: (seat: number) => void; pace?: number }) => (
+    <div data-testid="hall" data-pace={pace}>
+      <button type="button" onClick={() => onSeat?.(1)}>
+        seat two
+      </button>
+    </div>
+  ),
+}));
 
 beforeEach(() => {
   vi.stubGlobal("matchMedia", (query: string) => ({
@@ -27,7 +35,17 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function Harness({ onImport = () => {}, withEvents = true }: { onImport?: (file: File) => void; withEvents?: boolean }): ReactElement {
+function Harness({
+  onImport = () => {},
+  withEvents = true,
+  source = { kind: "demo", note: "recorded fixture" },
+  onTestModel,
+}: {
+  onImport?: (file: File) => void;
+  withEvents?: boolean;
+  source?: ReplaySource | null;
+  onTestModel?: () => void;
+}): ReactElement {
   const stage = useStage(3, 2);
   const { controller, snapshot } = useReplay(stage, 3, 2);
   useEffect(() => {
@@ -41,11 +59,12 @@ function Harness({ onImport = () => {}, withEvents = true }: { onImport?: (file:
       locale="en"
       seatNames={["Ada", "Bo", "Cy"]}
       refereeName={null}
-      source={{ kind: "demo", note: "recorded fixture" }}
+      source={source}
       onExit={() => {}}
       onImportFile={onImport}
       importError={null}
       secrets={() => []}
+      {...(onTestModel ? { onTestModel } : {})}
     />
   );
 }
@@ -169,5 +188,78 @@ describe("ReplayView", () => {
     render(<Harness />);
     expect(screen.getByText("Keyboard shortcuts")).toBeTruthy();
     expect(screen.getByText(/Shortcuts work while focus is inside the replay area/)).toBeTruthy();
+  });
+});
+
+describe("ReplayView on the new stage", () => {
+  it("draws the progress steps above the stage, and the run footer with the status text below it", () => {
+    render(<Harness />);
+    expect(screen.getByRole("list", { name: "Progress of the council" })).toBeTruthy();
+    const footer = document.querySelector(".rf") as HTMLElement;
+    expect(footer.querySelector(".rp-strip")?.textContent).toContain("0/");
+    // A replay has no clock and no skip button.
+    expect(footer.querySelector(".rf-elapsed")).toBeNull();
+    expect(within(footer).queryByRole("button", { name: "Skip animation" })).toBeNull();
+  });
+
+  it("a replay plays at the design pace, a live run a little slower", () => {
+    render(<Harness />);
+    expect(screen.getByTestId("hall").getAttribute("data-pace")).toBe("1");
+    cleanup();
+    render(<Harness source={null} withEvents={false} />);
+    expect(screen.getByTestId("hall").getAttribute("data-pace")).toBe("1.25");
+  });
+
+  it("a live run shows the clock; the skip button waits for a run in progress", () => {
+    render(<Harness source={null} withEvents={false} />);
+    expect(document.querySelector(".rf-elapsed")?.textContent).toBe("0:00");
+    expect(screen.queryByRole("button", { name: "Skip animation" })).toBeNull();
+  });
+
+  it("clicking a seat on the stage filters the inspector to that seat", () => {
+    render(<Harness />);
+    key(shell(), { key: "End" });
+    const seats = () => screen.getByRole("radiogroup", { name: /Seat/ });
+    expect(within(seats()).getByRole("radio", { name: /All/ }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "seat two" }));
+    expect(within(seats()).getByRole("radio", { name: /S2/ }).getAttribute("aria-checked")).toBe("true");
+    expect(within(seats()).getByRole("radio", { name: /All/ }).getAttribute("aria-checked")).toBe("false");
+    // The calls listed are that seat's own.
+    for (const option of within(screen.getByRole("region", { name: "Calls" })).getAllByRole("option")) expect(option.textContent).toContain("S2");
+  });
+
+  it("a failed run says so in a danger banner, with the details folded and a way to Settings", () => {
+    const onTestModel = vi.fn();
+    const failed = sampleEvents().slice(0, 12);
+    function Failed(): ReactElement {
+      const stage = useStage(3, 2);
+      const { controller, snapshot } = useReplay(stage, 3, 2);
+      useEffect(() => {
+        controller.load([...failed, { ...failed[0]!, seq: 13, type: "session.failed", data: { message: "quota exceeded" } }]);
+        controller.toEnd();
+      }, [controller]);
+      return (
+        <ReplayView
+          controller={controller}
+          snapshot={snapshot}
+          stage={stage}
+          locale="en"
+          seatNames={["Ada", "Bo", "Cy"]}
+          refereeName={null}
+          source={{ kind: "history" }}
+          onExit={() => {}}
+          onImportFile={() => {}}
+          importError={null}
+          secrets={() => []}
+          onTestModel={onTestModel}
+        />
+      );
+    }
+    render(<Failed />);
+    const banner = screen.getByRole("alert");
+    expect(banner.textContent).toContain("The council did not finish");
+    expect(within(banner).getByText("Details")).toBeTruthy();
+    fireEvent.click(within(banner).getByRole("button", { name: "Test the model in Settings" }));
+    expect(onTestModel).toHaveBeenCalledTimes(1);
   });
 });

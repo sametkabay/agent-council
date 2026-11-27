@@ -135,9 +135,9 @@ export function pendingBeats(pending: readonly CouncilEvent[], alive: number): n
   }
 }
 
-/** How long the stage holds after a group is applied. */
-export function holdMs(beat: Beat | null, speed: Speed, reduced: boolean): number {
+/** How long the stage holds after a group is applied. `pace` stretches the hold (never the reduced fade). */
+export function holdMs(beat: Beat | null, speed: Speed, reduced: boolean, pace = 1): number {
   if (beat === null) return 0;
   if (reduced) return REDUCED_MS;
-  return scaled(beat.core, speed) + scaled(beat.ornament, speed, true);
+  return Math.round((scaled(beat.core, speed) + scaled(beat.ornament, speed, true)) * pace);
 }

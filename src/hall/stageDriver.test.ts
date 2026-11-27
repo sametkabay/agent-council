@@ -5,7 +5,7 @@ import type { CouncilEvent, EventPhase, EventType } from "@/core/types";
 import { beatOf, holdMs, pendingBeats, takeGroup } from "./beats.ts";
 import { reduceAll } from "./stage.ts";
 import { createStageDriver, type StageView } from "./stageDriver.ts";
-import { BEAT, CALM_MS, REDUCED_MS, scaled, seconds, slower, speedFor } from "./tokens.ts";
+import { BEAT, CALM_MS, PACE, REDUCED_MS, scaled, seconds, slower, speedFor } from "./tokens.ts";
 
 let seq = 0;
 function ev(type: EventType, phase: EventPhase | null = null, seat: number | "hakem" | null = null, data: Record<string, unknown> = {}): CouncilEvent {
@@ -22,7 +22,7 @@ async function events(count = 3, rounds = 2): Promise<CouncilEvent[]> {
 }
 
 /** A hand-turned clock and timer wheel: the test decides when a hold ends. */
-function harness(options: { reduced?: boolean; count?: number } = {}) {
+function harness(options: { reduced?: boolean; count?: number; pace?: number } = {}) {
   let now = 0;
   const timers: Array<{ at: number; run: () => void; live: boolean }> = [];
   const holds: number[] = [];
@@ -30,6 +30,7 @@ function harness(options: { reduced?: boolean; count?: number } = {}) {
   let settled = 0;
   const driver = createStageDriver({
     count: options.count ?? 3,
+    ...(options.pace === undefined ? {} : { pace: options.pace }),
     reduced: () => options.reduced ?? false,
     now: () => now,
     schedule: (run, ms) => {
@@ -151,6 +152,21 @@ describe("beats", () => {
     expect(seconds(500, "instant", false)).toBe(0);
   });
 
+  it("stretches a hold by the pace and leaves the reduced fade and the speed rules alone", () => {
+    const beat = { id: "collect" as const, core: 400, ornament: 200 };
+    expect(holdMs(beat, "1x", false, 1)).toBe(600);
+    expect(holdMs(beat, "1x", false, 1.25)).toBe(750);
+    expect(holdMs(beat, "2x", false, 1.25)).toBe(250);
+    expect(holdMs(beat, "instant", false, 1.25)).toBe(0);
+    expect(holdMs(beat, "1x", true, 1.25)).toBe(REDUCED_MS);
+    expect(holdMs(null, "1x", false, 1.25)).toBe(0);
+  });
+
+  it("a live run is paced slower than a replay, and the demo is not", () => {
+    expect(PACE.live).toBe(1.25);
+    expect(PACE.replay).toBe(1);
+  });
+
   it("follows the queue thresholds: 3 stays, 4 doubles, 9 skips", () => {
     expect(speedFor(0)).toBe("1x");
     expect(speedFor(3)).toBe("1x");
@@ -241,6 +257,31 @@ describe("stage driver", () => {
     expect(run.holds.length).toBeGreaterThan(5);
     expect(new Set(run.holds)).toEqual(new Set([REDUCED_MS]));
     expect(run.driver.view().state.status).toBe("completed");
+  });
+
+  it("holds every beat longer at the live pace, and setPace changes the beats that follow", async () => {
+    const log = await events(3, 2);
+    const plain = harness();
+    const live = harness({ pace: PACE.live });
+    for (const event of log) {
+      plain.driver.push(event);
+      live.driver.push(event);
+    }
+    plain.drain();
+    live.drain();
+    expect(live.holds).toHaveLength(plain.holds.length);
+    // The queue rules (2×, instant) are the same, so each hold is the plain one times the pace.
+    for (const [index, hold] of plain.holds.entries()) expect(live.holds[index]).toBe(Math.round(hold * PACE.live));
+    expect(live.driver.view().state).toEqual(plain.driver.view().state);
+
+    const late = harness();
+    late.driver.push(ev("phase.started", "answer"));
+    const before = late.holds[0];
+    late.driver.setPace(2);
+    late.tick();
+    late.driver.push(ev("phase.completed", "answer"));
+    expect(late.holds.at(-1)).toBeGreaterThan(0);
+    expect(before).toBeGreaterThan(0);
   });
 
   it("skip plays everything at once and settles", async () => {

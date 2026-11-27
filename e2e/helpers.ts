@@ -86,3 +86,31 @@ export async function dumpIndexedDb(page: Page): Promise<string> {
     return JSON.stringify(out);
   });
 }
+
+/** Adds a preset model through Settings → Models, then closes Settings. The key is a fake one. */
+export async function addModel(page: Page, provider: string, model: string): Promise<void> {
+  await page.goto("/#settings/models");
+  const dialog = await settingsOpen(page);
+  const first = dialog.getByRole("button", { name: "Add your first model" });
+  await (((await first.count()) > 0 ? first : dialog.getByRole("button", { name: "Add model" }).first())).click();
+  await dialog.getByRole("button", { name: new RegExp(`^${provider}`) }).click();
+  const key = dialog.getByLabel("API key", { exact: true });
+  if ((await key.count()) > 0) await key.fill(FAKE_KEY);
+  await dialog.getByLabel("Model", { exact: true }).fill(model);
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(dialog.locator("li.model-row").filter({ hasText: model })).toHaveCount(1);
+}
+
+/** Starts counting layout shifts that no input caused. Call before `goto`. */
+export async function watchLayoutShift(page: Page): Promise<() => Promise<number>> {
+  await page.addInitScript(() => {
+    const win = window as unknown as { __cls: number };
+    win.__cls = 0;
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries() as Array<PerformanceEntry & { value: number; hadRecentInput: boolean }>) {
+        if (!entry.hadRecentInput) win.__cls += entry.value;
+      }
+    }).observe({ type: "layout-shift", buffered: true });
+  });
+  return () => page.evaluate(() => (window as unknown as { __cls: number }).__cls);
+}

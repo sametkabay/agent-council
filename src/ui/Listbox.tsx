@@ -2,6 +2,7 @@ import { Check, ChevronDown } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { cx } from "./cx.ts";
 import { FloatingPanel } from "./FloatingPanel.tsx";
+import { scrollRowIntoView } from "./scrollRow.ts";
 import { initialActive, isTypeaheadKey, moveActive, typeahead, type TypeaheadState } from "./listboxKeys.ts";
 import { Skeleton } from "./Skeleton.tsx";
 
@@ -70,7 +71,8 @@ export function Listbox({
 
   useEffect(() => {
     if (!open) return;
-    globalThis.document.getElementById(optionId(active))?.scrollIntoView?.({ block: "nearest" });
+    const row = globalThis.document.getElementById(optionId(active));
+    scrollRowIntoView(row, row?.closest<HTMLElement>(".floating") ?? null);
     // `optionId` only builds a string from `id`.
     // oxlint-disable-next-line react/exhaustive-deps
   }, [open, active]);

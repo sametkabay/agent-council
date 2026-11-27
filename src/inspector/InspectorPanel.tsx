@@ -21,13 +21,21 @@ interface InspectorPanelProps {
   started: boolean;
   onFilterLog: (call: string) => void;
   focus?: FocusRequest | null;
+  /** A seat was clicked on the stage: show that seat's calls. */
+  seatFilter?: SeatFilterRequest | null;
+}
+
+export interface SeatFilterRequest {
+  seat: number;
+  /** Changes with every click, so clicking the same seat twice still counts. */
+  nonce: number;
 }
 
 /**
  * The call inspector: seat / phase / round pick a call, six tabs show it. It reads the events
  * the replay position has applied and nothing else. It is read-only and never contacts a provider.
  */
-export function InspectorPanel({ events, seatNames, locale, started, onFilterLog, focus }: InspectorPanelProps): ReactElement {
+export function InspectorPanel({ events, seatNames, locale, started, onFilterLog, focus, seatFilter }: InspectorPanelProps): ReactElement {
   const t = useTranslate(locale);
   const [selection, setSelection] = useState<CallSelection>(ALL_CALLS);
   const [follow, setFollow] = useState(true);
@@ -42,6 +50,16 @@ export function InspectorPanel({ events, seatNames, locale, started, onFilterLog
     setFollow(false);
     setPicked(focus.call);
     setSelection(ALL_CALLS);
+  }
+
+  // A seat clicked on the stage: filter to its calls and show the latest of them.
+  const [seenSeat, setSeenSeat] = useState<SeatFilterRequest | null>(seatFilter ?? null);
+  if (seatFilter && seatFilter !== seenSeat) {
+    setSeenSeat(seatFilter);
+    setSelection({ ...ALL_CALLS, seat: seatFilter.seat });
+    setFollow(false);
+    const own = rows.filter((row) => row.seat === seatFilter.seat);
+    setPicked(own.at(-1)?.call ?? null);
   }
 
   const selected = follow ? here : picked;

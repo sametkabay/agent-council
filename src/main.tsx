@@ -6,6 +6,7 @@ import "@/styles/fonts.css";
 import "@/styles/global.css";
 import "@/styles/ui.css";
 import "@/styles/models.css";
+import "@/styles/composer.css";
 import "@/styles/hall.css";
 import "@/styles/ambient.css";
 import "@/styles/inspector.css";

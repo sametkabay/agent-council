@@ -149,3 +149,29 @@ details summary { cursor: pointer; }
 .markdown { overflow-wrap: anywhere; }
 .markdown pre { overflow-x: auto; padding: 0.6rem; background: color-mix(in srgb, currentColor 8%, transparent); border-radius: 0.5rem; }
 .markdown img { max-width: 100%; }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---- Result (ui-ux-v2 §2.6) -------------------------------------------------------------- */
+
+.result { display: grid; gap: var(--sp-4); }
+.result > .panel { margin: 0; max-width: none; }
+.result-card {
+  border-color: color-mix(in srgb, var(--c-accent) 55%, var(--c-border));
+  background: var(--glass-bg);
+  box-shadow: var(--shadow-2);
+}
+.result-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); opacity: 1; color: var(--c-text-muted); }
+.result-who { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-weight: 600; color: var(--c-text); }
+.result-who__glyph { display: inline-grid; place-items: center; width: 24px; height: 24px; border: 2px solid var(--agent); border-radius: 50%; background: var(--c-seat-bg); }
+.result-who__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 24ch; }
+.result-strip { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); color: var(--c-text-muted); font-size: var(--fs-sm); }
+.result-actions { margin: 0; }
+details.other > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--sp-2); }
