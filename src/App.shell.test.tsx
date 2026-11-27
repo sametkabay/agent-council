@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 import "fake-indexeddb/auto";
+import { IDBFactory } from "fake-indexeddb";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DARK_QUERY, PREFS_KEY } from "@/prefs";
 import { installDialogPolyfill, installMatchMedia, type MediaController } from "@/testing/domHelpers";
+import { seedModels } from "@/testing/seedModel";
 import App from "./App";
 
 vi.mock("@/hall/CouncilHall", () => ({ CouncilHall: () => <div data-testid="hall" /> }));
@@ -14,6 +16,7 @@ let media: MediaController;
 beforeEach(() => {
   installDialogPolyfill();
   media = installMatchMedia({ "(min-width: 1024px)": true });
+  globalThis.indexedDB = new IDBFactory();
   localStorage.clear();
   sessionStorage.clear();
   history.replaceState(null, "", "/");
@@ -41,6 +44,8 @@ describe("top bar", () => {
   });
 
   it("New session and the logo return to the setup screen from History", async () => {
+    // With a model the home screen is the setup screen; with none it is the demo.
+    await seedModels(1);
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: "History" }));
     expect(await screen.findByText("Saved sessions")).toBeTruthy();

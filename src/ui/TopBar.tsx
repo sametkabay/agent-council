@@ -17,6 +17,8 @@ export function TopBar({
   onHistory,
   onSettings,
   busy,
+  needsModel = false,
+  halo = false,
 }: {
   t: Translate;
   onHome: () => void;
@@ -25,6 +27,10 @@ export function TopBar({
   onSettings: () => void;
   /** A session is running: History and New session wait. */
   busy: boolean;
+  /** No model yet (the ambient home): "New session" stays reachable, but soft, and leads to Models. */
+  needsModel?: boolean;
+  /** The first model was just saved: "New session" glows once. */
+  halo?: boolean;
 }) {
   return (
     <header className="topbar glass">
@@ -47,8 +53,21 @@ export function TopBar({
               {t("navNew")}
             </Button>
           </Tooltip>
+        ) : needsModel ? (
+          // `aria-disabled`, not `disabled`: a disabled button cannot take focus or say why.
+          <Tooltip label={t("navNewNeedsModel")} align="end">
+            <Button className="topbar__new" variant="primary" icon={<Plus size={18} strokeWidth={1.75} />} aria-disabled="true" onClick={onNew}>
+              {t("navNew")}
+            </Button>
+          </Tooltip>
         ) : (
-          <Button className="topbar__new" variant="primary" icon={<Plus size={18} strokeWidth={1.75} />} onClick={onNew}>
+          <Button
+            className="topbar__new"
+            variant="primary"
+            icon={<Plus size={18} strokeWidth={1.75} />}
+            data-halo={halo ? "true" : undefined}
+            onClick={onNew}
+          >
             {t("navNew")}
           </Button>
         )}

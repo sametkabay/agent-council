@@ -38,6 +38,8 @@ export function SettingsDialog({
   onClearSessions,
   onResetAll,
   onWatchDemo,
+  notice = null,
+  onCreateSession,
 }: {
   t: T;
   locale: Locale;
@@ -55,6 +57,10 @@ export function SettingsDialog({
   onClearSessions: () => Promise<void>;
   onResetAll: () => Promise<void>;
   onWatchDemo: () => void;
+  /** A line above the add-model flow (the home's "New session" with no model opens Models with one). */
+  notice?: string | null;
+  /** The toast after the first model offers to go to the new-session screen. */
+  onCreateSession?: () => void;
 }) {
   const rail = useMediaQuery(RAIL_QUERY);
   const { ask, element } = useConfirm({ cancel: t("confirmCancel"), close: t("confirmClose") });
@@ -94,7 +100,7 @@ export function SettingsDialog({
         >
           {(id) => {
             if (id === "general") return <GeneralTab t={t} prefs={prefs} onChange={onPrefs} />;
-            if (id === "models") return <ModelsTab t={t} locale={locale} library={library} sub={tab === "models" ? sub : null} onNavigate={onNavigate} onDirty={setDirty} ask={ask} />;
+            if (id === "models") return <ModelsTab t={t} locale={locale} library={library} sub={tab === "models" ? sub : null} onNavigate={onNavigate} onDirty={setDirty} ask={ask} notice={notice} {...(onCreateSession ? { onCreateSession } : {})} />;
             if (id === "data") {
               return <DataTab t={t} library={library} ask={ask} onImportReplay={onImportReplay} onClearSessions={onClearSessions} onResetAll={onResetAll} />;
             }

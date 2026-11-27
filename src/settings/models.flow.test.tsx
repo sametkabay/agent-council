@@ -101,7 +101,7 @@ describe("Models tab: empty state and the add flow", () => {
     await addPreset("OpenAI", "gpt-x", KEY);
     expect(location.hash).toBe("#settings/models");
     // The toast lives inside the open dialog: outside it, the page is inert and nobody could press Undo.
-    expect((await screen.findByText("Model added: gpt-x")).closest("dialog.settings")).toBeTruthy();
+    expect((await screen.findByText(/^Model added: gpt-x/)).closest("dialog.settings")).toBeTruthy();
     const row = rowOf("gpt-x");
     expect(within(row).getByText("In this tab")).toBeTruthy();
     expect(within(row).getByText("Not tested")).toBeTruthy();
@@ -591,6 +591,8 @@ describe("Data tab", () => {
 
   it("refuses a file that carries a key, one that is not ours, and one over the limit", async () => {
     await openApp();
+    // The library opens a moment after the page; an import before that has nothing to import into.
+    await inSettings().findByText("No models yet");
     click(inSettings().getByRole("tab", { name: "Data" }));
     pick("data-import-input", file(modelsFile([{ label: "x", provider: "openai", model: "m", apiKey: KEY }])));
     const refused = await inSettings().findByText("The file has a key-like value, so it was refused.");

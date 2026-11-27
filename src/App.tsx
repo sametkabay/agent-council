@@ -1,6 +1,9 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { HomeAmbient } from "@/demo/ambient/HomeAmbient";
+import { resolveHomeMode, useAmbientExit } from "@/demo/ambient/homeMode";
 import { DEMO_NAMES, DEMO_REFEREE, runDemo } from "@/hall/demo";
 import { useStage } from "@/hall/useStage";
+import { HallSkeleton } from "@/hall/HallSkeleton";
 import { HistoryList } from "@/hall/HistoryList";
 import { LazyCouncilHall, LazyReplayView, LazyResultScreen } from "@/hall/lazyScreens";
 import { SetupForm } from "@/hall/SetupForm";
@@ -24,6 +27,7 @@ import type { CouncilEvent } from "@/core/types";
 import { translate, type MessageKey } from "@/i18n";
 import { createMemoryModelsPort } from "@/models/library";
 import { loadPrefs, PREFS_KEY } from "@/prefs";
+import { isReducedMotion } from "@/ui/reducedMotion";
 import { SettingsDialog } from "@/settings/SettingsDialog";
 import { useModelLibrary } from "@/settings/useModelLibrary";
 import {
@@ -71,7 +75,46 @@ export default function App() {
   const [storageFailed, setStorageFailed] = useState(false);
   const memoryPort = useMemo(() => createMemoryModelsPort(), []);
   const library = useModelLibrary(store ?? (storageFailed ? memoryPort : null), store !== null, vault);
+  // The home screen follows one fact: is there a model in the library (ui-ux-v2 §3.1)?
+  const [watching, setWatching] = useState(false);
+  const homeMode = resolveHomeMode({ libraryReady: library.ready, modelCount: library.models.length, watching });
+  const exit = useAmbientExit(homeMode);
+  const [needModel, setNeedModel] = useState(false);
+  // The notice belongs to the Settings opened from the ambient "New session"; it goes when that closes.
+  const settingsOpen = route.settings !== null;
+  const [wasOpen, setWasOpen] = useState(settingsOpen);
+  if (wasOpen !== settingsOpen) {
+    setWasOpen(settingsOpen);
+    if (!settingsOpen) setNeedModel(false);
+  }
+  const focusAfterSettings = useRef(false);
   const t = (key: MessageKey, vars?: Record<string, string | number>) => translate(locale, key, vars);
+
+  /** Moves to the question field and shows where it is for 400 ms (§3.3). False when it is not on screen. */
+  const focusComposer = useCallback(() => {
+    const field = globalThis.document.getElementById("setup-question") as HTMLTextAreaElement | null;
+    if (!field) return false;
+    field.scrollIntoView?.({ block: "center", behavior: isReducedMotion() ? "auto" : "smooth" });
+    field.focus({ preventScroll: true });
+    const form = field.closest("form");
+    form?.setAttribute("data-pulse", "true");
+    setTimeout(() => form?.removeAttribute("data-pulse"), 400);
+    return true;
+  }, []);
+
+  // The first model was saved: once Settings is out of the way, the question field takes the focus (§3.2).
+  useEffect(() => {
+    if (exit.leaving) focusAfterSettings.current = true;
+  }, [exit.leaving]);
+  useEffect(() => {
+    if (!focusAfterSettings.current || route.settings !== null || view !== "setup" || homeMode !== "ready") return;
+    focusAfterSettings.current = false;
+    focusComposer();
+  }, [route.settings, view, homeMode, focusComposer]);
+  // No model left: the demo is back, and a pending "go to the question" has nowhere to go.
+  useEffect(() => {
+    if (homeMode === "ambient") focusAfterSettings.current = false;
+  }, [homeMode]);
 
   // The setup screen shows the empty hall with as many seats as the form asks for.
   useEffect(() => {
@@ -284,6 +327,24 @@ export default function App() {
       ? draft.referee.model.trim()
       : null;
   const view_ = record ? buildResultView(record.events) : null;
+
+  /** "New session" (§3.3): to Models with no model, to the question with one, home from a result or replay. */
+  const newSession = () => {
+    if (screen === "setup") {
+      if (homeMode === "ambient") {
+        setNeedModel(true);
+        openSettings("models", "new");
+      } else if (homeMode === "ready") {
+        focusComposer();
+      }
+      return;
+    }
+    // From a result, a replay or History: back home, the question empty and focused. Seats and referee stay.
+    setQuestion("");
+    setView("setup");
+    focusAfterSettings.current = true;
+  };
+  const ambientHome = screen === "setup" && (homeMode === "ambient" || homeMode === "ambient-once" || exit.leaving);
   const loading = (
     <p className="panel note" role="status">
       {t("loading")}
@@ -299,28 +360,42 @@ export default function App() {
           onHome={() => {
             if (screen !== "running") setView("setup");
           }}
-          onNew={() => setView("setup")}
+          needsModel={screen === "setup" && homeMode === "ambient"}
+          halo={exit.leaving}
+          onNew={newSession}
           onHistory={() => {
             void refreshHistory();
             setView("history");
           }}
           onSettings={() => openSettings()}
         />
-        <main>
+        <main {...(screen === "setup" ? { "data-home": homeMode } : {})}>
           {error ? (
             <p className="panel notice" role="alert">
               {error}
             </p>
           ) : null}
-          {screen === "setup" ? (
-            <>
-              <Suspense fallback={loading}>
+          {screen === "setup" && ambientHome ? (
+            <HomeAmbient
+              t={t}
+              locale={locale}
+              once={homeMode === "ambient-once"}
+              leaving={exit.leaving}
+              onAddModel={() => openSettings("models", "new")}
+              onDone={() => setWatching(false)}
+            />
+          ) : null}
+          {screen === "setup" && homeMode === "loading" ? <div className="home-loading" aria-busy="true" /> : null}
+          {screen === "setup" && homeMode === "ready" ? (
+            <div className="home-ready" data-entering={exit.leaving ? "true" : undefined}>
+              <Suspense fallback={<HallSkeleton count={draft.agentCount} />}>
                 <LazyCouncilHall
                   stage={stage}
                   locale={locale}
                   seatNames={seatNames}
                   refereeName={refereeName}
                   refereePending={draft.referee.mode === "unset"}
+                  bare
                 />
               </Suspense>
               <section className="panel demo">
@@ -347,7 +422,7 @@ export default function App() {
                 onKeysChanged={() => setKeysTick((tick) => tick + 1)}
                 onStart={start}
               />
-            </>
+            </div>
           ) : null}
           {screen === "running" || screen === "replay" ? (
             <Suspense fallback={loading}>
@@ -412,9 +487,16 @@ export default function App() {
           }}
           onClearSessions={clearSessions}
           onResetAll={resetAll}
-          onWatchDemo={() => {
+          notice={needModel && library.models.length === 0 ? t("settingsNeedModel") : null}
+          onCreateSession={() => {
+            focusAfterSettings.current = true;
             closeOverlay();
-            void playDemo();
+          }}
+          onWatchDemo={() => {
+            // With models, the demo plays one pass and returns (§3.1); with none it is already playing.
+            setWatching(true);
+            focusAfterSettings.current = false;
+            closeOverlay();
           }}
         />
       </div>

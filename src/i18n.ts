@@ -1,3 +1,4 @@
+import { homeEn, homeTr } from "./i18nHome";
 import { inspectorEn, inspectorTr } from "./i18nInspector";
 import { modelsEn, modelsTr } from "./i18nModels";
 import { shellEn, shellTr } from "./i18nShell";
@@ -131,6 +132,7 @@ const en = {
   demoBadge: "Demo",
   ...inspectorEn,
   ...shellEn,
+  ...homeEn,
   ...modelsEn,
 } as const;
 
@@ -264,6 +266,7 @@ const tr: Messages = {
   demoBadge: "Demo",
   ...inspectorTr,
   ...shellTr,
+  ...homeTr,
   ...modelsTr,
 };
 
