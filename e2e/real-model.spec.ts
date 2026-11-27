@@ -228,7 +228,13 @@ test("a real session: times, per-seat transitions, live text, layout and themes"
     const latency = await page.locator(".ins-card").filter({ hasText: /Latency/ }).first().innerText();
     expectRealTimes([latency], "metrics");
     await page.getByRole("tab", { name: "Stream" }).click();
-    await expect(page.locator(".ins-pre").first()).toBeVisible();
+    // A model that emits reasoning puts a folded Thinking <pre> first; the reply is the first visible one.
+    await expect(page.locator(".ins-pre:visible").first()).toBeVisible();
+    const thought = page.locator("details.ins-thought").first();
+    if ((await thought.count()) > 0) {
+      if (!(await thought.evaluate((el) => (el as HTMLDetailsElement).open))) await thought.locator("summary").click();
+      await expect(thought.getByRole("region", { name: "Thinking" })).toBeVisible();
+    }
     await page.screenshot({ path: info.outputPath("inspector.png") });
 
     // Desktop: flush header, fixed page, and a log that scrolls alone.
