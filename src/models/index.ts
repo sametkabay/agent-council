@@ -21,7 +21,7 @@ export {
   parseModelsFile,
 } from "./io.ts";
 export type { ImportErrorCode, ImportResult, ModelsFile } from "./io.ts";
-export { connectionMessage } from "./messages.ts";
+export { connectionMessage, connectionShort } from "./messages.ts";
 export type { MessageLocale } from "./messages.ts";
 export { connectionTargetFor, toProfile } from "./profile.ts";
 export { entriesFromLegacyConfig } from "./migrate.ts";

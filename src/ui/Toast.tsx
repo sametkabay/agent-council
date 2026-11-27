@@ -1,7 +1,8 @@
 import { CircleAlert, CircleCheck, Info, X } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { cx } from "./cx.ts";
-import { ToastContext, TOAST_ACTION_MS, TOAST_MS, type ToastInput, type ToastTone } from "./toastContext.ts";
+import { subscribeOverlays, ToastContext, TOAST_ACTION_MS, TOAST_MS, topOverlay, type ToastInput, type ToastTone } from "./toastContext.ts";
 
 interface ToastItem extends ToastInput {
   id: number;
@@ -75,10 +76,9 @@ export function ToastProvider({ children, closeLabel }: { children: ReactNode; c
 
   const polite = toasts.filter((toast) => toast.tone !== "danger");
   const urgent = toasts.filter((toast) => toast.tone === "danger");
-  return (
-    <ToastContext.Provider value={value}>
-      {children}
-      <div className="toast-region">
+  const modal = useSyncExternalStore(subscribeOverlays, topOverlay, () => null);
+  const region = (
+    <div className="toast-region">
         <div role="status" aria-live="polite" className="toast-stack">
           {polite.map((toast) => (
             <ToastView key={toast.id} toast={toast} closeLabel={closeLabel} onDismiss={dismiss} />
@@ -89,7 +89,12 @@ export function ToastProvider({ children, closeLabel }: { children: ReactNode; c
             <ToastView key={toast.id} toast={toast} closeLabel={closeLabel} onDismiss={dismiss} />
           ))}
         </div>
-      </div>
+    </div>
+  );
+  return (
+    <ToastContext.Provider value={value}>
+      {children}
+      {modal ? createPortal(region, modal) : region}
     </ToastContext.Provider>
   );
 }

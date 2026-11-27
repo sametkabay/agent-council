@@ -22,7 +22,10 @@ import { useReplay } from "@/replay/useReplay";
 import { redactText } from "@/core/redact";
 import type { CouncilEvent } from "@/core/types";
 import { translate, type MessageKey } from "@/i18n";
+import { createMemoryModelsPort } from "@/models/library";
+import { loadPrefs, PREFS_KEY } from "@/prefs";
 import { SettingsDialog } from "@/settings/SettingsDialog";
+import { useModelLibrary } from "@/settings/useModelLibrary";
 import {
   openSessionStore,
   redactRecord,
@@ -44,6 +47,7 @@ export default function App() {
   const { prefs, update: updatePrefs, theme } = usePrefs();
   const { locale } = prefs;
   const { route, openSettings, selectSettingsTab, closeOverlay } = useHashRoute();
+  const settingsTab = route.settings?.tab ?? "general";
   useSettingsShortcut(() => openSettings());
   const [view, setView] = useState<View>("setup");
   const [draft, setDraft] = useState<SetupDraft>(createInitialSetup);
@@ -62,6 +66,11 @@ export default function App() {
   const [replayConfig, setReplayConfig] = useState<unknown>(undefined);
   const vault = useMemo(() => createBrowserVault(), []);
   const storeRef = useRef<SessionStore | null>(null);
+  // The model library lives in IndexedDB; where that is not there it lives in memory, with a notice.
+  const [store, setStore] = useState<SessionStore | null>(null);
+  const [storageFailed, setStorageFailed] = useState(false);
+  const memoryPort = useMemo(() => createMemoryModelsPort(), []);
+  const library = useModelLibrary(store ?? (storageFailed ? memoryPort : null), store !== null, vault);
   const t = (key: MessageKey, vars?: Record<string, string | number>) => translate(locale, key, vars);
 
   // The setup screen shows the empty hall with as many seats as the form asks for.
@@ -81,12 +90,17 @@ export default function App() {
         await store.migrateLegacyConfig().catch(() => []);
         const saved = await store.loadConfig();
         if (saved && live) setDraft(configToDraft(saved));
+        if (live) setStore(store);
       })
-      .catch(() => setError(t("storageError")));
+      .catch(() => {
+        setStorageFailed(true);
+        setError(t("storageError"));
+      });
     return () => {
       live = false;
       storeRef.current?.close();
       storeRef.current = null;
+      setStore(null);
     };
     // The store opens once. `t` only reads the locale for an error string.
     // oxlint-disable-next-line react/exhaustive-deps
@@ -219,6 +233,27 @@ export default function App() {
   const deleteSession = async (sid: string) => {
     await storeRef.current?.deleteSession(sid);
     await refreshHistory();
+  };
+
+  const clearSessions = async () => {
+    await storeRef.current?.clearSessions();
+    setHistory([]);
+  };
+
+  /** Everything this app keeps in the browser: models, history, preferences and keys. */
+  const resetAll = async () => {
+    await storeRef.current?.resetAll();
+    vault.clearAll();
+    globalThis.localStorage?.removeItem(PREFS_KEY);
+    updatePrefs(loadPrefs(undefined, globalThis.navigator?.language ?? "en"));
+    setDraft(createInitialSetup());
+    setQuestion("");
+    setHistory([]);
+    setRecord(null);
+    setError(null);
+    setView("setup");
+    await library.refresh();
+    closeOverlay();
   };
 
   const summarize = async (seat: number, text: string): Promise<LazySummary> => {
@@ -361,12 +396,26 @@ export default function App() {
         </main>
         <SettingsDialog
           t={t}
+          locale={locale}
           open={route.settings !== null}
-          tab={route.settings?.tab ?? "general"}
+          tab={settingsTab}
+          sub={route.settings?.sub ?? null}
           onTab={selectSettingsTab}
+          onNavigate={(sub) => openSettings("models", sub)}
           onClose={closeOverlay}
           prefs={prefs}
           onPrefs={updatePrefs}
+          library={library}
+          onImportReplay={(file) => {
+            closeOverlay();
+            void importFile(file);
+          }}
+          onClearSessions={clearSessions}
+          onResetAll={resetAll}
+          onWatchDemo={() => {
+            closeOverlay();
+            void playDemo();
+          }}
         />
       </div>
     </ToastProvider>

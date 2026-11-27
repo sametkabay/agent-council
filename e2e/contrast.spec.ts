@@ -28,7 +28,12 @@ for (const theme of ["light", "dark"] as const) {
         const c = await contrast(page);
         // The scan must have looked at something inside the dialog, or "no violations" proves nothing.
         const checked = c.passes.find((rule) => rule.id === "color-contrast")?.nodes ?? [];
-        expect(checked.some((node) => node.target.join(" ").includes("settings") || node.html.includes("tabs__") || node.html.includes("empty"))).toBe(true);
+        const targets = checked.map((node) => node.target.join(" "));
+        const inside = await page.evaluate(
+          (selectors) => selectors.some((selector) => document.querySelector(selector)?.closest("dialog.settings")),
+          targets,
+        );
+        expect(inside).toBe(true);
         expect(c.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
         const all = await shell(page);
         expect(all.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);

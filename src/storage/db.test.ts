@@ -124,6 +124,26 @@ describe("model library store (db v2)", () => {
     store.close();
   });
 
+  it("clears the sessions alone, and resets everything the app keeps", async () => {
+    const store = await fresh();
+    await store.saveSession(await record("A", 100), []);
+    await store.putModel(createModelEntry(draft(), { now: 10 }));
+    const setup = createInitialSetup();
+    setup.seats = setup.seats.map(() => ({ provider: "gemini", model: "typed" }));
+    setup.referee = { mode: "none" };
+    await store.saveConfig(draftToConfig(setup, { lang: "en", theme: "dark" }));
+    expect(await store.loadConfig()).not.toBeNull();
+    await store.clearSessions();
+    expect(await store.listSessions()).toEqual([]);
+    expect(await store.listModels()).toHaveLength(1);
+    await store.saveSession(await record("B", 200), []);
+    await store.resetAll();
+    expect(await store.listSessions()).toEqual([]);
+    expect(await store.listModels()).toEqual([]);
+    expect(await store.loadConfig()).toBeNull();
+    store.close();
+  });
+
   it("holds 30 models: the 31st is refused, a replacement is not, a batch is all or nothing", async () => {
     const store = await fresh();
     const entries = Array.from({ length: MODEL_LIMIT }, (_, i) => createModelEntry(draft({ model: `m${i}` }), { now: i }));

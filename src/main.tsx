@@ -5,6 +5,7 @@ import "@/styles/tokens.css";
 import "@/styles/fonts.css";
 import "@/styles/global.css";
 import "@/styles/ui.css";
+import "@/styles/models.css";
 import "@/styles/hall.css";
 import "@/styles/inspector.css";
 

@@ -104,9 +104,25 @@ describe("Dialog", () => {
       </Dialog>,
     );
     act(() => {
+      dialog().removeAttribute("open");
       dialog().dispatchEvent(new Event("close"));
     });
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("a late close event of an earlier closing is ignored once the owner has reopened it", () => {
+    const onClose = vi.fn();
+    render(
+      <Dialog open onClose={onClose} title="Again" closeLabel="Close">
+        <p>body</p>
+      </Dialog>,
+    );
+    // The browser delivers `close` a moment after `close()`; by then the dialog is open again.
+    act(() => {
+      dialog().dispatchEvent(new Event("close"));
+    });
+    expect(dialog().open).toBe(true);
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it("does not take the focus back when it went somewhere else on purpose", () => {

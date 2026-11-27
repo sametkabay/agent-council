@@ -1,4 +1,5 @@
 import { inspectorEn, inspectorTr } from "./i18nInspector";
+import { modelsEn, modelsTr } from "./i18nModels";
 import { shellEn, shellTr } from "./i18nShell";
 
 export type Locale = "en" | "tr";
@@ -130,6 +131,7 @@ const en = {
   demoBadge: "Demo",
   ...inspectorEn,
   ...shellEn,
+  ...modelsEn,
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -262,6 +264,7 @@ const tr: Messages = {
   demoBadge: "Demo",
   ...inspectorTr,
   ...shellTr,
+  ...modelsTr,
 };
 
 export const messages: Record<Locale, Messages> = { en, tr };

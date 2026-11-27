@@ -2,6 +2,7 @@ import { X } from "lucide-react";
 import { useId, useLayoutEffect, useRef, type MouseEvent, type ReactNode } from "react";
 import { IconButton } from "./Button.tsx";
 import { cx } from "./cx.ts";
+import { popOverlay, pushOverlay } from "./toastContext.ts";
 
 export interface ModalProps {
   open: boolean;
@@ -41,18 +42,32 @@ export function Modal({ open, onClose, title, closeLabel, children, footer, clas
   useLayoutEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
-    if (open && !dialog.open) {
-      returnTo.current = globalThis.document.activeElement as HTMLElement | null;
-      showModal(dialog);
-      dialog.querySelector<HTMLElement>("[data-autofocus]")?.focus();
-    } else if (!open && dialog.open) {
-      closeModal(dialog);
-      const active = globalThis.document.activeElement;
-      const lost = !active || active === globalThis.document.body || dialog.contains(active);
-      if (lost && returnTo.current?.isConnected) returnTo.current.focus();
-      returnTo.current = null;
+    if (open) {
+      if (!dialog.open) {
+        returnTo.current = globalThis.document.activeElement as HTMLElement | null;
+        showModal(dialog);
+        dialog.querySelector<HTMLElement>("[data-autofocus]")?.focus();
+      }
+      // Idempotent: a strict-mode remount runs this again on a dialog that is already open.
+      pushOverlay(dialog);
+    } else {
+      popOverlay(dialog);
+      if (dialog.open) {
+        closeModal(dialog);
+        const active = globalThis.document.activeElement;
+        const lost = !active || active === globalThis.document.body || dialog.contains(active);
+        if (lost && returnTo.current?.isConnected) returnTo.current.focus();
+        returnTo.current = null;
+      }
     }
   }, [open]);
+
+  useLayoutEffect(() => {
+    const dialog = ref.current;
+    return () => {
+      if (dialog) popOverlay(dialog);
+    };
+  }, []);
 
   const onBackdropClick = (event: MouseEvent<HTMLDialogElement>) => {
     // The dialog box is the card itself, so a click outside its rectangle is a click on the scrim.
@@ -72,9 +87,11 @@ export function Modal({ open, onClose, title, closeLabel, children, footer, clas
         event.preventDefault();
         onClose();
       }}
-      onClose={() => {
+      onClose={(event) => {
         // The browser closed it (a form with method="dialog"); `open` still says it should be shown.
-        if (open) onClose();
+        // The event arrives a moment after `close()`: if the owner has reopened the dialog since
+        // (a second question asked at once), it belongs to the earlier closing and is ignored.
+        if (open && !event.currentTarget.open) onClose();
       }}
       onClick={onBackdropClick}
     >

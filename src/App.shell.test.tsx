@@ -196,10 +196,14 @@ describe("Settings → General", () => {
     expect(JSON.parse(localStorage.getItem(PREFS_KEY) ?? "null")).toMatchObject({ motion: "reduce", shortcuts: false });
   });
 
-  it("Models, Data and About say they are coming", () => {
+  it("has Models, Data and About tabs with content of their own", async () => {
     render(<App />);
     openSettings();
+    fireEvent.click(inDialog().getByRole("tab", { name: "Models" }));
+    expect(await inDialog().findByText("No models yet")).toBeTruthy();
+    fireEvent.click(inDialog().getByRole("tab", { name: "Data" }));
+    expect(inDialog().getByRole("button", { name: "Reset all local data" })).toBeTruthy();
     fireEvent.click(inDialog().getByRole("tab", { name: "About" }));
-    expect(inDialog().getAllByText("Coming soon").length).toBeGreaterThan(0);
+    expect(inDialog().getByTestId("app-version").textContent).toMatch(/^Version \d+\.\d+\.\d+/);
   });
 });
