@@ -1,12 +1,12 @@
 import type { CouncilEvent, EventPhase } from "@/core/types";
-import { listCalls, type CallListItem } from "./callView";
+import { latencyOf, listCalls, type CallListItem } from "./callView";
 import type { Seat } from "./logFilter";
 
 export type CallStatus = "queued" | "running" | "done" | "failed" | "retry" | "cancelled" | "skipped";
 
 export interface CallRow extends CallListItem {
   status: CallStatus;
-  /** Milliseconds from the first `call.started` to the end of the last attempt; null while running. */
+  /** Time the call took: the attempts' own `latencyMs`, or for old recordings the clock from the first `call.started` to the last end. Null while running. */
   durationMs: number | null;
 }
 
@@ -25,13 +25,20 @@ export function callRows(events: readonly CouncilEvent[]): CallRow[] {
   const base = listCalls(events);
   const firstStart = new Map<string, number>();
   const lastEnd = new Map<string, number>();
+  /** Measured time of the finished attempts of a call; `null` once one of them has no `latencyMs` (old recordings). */
+  const measured = new Map<string, number | null>();
   const finished = new Set<string>();
   const closed = new Map<string, "done" | "failed">();
   const retrying = new Set<string>();
   for (const event of events) {
     if (event.call === null) continue;
     if (event.type === "call.started" && !firstStart.has(event.call)) firstStart.set(event.call, event.t);
-    if (event.type === "call.completed" || event.type === "call.failed") lastEnd.set(event.call, event.t);
+    if (event.type === "call.completed" || event.type === "call.failed") {
+      lastEnd.set(event.call, event.t);
+      const latency = latencyOf(event);
+      const sofar = measured.get(event.call);
+      measured.set(event.call, latency === null || sofar === null ? null : (sofar ?? 0) + latency);
+    }
     if (event.type === "call.retry") retrying.add(event.call);
     if (event.type === "call.started") retrying.delete(event.call);
     if (event.type === "referee.summary.completed") closed.set(event.call, "done");
@@ -48,10 +55,18 @@ export function callRows(events: readonly CouncilEvent[]): CallRow[] {
     else status = item.attempts > 1 ? "retry" : "running";
     const start = firstStart.get(item.call);
     const end = lastEnd.get(item.call);
+    const latency = measured.get(item.call) ?? null;
     return {
       ...item,
       status,
-      durationMs: status === "done" && start !== undefined && end !== undefined ? Math.max(0, end - start) : null,
+      durationMs:
+        status !== "done"
+          ? null
+          : latency !== null
+            ? latency
+            : start !== undefined && end !== undefined
+              ? Math.max(0, end - start)
+              : null,
     };
   });
 }

@@ -45,7 +45,7 @@ export interface ProviderReply {
 export async function mockProvider(
   page: Page,
   url: string | RegExp,
-  reply: (request: ProviderRequest) => ProviderReply,
+  reply: (request: ProviderRequest) => ProviderReply | Promise<ProviderReply>,
 ): Promise<ProviderRequest[]> {
   const seen: ProviderRequest[] = [];
   const cors = {
@@ -58,7 +58,7 @@ export async function mockProvider(
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
     const info = { url: request.url(), method: request.method(), headers: request.headers(), body: request.postData() };
     seen.push(info);
-    const answer = reply(info);
+    const answer = await reply(info);
     if (answer.abort) return route.abort("failed");
     return route.fulfill({
       status: answer.status ?? 200,

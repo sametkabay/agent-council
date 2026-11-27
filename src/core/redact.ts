@@ -1,4 +1,4 @@
-import type { CouncilEvent } from "./types.ts";
+import type { CouncilEvent, LiveEvent } from "./types.ts";
 
 const SECRET_PATTERNS: readonly RegExp[] = [
   /sk-ant-[A-Za-z0-9_-]+/g,
@@ -80,8 +80,8 @@ export interface ExportOptions {
 }
 
 /** One redacted copy of an event. SSE, disk and export all go through this. */
-export function redactEvent(event: CouncilEvent, secrets: readonly string[] = []): CouncilEvent {
-  return redactValue(event, secrets) as CouncilEvent;
+export function redactEvent<E extends LiveEvent>(event: E, secrets: readonly string[] = []): E {
+  return redactValue(event, secrets) as E;
 }
 
 /** Redacted NDJSON. Replay and export go through this, not the raw event objects. */

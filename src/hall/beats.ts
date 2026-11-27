@@ -1,4 +1,4 @@
-import type { CouncilEvent } from "@/core/types";
+import type { LiveEvent } from "@/core/types";
 import { BEAT, REDUCED_MS, scaled, type Speed } from "./tokens";
 
 export type BeatId =
@@ -24,7 +24,7 @@ function dealMs(count: number): number {
 }
 
 /** The beat an event starts, or `null` when it only updates state (calls, parses, traces). */
-export function beatOf(event: CouncilEvent, alive: number): Beat | null {
+export function beatOf(event: LiveEvent, alive: number): Beat | null {
   switch (event.type) {
     case "phase.started":
       if (event.phase === "answer") return { id: "write", core: BEAT.write, ornament: 0 };
@@ -59,7 +59,7 @@ export function beatOf(event: CouncilEvent, alive: number): Beat | null {
 }
 
 export interface Group {
-  events: CouncilEvent[];
+  events: LiveEvent[];
   beat: Beat | null;
 }
 
@@ -69,13 +69,13 @@ export interface Group {
  * once), so they become one beat with a stagger instead of one beat per seat. A collection that
  * is followed by the tally is one beat too, so a normal phase leaves three beats in the queue.
  */
-export function takeGroup(pending: readonly CouncilEvent[], alive: number): { group: Group; used: number } | null {
+export function takeGroup(pending: readonly LiveEvent[], alive: number): { group: Group; used: number } | null {
   if (pending.length === 0) return null;
-  const events: CouncilEvent[] = [];
+  const events: LiveEvent[] = [];
   let index = 0;
   let beat: Beat | null = null;
   while (index < pending.length) {
-    const event = pending[index] as CouncilEvent;
+    const event = pending[index] as LiveEvent;
     const next = beatOf(event, alive);
     if (next === null) {
       events.push(event);
@@ -90,7 +90,7 @@ export function takeGroup(pending: readonly CouncilEvent[], alive: number): { gr
   if (beat?.id === "seal") {
     let seals = 1;
     while (index < pending.length) {
-      const event = pending[index] as CouncilEvent;
+      const event = pending[index] as LiveEvent;
       const next = beatOf(event, alive);
       if (next !== null && next.id !== "seal") break;
       events.push(event);
@@ -105,9 +105,9 @@ export function takeGroup(pending: readonly CouncilEvent[], alive: number): { gr
   if (beat?.id === "collect") {
     // The tally follows the collection of a scoring phase at once: one beat, not two.
     let probe = index;
-    const skipped: CouncilEvent[] = [];
+    const skipped: LiveEvent[] = [];
     while (probe < pending.length) {
-      const event = pending[probe] as CouncilEvent;
+      const event = pending[probe] as LiveEvent;
       const next = beatOf(event, alive);
       skipped.push(event);
       probe += 1;
@@ -124,7 +124,7 @@ export function takeGroup(pending: readonly CouncilEvent[], alive: number): { gr
 }
 
 /** Visual beats waiting in the queue (the one being played is not counted). */
-export function pendingBeats(pending: readonly CouncilEvent[], alive: number): number {
+export function pendingBeats(pending: readonly LiveEvent[], alive: number): number {
   let count = 0;
   let rest = pending;
   for (;;) {

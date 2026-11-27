@@ -375,3 +375,28 @@ describe("replay controls on the driver", () => {
     expect(run.driver.view().speed).toBe("1x");
   });
 });
+
+describe("a seat that finishes early", () => {
+  it("shows done with its text while the slower seats still write, and the phase change waits for all", () => {
+    const h = harness();
+    const status = () => h.driver.view().state.seats.map((seat) => seat.status);
+    h.driver.push(ev("session.created", null, null, { config: { agentCount: 3, rounds: 2, hakemProfileId: null } }));
+    h.driver.push(ev("phase.started", "answer"));
+    h.drain();
+    expect(status()).toEqual(["writing", "writing", "writing"]);
+
+    // Seat 0 is done after 200 ms, the others are still on their calls: a progress event, no seq.
+    const { seq: _seq, parent: _parent, ...early } = ev("answer.submitted", "answer", 0, { text: "Fast answer" });
+    h.driver.push(early);
+    h.drain();
+    expect(status()).toEqual(["done", "writing", "writing"]);
+    expect(h.driver.view().state.seats[0]?.text).toBe("Fast answer");
+    expect(h.driver.view().state.seats[1]?.text).toBeNull();
+    expect(h.driver.view().state.phase).toBe("answer");
+
+    h.driver.push(ev("answer.submitted", "answer", 1, { text: "Medium" }));
+    h.driver.push(ev("answer.submitted", "answer", 2, { text: "Slow" }));
+    h.drain();
+    expect(status()).toEqual(["done", "done", "done"]);
+  });
+});

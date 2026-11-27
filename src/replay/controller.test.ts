@@ -11,7 +11,7 @@ function fakeStage() {
   const stage: StageControl & { shown: StageState | null; floor: string } = {
     shown: null,
     floor: "1x",
-    push: (event) => calls.push(`push:${event.seq}`),
+    push: (event) => calls.push(`push:${(event as CouncilEvent).seq ?? "live"}`),
     flush: () => calls.push("flush"),
     restore: (state) => {
       stage.shown = state;
@@ -288,5 +288,54 @@ describe("replay controller", () => {
     controller.play();
     controller.dispose();
     expect(time.live()).toBe(0);
+  });
+});
+
+describe("live progress", () => {
+  const key = { round: 1, phase: "answer" as const, call: "answer.1.0", att: 1 };
+
+  function progressOf(event: CouncilEvent) {
+    const { seq: _seq, parent: _parent, ...live } = event;
+    return live;
+  }
+
+  it("plays a seat's event in the hall at once and leaves the log alone", () => {
+    const { controller, stage } = setup();
+    controller.startLive();
+    stage.calls.length = 0;
+    controller.pushProgress(progressOf(makeEvent(9, "answer.submitted", { ...key, seat: 0, data: { text: "x" } })));
+    expect(stage.calls).toEqual(["push:live"]);
+    const snap = controller.getSnapshot();
+    expect(snap.all).toHaveLength(0);
+    expect(snap.position).toBe(0);
+  });
+
+  it("does not play the same event a second time when the log catches up", () => {
+    const { controller, stage } = setup();
+    controller.startLive();
+    const event = makeEvent(1, "answer.submitted", { ...key, seat: 0, data: { text: "x" } });
+    controller.pushProgress(progressOf(event));
+    stage.calls.length = 0;
+    controller.pushLive(event);
+    expect(stage.calls).toEqual([]);
+    expect(controller.getSnapshot()).toMatchObject({ position: 1, atLive: true });
+    // An event that never had progress still plays.
+    controller.pushLive(makeEvent(2, "phase.completed", { round: 1, phase: "answer" }));
+    expect(stage.calls).toEqual(["push:2"]);
+  });
+
+  it("ignores progress while the cursor sits behind the end, then plays the log event normally", () => {
+    const { controller, stage, events } = setup();
+    controller.startLive();
+    for (const event of events.slice(0, 5)) controller.pushLive(event);
+    controller.stepBack();
+    stage.calls.length = 0;
+    const event = makeEvent(6, "answer.submitted", { ...key, seat: 0, data: { text: "x" } });
+    controller.pushProgress(progressOf(event));
+    expect(stage.calls).toEqual([]);
+    controller.toEnd();
+    stage.calls.length = 0;
+    controller.pushLive(event);
+    expect(stage.calls).toEqual(["push:6"]);
   });
 });

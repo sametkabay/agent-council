@@ -8,6 +8,7 @@ import type {
   CouncilEvent,
   Critique,
   CritiqueDecision,
+  LiveEvent,
   ModelClient,
   ModelRequest,
   ModelResponse,
@@ -62,6 +63,13 @@ export interface RunOptions {
    * `redactEvent` before they are stored or shown outside the process.
    */
   onEvent?: (event: CouncilEvent) => void;
+  /**
+   * Called the moment a seat's event happens, in completion order, before the log has it. The log
+   * itself stays in seat order (it is flushed once every seat has finished), so a live view that
+   * wants to know when one seat is done listens here. Events have no `seq` yet; the same events
+   * reach `onEvent` later with one. They are raw, like `onEvent`.
+   */
+  onProgress?: (event: LiveEvent) => void;
 }
 
 function normalizeProfile(value: string | null): string | null {
@@ -167,6 +175,23 @@ export async function runCouncil(
   };
 
   /**
+   * A buffer whose drafts are stamped when they are pushed, so `ts` and `t` say when the event
+   * happened even though the log gets the buffer later. Also tells `onProgress` right away.
+   */
+  const newBuffer = (): Draft[] => {
+    const buffer: Draft[] = [];
+    const push = buffer.push.bind(buffer);
+    buffer.push = (...drafts: Draft[]): number => {
+      for (const draft of drafts) {
+        draft.at = log.stamp();
+        options.onProgress?.(log.preview(draft));
+      }
+      return push(...drafts);
+    };
+    return buffer;
+  };
+
+  /**
    * One model call with retries. Events go to `buffer`, not the log, so that calls running in
    * parallel can be flushed in seat order and the log stays deterministic.
    */
@@ -225,7 +250,7 @@ export async function runCouncil(
   const perSeat = async <T>(
     task: (seat: number, buffer: Draft[]) => Promise<T>,
   ): Promise<T[]> => {
-    const buffers = seats.map((): Draft[] => []);
+    const buffers = seats.map(() => newBuffer());
     const settled = await Promise.allSettled(
       seats.map((seat) => task(seat, buffers[seat] as Draft[])),
     );
@@ -239,7 +264,7 @@ export async function runCouncil(
   };
 
   const runReferee = async (winnerText: string) => {
-    const buffer: Draft[] = [];
+    const buffer = newBuffer();
     const base = { round: rounds, phase: "referee" as const, seat: "hakem" as const };
     if (!profile || winnerText.length <= limit) {
       buffer.push({

@@ -1,4 +1,4 @@
-import type { CouncilEvent } from "@/core/types";
+import type { LiveEvent } from "@/core/types";
 import { holdMs, pendingBeats, takeGroup } from "./beats";
 import { initialStage, reduceStage, type StageState } from "./stage";
 import { CALM_MS, slower, speedFor, speedRank, type Speed } from "./tokens";
@@ -24,7 +24,7 @@ export interface DriverOptions {
 }
 
 export interface StageDriver {
-  push(event: CouncilEvent): void;
+  push(event: LiveEvent): void;
   /** Plays everything that is queued at once. */
   skip(): void;
   /** Starts over with `count` empty seats. */
@@ -52,7 +52,7 @@ export interface StageDriver {
 export function createStageDriver(options: DriverOptions): StageDriver {
   let state = initialStage(options.count, options.rounds);
   let speed: Speed = "1x";
-  let queue: CouncilEvent[] = [];
+  let queue: LiveEvent[] = [];
   let cancel: (() => void) | null = null;
   let calmSince: number | null = null;
   let settled = false;
