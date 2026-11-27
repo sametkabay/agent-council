@@ -5,29 +5,121 @@ import { LIMITS } from "./types.ts";
 
 export const CONFIG_VERSION = 1;
 
-/** Providers the browser can call directly (BYOK). Provider differences live in `providers-http`. */
-export const PROVIDER_IDS = ["openai", "anthropic", "openrouter", "gemini"] as const;
+/**
+ * Providers the browser can call directly (BYOK). Provider differences live in `providers-http`.
+ * `custom` is any OpenAI-compatible endpoint the user names; the rest are presets.
+ */
+export const PROVIDER_IDS = [
+  "openai",
+  "anthropic",
+  "openrouter",
+  "gemini",
+  "groq",
+  "mistral",
+  "deepseek",
+  "xai",
+  "ollama",
+  "custom",
+] as const;
 export type ProviderId = (typeof PROVIDER_IDS)[number];
+
+/** How an OpenAI-compatible endpoint wants its key. Anthropic and Gemini keep their own headers. */
+export const AUTH_MODES = ["bearer", "x-api-key", "none"] as const;
+export type AuthMode = (typeof AUTH_MODES)[number];
+
+export const BASE_URL_MAX = 2048;
+/** At most this many extra header names per model. Their values live in the vault, never here. */
+export const MAX_EXTRA_HEADERS = 8;
+const LOOPBACK_HOSTS: ReadonlySet<string> = new Set(["localhost", "127.0.0.1", "[::1]"]);
+const FORBIDDEN_HEADER_NAMES: ReadonlySet<string> = new Set(["host", "content-length", "cookie"]);
+const HEADER_NAME = /^[!#$%&'*+.^_`|~0-9A-Za-z-]{1,100}$/;
+
+/**
+ * A base URL the app may call: `https://`, or plain `http://` only for this machine. No
+ * credentials, query or fragment: those are the places a key would hide in a URL.
+ */
+export function isAllowedBaseUrl(raw: string): boolean {
+  if (raw.length > BASE_URL_MAX || raw !== raw.trim()) return false;
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return false;
+  }
+  if (url.username !== "" || url.password !== "" || url.search !== "" || url.hash !== "") return false;
+  if (url.protocol === "https:") return url.hostname !== "";
+  return url.protocol === "http:" && LOOPBACK_HOSTS.has(url.hostname);
+}
+
+/** `http(s)://` on this machine only: localhost, 127.0.0.1 or [::1]. */
+export function isLoopbackBaseUrl(raw: string): boolean {
+  if (!isAllowedBaseUrl(raw)) return false;
+  return LOOPBACK_HOSTS.has(new URL(raw).hostname);
+}
+
+/** Trims and drops the trailing slashes. `null` when the result is not an allowed base URL. */
+export function normalizeBaseUrl(raw: string): string | null {
+  const trimmed = raw.trim().replace(/\/+$/, "");
+  return isAllowedBaseUrl(trimmed) ? trimmed : null;
+}
+
+export function isForbiddenHeaderName(name: string): boolean {
+  return FORBIDDEN_HEADER_NAMES.has(name.toLowerCase());
+}
 
 const IdSchema = v.pipe(v.string(), v.regex(/^[a-z0-9][a-z0-9_-]{0,39}$/, "bad profile id"));
 const TextSchema = v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(200));
+export const BaseUrlSchema = v.pipe(
+  v.string(),
+  v.check(isAllowedBaseUrl, "base URL must be https, or http on localhost"),
+);
+export const AuthSchema = v.picklist(AUTH_MODES);
+/** Names a vault entry. Never holds `#`, so a header slot can never alias a key. */
+export const KeyRefSchema = v.pipe(v.string(), v.regex(/^[a-z0-9][a-z0-9:_-]{0,60}$/, "bad key reference"));
+export const HeaderNamesSchema = v.pipe(
+  v.array(
+    v.pipe(
+      v.string(),
+      v.regex(HEADER_NAME, "bad header name"),
+      v.check((name) => !isForbiddenHeaderName(name), "forbidden header name"),
+    ),
+  ),
+  v.maxLength(MAX_EXTRA_HEADERS),
+  v.check(
+    (names) => new Set(names.map((name) => name.toLowerCase())).size === names.length,
+    "duplicate header name",
+  ),
+);
 
 /**
  * One model profile. There is no default model: `model` has no fallback and may not be empty.
  * `kind: "cli"` is v0.2 (analiz §13) and is rejected here.
  */
-export const ProfileSchema = v.strictObject({
-  id: IdSchema,
-  label: v.optional(TextSchema),
-  kind: v.literal("http"),
-  provider: v.picklist(PROVIDER_IDS),
-  model: TextSchema,
-  baseUrl: v.optional(v.pipe(v.string(), v.url(), v.startsWith("https://"))),
-  persona: v.optional(v.pipe(v.string(), v.maxLength(500))),
-  color: v.optional(v.pipe(v.string(), v.regex(/^#[0-9a-fA-F]{6}$/))),
-  glyph: v.optional(v.pipe(v.string(), v.maxLength(4))),
-  timeoutSec: v.optional(v.pipe(v.number(), v.integer(), v.minValue(5), v.maxValue(600))),
-});
+export const ProfileSchema = v.pipe(
+  v.strictObject({
+    id: IdSchema,
+    label: v.optional(TextSchema),
+    kind: v.literal("http"),
+    provider: v.picklist(PROVIDER_IDS),
+    model: TextSchema,
+    baseUrl: v.optional(BaseUrlSchema),
+    /** Only meaningful for OpenAI-compatible providers. Absent means the provider's preset. */
+    auth: v.optional(AuthSchema),
+    /**
+     * Where this profile's key and header values are in the vault. Absent means the provider id,
+     * which is what every config before the model library used. It names a slot; it is no secret.
+     */
+    keyRef: v.optional(KeyRefSchema),
+    /** Extra header names. Their values are secrets and live in the vault under `keyRef`. */
+    headerNames: v.optional(HeaderNamesSchema),
+    persona: v.optional(v.pipe(v.string(), v.maxLength(500))),
+    color: v.optional(v.pipe(v.string(), v.regex(/^#[0-9a-fA-F]{6}$/))),
+    glyph: v.optional(v.pipe(v.string(), v.maxLength(4))),
+    timeoutSec: v.optional(v.pipe(v.number(), v.integer(), v.minValue(5), v.maxValue(600))),
+  }),
+  v.check((profile) => profile.provider !== "custom" || profile.baseUrl !== undefined, "a custom endpoint needs a base URL"),
+  v.check((profile) => profile.provider === "custom" || profile.auth === undefined, "only a custom endpoint sets auth"),
+);
 
 export const ConfigSchema = v.strictObject({
   version: v.literal(CONFIG_VERSION),

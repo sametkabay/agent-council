@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import { createMockModel } from "@/core/mockModel";
 import { runCouncil } from "@/core/engine";
 import { draftToConfig, createInitialSetup } from "@/hall/setup";
-import { openSessionStore, redactRecord, type SessionRecord } from "./db.ts";
+import { openDB } from "idb";
+import { createModelEntry, MODEL_LIMIT, type ModelDraft } from "@/models/types";
+import { DB_VERSION, ModelLimitError, openSessionStore, redactRecord, type SessionRecord } from "./db.ts";
 
 let counter = 0;
 const fresh = () => openSessionStore(`db-test-${(counter += 1)}`);
@@ -80,3 +82,129 @@ describe("IndexedDB session history", () => {
     expect(JSON.stringify(out)).not.toContain("plain-secret-key-000111");
   });
 });
+
+const draft = (extra: Partial<ModelDraft> = {}): ModelDraft => ({ label: "GPT", provider: "openai", model: "gpt-x", ...extra });
+
+describe("model library store (db v2)", () => {
+  it("opens at version 2; a v1 database upgrades in place and keeps its sessions and config", async () => {
+    expect(DB_VERSION).toBe(2);
+    const name = `db-upgrade-${(counter += 1)}`;
+    const old = await openDB(name, 1, {
+      upgrade(upgrade) {
+        const sessions = upgrade.createObjectStore("sessions", { keyPath: "sid" });
+        sessions.createIndex("createdAt", "createdAt");
+        upgrade.createObjectStore("settings");
+      },
+    });
+    const sample = await record("OLD", 5, "from v1");
+    await old.put("sessions", sample);
+    old.close();
+    const store = await openSessionStore(name);
+    expect((await store.listSessions()).map((item) => item.sid)).toEqual(["OLD"]);
+    expect(await store.listModels()).toEqual([]);
+    await store.putModel(createModelEntry(draft(), { now: 10 }));
+    expect(await store.listModels()).toHaveLength(1);
+    store.close();
+  });
+
+  it("puts, lists oldest first, replaces by id, deletes and clears", async () => {
+    const store = await fresh();
+    const a = createModelEntry(draft({ model: "a" }), { now: 300 });
+    const b = createModelEntry(draft({ model: "b" }), { now: 100 });
+    await store.putModel(a);
+    await store.putModels([b]);
+    expect((await store.listModels()).map((m) => m.model)).toEqual(["b", "a"]);
+    await store.putModel({ ...a, label: "Renamed", updatedAt: 400 });
+    expect((await store.listModels()).find((m) => m.id === a.id)?.label).toBe("Renamed");
+    expect(await store.listModels()).toHaveLength(2);
+    await store.deleteModel(b.id);
+    expect((await store.listModels()).map((m) => m.model)).toEqual(["a"]);
+    await store.clearModels();
+    expect(await store.listModels()).toEqual([]);
+    store.close();
+  });
+
+  it("holds 30 models: the 31st is refused, a replacement is not, a batch is all or nothing", async () => {
+    const store = await fresh();
+    const entries = Array.from({ length: MODEL_LIMIT }, (_, i) => createModelEntry(draft({ model: `m${i}` }), { now: i }));
+    await store.putModels(entries);
+    await expect(store.putModel(createModelEntry(draft({ model: "extra" }), { now: 99 }))).rejects.toBeInstanceOf(ModelLimitError);
+    await store.putModel({ ...entries[0]!, label: "Still fine" });
+    await store.deleteModel(entries[1]!.id);
+    await expect(
+      store.putModels([createModelEntry(draft({ model: "x" }), { now: 98 }), createModelEntry(draft({ model: "y" }), { now: 97 })]),
+    ).rejects.toBeInstanceOf(ModelLimitError);
+    expect(await store.listModels()).toHaveLength(MODEL_LIMIT - 1);
+    store.close();
+  });
+
+  it("a model with a secret, or one that breaks the rules, never reaches the disk", async () => {
+    const store = await fresh();
+    const good = createModelEntry(draft(), { now: 1 });
+    await expect(store.putModel({ ...good, label: "sk-test-0000-abcdefgh" })).rejects.toThrow("invalid model");
+    await expect(store.putModel({ ...good, apiKey: "sk-test-0000-abcdefgh" } as never)).rejects.toThrow("invalid model");
+    await expect(store.putModel({ ...good, baseUrl: "http://example.com/v1" })).rejects.toThrow("invalid model");
+    await expect(store.putModels([good, { ...good, id: "m-two", keyRef: "wrong" }])).rejects.toThrow("invalid model");
+    expect(await store.listModels()).toEqual([]);
+    store.close();
+  });
+
+  it("an unreadable stored record is left out of the list", async () => {
+    const name = `db-corrupt-${(counter += 1)}`;
+    const store = await openSessionStore(name);
+    await store.putModel(createModelEntry(draft(), { now: 1 }));
+    store.close();
+    const raw = await openDB(name, DB_VERSION);
+    await raw.put("models", { id: "m-bad", createdAt: 2, label: 5 });
+    raw.close();
+    const again = await openSessionStore(name);
+    expect((await again.listModels()).map((m) => m.model)).toEqual(["gpt-x"]);
+    again.close();
+  });
+
+  it("migrates an old config once: a model per distinct (provider, model), then never again", async () => {
+    const store = await fresh();
+    const old = createInitialSetup();
+    old.agentCount = 3;
+    old.seats = old.seats.map((seat, i) =>
+      i === 1 ? { provider: "anthropic", model: "claude-y" } : i < 3 ? { provider: "openai", model: "gpt-x" } : seat,
+    );
+    old.referee = { mode: "model", provider: "openai", model: "gpt-x" };
+    await store.saveConfig(draftToConfig(old, { lang: "en", theme: "dark" }));
+    const made = await store.migrateLegacyConfig(1000);
+    expect(made.map((m) => [m.label, m.provider, m.keyRef])).toEqual([
+      ["gpt-x", "openai", "openai"],
+      ["claude-y", "anthropic", "anthropic"],
+    ]);
+    expect((await store.listModels()).map((m) => m.model)).toEqual(["gpt-x", "claude-y"]);
+    expect(await store.migrateLegacyConfig(2000)).toEqual([]);
+    await store.deleteModel(made[0]!.id);
+    expect(await store.migrateLegacyConfig(3000)).toEqual([]);
+    expect(await store.listModels()).toHaveLength(1);
+    // The old config is left as it was.
+    expect(await store.loadConfig()).not.toBeNull();
+    store.close();
+  });
+
+  it("with no config, migration still marks itself done; a corrupt config makes nothing", async () => {
+    const empty = await fresh();
+    expect(await empty.migrateLegacyConfig()).toEqual([]);
+    const config = createInitialSetup();
+    config.seats = config.seats.map(() => ({ provider: "openai", model: "m" }));
+    config.referee = { mode: "none" };
+    await empty.saveConfig(draftToConfig(config, { lang: "en", theme: "dark" }));
+    expect(await empty.migrateLegacyConfig()).toEqual([]);
+    empty.close();
+    const name = `db-badcfg-${(counter += 1)}`;
+    const bad = await openSessionStore(name);
+    bad.close();
+    const raw = await openDB(name, DB_VERSION);
+    await raw.put("settings", { version: 9 }, "config");
+    raw.close();
+    const again = await openSessionStore(name);
+    expect(await again.migrateLegacyConfig()).toEqual([]);
+    expect(await again.listModels()).toEqual([]);
+    again.close();
+  });
+});
+

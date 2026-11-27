@@ -25,7 +25,8 @@ function modelFor(config: CouncilProfileConfig, vault: KeyVault, fetchImpl?: typ
   return createHttpModel({
     profiles: config.profiles,
     seats: config.defaults.seats,
-    getKey: (provider) => vault.get(provider),
+    getKey: (keyRef) => vault.get(keyRef),
+    getHeaders: (keyRef, names) => vault.getHeaders(keyRef, names),
     secrets: () => vault.secrets(),
     timeoutMs: (config.limits?.callTimeoutSec ?? 240) * 1000,
     concurrency: config.limits?.concurrency.http ?? 4,

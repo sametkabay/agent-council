@@ -32,8 +32,19 @@ export { assignLabels, labelAt, mulberry32, shuffle } from "./prng.ts";
 export { kendallW, median, rankSeats } from "./rank.ts";
 export type { RankedSeat, Vote } from "./rank.ts";
 export { summaryFaithful, whyWinner } from "./why.ts";
-export { CONFIG_VERSION, ConfigSchema, PROVIDER_IDS, ProfileSchema, findSecret, parseConfig, toCouncilConfig } from "./config.ts";
-export type { ConfigResult, CouncilProfile, CouncilProfileConfig, ProviderId } from "./config.ts";
+export {
+  AUTH_MODES,
+  CONFIG_VERSION,
+  ConfigSchema,
+  PROVIDER_IDS,
+  ProfileSchema,
+  findSecret,
+  isAllowedBaseUrl,
+  normalizeBaseUrl,
+  parseConfig,
+  toCouncilConfig,
+} from "./config.ts";
+export type { AuthMode, ConfigResult, CouncilProfile, CouncilProfileConfig, ProviderId } from "./config.ts";
 export { shortenWithGates, summaryPrompt, summaryRepairPrompt } from "./summary.ts";
 export type { ShortenInput, ShortenOutcome } from "./summary.ts";
 export { monthsIn, numbersIn } from "./why.ts";

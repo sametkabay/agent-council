@@ -36,6 +36,12 @@ interface ModelPickerProps {
   onChange: (next: { provider: ProviderId | ""; model: string }) => void;
 }
 
+/**
+ * This form predates the model library and has no field for a base URL or an auth mode, so it
+ * offers only the providers that need neither. The composer (WP5) replaces it.
+ */
+const FORM_PROVIDERS: readonly ProviderId[] = ["openai", "anthropic", "openrouter", "gemini"];
+
 function ModelPicker({ locale, provider, model, label, onChange }: ModelPickerProps) {
   const t = (key: MessageKey) => translate(locale, key);
   return (
@@ -48,7 +54,7 @@ function ModelPicker({ locale, provider, model, label, onChange }: ModelPickerPr
           onChange={(event) => onChange({ provider: event.target.value as ProviderId | "", model })}
         >
           <option value="">{t("providerPick")}</option>
-          {PROVIDER_IDS.map((id) => (
+          {FORM_PROVIDERS.map((id) => (
             <option key={id} value={id}>
               {PROVIDERS[id].name}
             </option>
