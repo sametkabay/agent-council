@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useSyncExternalStore } from "react";
-import { parseHash, settingsHash, type Route, type SettingsTab } from "./route.ts";
+import { HISTORY_HASH, parseHash, settingsHash, type Route, type SettingsTab } from "./route.ts";
 
 /** `history.state` marker for an overlay this app pushed, so closing can go back instead of forward. */
 const OVERLAY_STATE = { agentCouncilOverlay: true } as const;
@@ -24,6 +24,8 @@ export interface HashRoute {
   route: Route;
   /** Opens Settings. Pushes a history entry, so the phone's back button closes it. */
   openSettings: (tab?: SettingsTab, sub?: string | null) => void;
+  /** Opens the History drawer (`#history`). Replaces Settings if that is open, so back closes whichever is on top. */
+  openHistory: () => void;
   /** Switches the tab in place. The entry is replaced, so back still closes the dialog. */
   selectSettingsTab: (tab: SettingsTab) => void;
   /** Closes the overlay. Goes back when this app opened it, clears the hash when a link did. */
@@ -33,7 +35,7 @@ export interface HashRoute {
 export function useHashRoute(): HashRoute {
   const hash = useSyncExternalStore(subscribe, currentHash, () => "");
   const route = useMemo(() => parseHash(hash), [hash]);
-  const open = route.settings !== null;
+  const open = route.settings !== null || route.history;
 
   const openSettings = useCallback(
     (tab: SettingsTab = "general", sub: string | null = null) => {
@@ -45,13 +47,20 @@ export function useHashRoute(): HashRoute {
     [open],
   );
 
+  const openHistory = useCallback(() => {
+    if (open) globalThis.history.replaceState(globalThis.history.state, "", HISTORY_HASH);
+    else globalThis.history.pushState(OVERLAY_STATE, "", HISTORY_HASH);
+    notify();
+  }, [open]);
+
   const selectSettingsTab = useCallback((tab: SettingsTab) => {
     globalThis.history.replaceState(globalThis.history.state, "", settingsHash(tab));
     notify();
   }, []);
 
   const closeOverlay = useCallback(() => {
-    if (!parseHash(currentHash()).settings) return;
+    const now = parseHash(currentHash());
+    if (!now.settings && !now.history) return;
     if (pushedByApp()) {
       globalThis.history.back();
       return;
@@ -61,5 +70,5 @@ export function useHashRoute(): HashRoute {
     notify();
   }, []);
 
-  return { route, openSettings, selectSettingsTab, closeOverlay };
+  return { route, openSettings, openHistory, selectSettingsTab, closeOverlay };
 }

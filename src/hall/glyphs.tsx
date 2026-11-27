@@ -75,17 +75,17 @@ export type SealKind = "accept" | "partial" | "reject" | "error";
 /** Decision seals: an empty frame with a mark. Shape, mark and colour all differ. */
 export function DecisionSeal({ kind, r }: { kind: SealKind; r: number }): ReactElement {
   const color =
-    kind === "accept" ? "var(--c-ok)" : kind === "partial" ? "var(--c-warn)" : kind === "reject" ? "var(--c-neutral)" : "var(--c-error)";
+    kind === "accept" ? "var(--c-success)" : kind === "partial" ? "var(--c-warning)" : kind === "reject" ? "var(--c-text-muted)" : "var(--c-danger)";
   const w = r * 0.22;
   const frame =
     kind === "accept" ? (
-      <circle r={r} fill="var(--c-paper)" stroke={color} strokeWidth={w} />
+      <circle r={r} fill="var(--c-surface)" stroke={color} strokeWidth={w} />
     ) : kind === "partial" ? (
-      <polygon points={polygon(3, r * 1.2, 0)} fill="var(--c-paper)" stroke={color} strokeWidth={w} strokeLinejoin="round" />
+      <polygon points={polygon(3, r * 1.2, 0)} fill="var(--c-surface)" stroke={color} strokeWidth={w} strokeLinejoin="round" />
     ) : kind === "reject" ? (
-      <rect x={-r * 0.9} y={-r * 0.9} width={r * 1.8} height={r * 1.8} fill="var(--c-paper)" stroke={color} strokeWidth={w} />
+      <rect x={-r * 0.9} y={-r * 0.9} width={r * 1.8} height={r * 1.8} fill="var(--c-surface)" stroke={color} strokeWidth={w} />
     ) : (
-      <polygon points={polygon(8, r * 1.05, Math.PI / 8)} fill="var(--c-paper)" stroke={color} strokeWidth={w} />
+      <polygon points={polygon(8, r * 1.05, Math.PI / 8)} fill="var(--c-surface)" stroke={color} strokeWidth={w} />
     );
   const mark =
     kind === "accept" ? (

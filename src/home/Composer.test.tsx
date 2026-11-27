@@ -93,7 +93,7 @@ describe("a fresh composer", () => {
   it("has three empty seats and an unchosen referee, and suggests nothing", () => {
     setup();
     expect(form()).toBeTruthy();
-    const chips = screen.getAllByRole("button", { name: /^Seat \d: no model chosen/ });
+    const chips = screen.getAllByRole("button", { name: /^Seat \d Choose…, no model chosen/ });
     expect(chips).toHaveLength(3);
     for (const seat of [0, 1, 2]) expect(chip(seat).getAttribute("data-state")).toBe("empty");
     expect(document.getElementById("setup-referee")?.textContent).toContain("Choose…");
@@ -284,7 +284,7 @@ describe("seats come from the library", () => {
     const { seen } = setup();
     pick(2, "GPT x");
     fireEvent.click(screen.getByRole("button", { name: "Fewer agents" }));
-    expect(screen.getAllByRole("button", { name: /^Seat \d:/ })).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: /^Seat \d / })).toHaveLength(2);
     fireEvent.click(screen.getByRole("button", { name: "More agents" }));
     expect(chip(2).textContent).toContain("GPT x");
     expect(seen.draft.agentCount).toBe(3);

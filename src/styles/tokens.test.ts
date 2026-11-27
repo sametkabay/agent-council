@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -76,5 +76,31 @@ describe("tokens.css contrast record", () => {
 
   it("both themes define the same tokens", () => {
     expect(Object.keys(themes.dark).sort()).toEqual(Object.keys(themes.light).sort());
+  });
+});
+
+/** Every file under `dir` with one of the extensions. */
+function filesUnder(dir: string, extensions: readonly string[]): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const full = path.join(dir, name);
+    if (statSync(full).isDirectory()) return filesUnder(full, extensions);
+    return extensions.some((extension) => name.endsWith(extension)) ? [full] : [];
+  });
+}
+
+describe("old token names (removed in WP6)", () => {
+  const OLD = [
+    "c-raised", "c-paper", "c-table", "c-table-rim", "c-seat-bg", "c-ink", "c-ink-soft", "c-line", "c-line-soft",
+    "c-ok", "c-warn", "c-neutral", "c-error", "c-diff-add-ink", "c-diff-del-ink", "c-hit-bg", "c-redact-bg",
+    "c-row-hover", "c-row-current", "c-future-bg", "font-display",
+  ];
+  const pattern = new RegExp(`--(${OLD.join("|")})(?![\\w-])`);
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+  it("no stylesheet or component reads or defines one", () => {
+    const hits = [...filesUnder(root, [".css", ".ts", ".tsx"]), path.resolve(root, "../index.html")]
+      .filter((file) => !file.endsWith("tokens.test.ts"))
+      .filter((file) => pattern.test(readFileSync(file, "utf8")));
+    expect(hits).toEqual([]);
   });
 });

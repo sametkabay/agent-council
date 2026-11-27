@@ -45,6 +45,19 @@ describe("IndexedDB session history", () => {
     store.close();
   });
 
+  it("lists the winner's model name from the config the session ran with", async () => {
+    const store = await fresh();
+    const record = await recordFor("W", 100);
+    await store.saveSession(record, []);
+    await store.saveSession({ ...record, sid: "F", createdAt: 200, status: "failed", winnerSeat: null }, []);
+    const [failed, won] = await store.listSessions();
+    const seatProfile = record.config.profiles.find((profile) => profile.id === record.config.defaults.seats[record.winnerSeat ?? 0]);
+    expect(won?.winnerLabel).toBe(seatProfile?.label?.trim() || seatProfile?.model);
+    expect(won?.winnerLabel).toBeTruthy();
+    expect(failed?.winnerLabel).toBeNull();
+    store.close();
+  });
+
   it("history survives closing and reopening the database", async () => {
     const name = `db-persist-${(counter += 1)}`;
     const first = await openSessionStore(name);

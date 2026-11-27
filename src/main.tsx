@@ -10,6 +10,7 @@ import "@/styles/composer.css";
 import "@/styles/hall.css";
 import "@/styles/ambient.css";
 import "@/styles/inspector.css";
+import "@/styles/history.css";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing #root");

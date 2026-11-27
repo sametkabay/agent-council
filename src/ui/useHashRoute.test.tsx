@@ -92,4 +92,40 @@ describe("useHashRoute", () => {
     });
     return waitFor(() => expect(result.current.route.settings?.tab).toBe("models"));
   });
+
+  it("openHistory pushes #history, and one back closes the drawer", async () => {
+    const length = history.length;
+    const { result } = renderHook(() => useHashRoute());
+    act(() => result.current.openHistory());
+    expect(location.hash).toBe("#history");
+    expect(result.current.route.history).toBe(true);
+    expect(history.length).toBe(length + 1);
+    act(() => history.back());
+    await waitFor(() => expect(result.current.route.history).toBe(false));
+  });
+
+  it("History opens from a deep link and closeOverlay clears it without leaving the page", () => {
+    reset("#history");
+    const length = history.length;
+    const { result } = renderHook(() => useHashRoute());
+    expect(result.current.route.history).toBe(true);
+    act(() => result.current.closeOverlay());
+    expect(result.current.route.history).toBe(false);
+    expect(location.hash).toBe("");
+    expect(history.length).toBe(length);
+  });
+
+  it("History and Settings replace one another instead of stacking", () => {
+    const { result } = renderHook(() => useHashRoute());
+    act(() => result.current.openHistory());
+    const length = history.length;
+    act(() => result.current.openSettings("models"));
+    expect(history.length).toBe(length);
+    expect(result.current.route.history).toBe(false);
+    expect(result.current.route.settings?.tab).toBe("models");
+    act(() => result.current.openHistory());
+    expect(history.length).toBe(length);
+    expect(result.current.route.history).toBe(true);
+    expect(result.current.route.settings).toBeNull();
+  });
 });

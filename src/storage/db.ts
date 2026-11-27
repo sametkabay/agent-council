@@ -30,6 +30,16 @@ export interface SessionListItem {
   question: string;
   status: SessionRecord["status"];
   winnerSeat: number | null;
+  /** The winning model's name as the library had it when the session ran; null when there is none. */
+  winnerLabel: string | null;
+}
+
+/** Label of the model in a seat, from the config the session was stored with. */
+export function seatLabel(config: CouncilProfileConfig, seat: number | null): string | null {
+  if (seat === null) return null;
+  const id = config.defaults.seats[seat];
+  const profile = config.profiles.find((candidate) => candidate.id === id);
+  return profile?.label?.trim() || profile?.model || null;
 }
 
 interface CouncilDb extends DBSchema {
@@ -157,6 +167,7 @@ export async function openSessionStore(name = "agent-council"): Promise<SessionS
         question: item.question,
         status: item.status,
         winnerSeat: item.winnerSeat,
+        winnerLabel: seatLabel(item.config, item.winnerSeat),
       }));
     },
     deleteSession: (sid) => db.delete("sessions", sid),

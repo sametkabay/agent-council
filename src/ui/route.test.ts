@@ -3,25 +3,30 @@ import { isSettingsTab, parseHash, SETTINGS_TABS, settingsHash } from "./route.t
 
 describe("parseHash", () => {
   it("has no overlay for an empty hash, a slash or something else", () => {
-    for (const hash of ["", "#", "#/", "#history", "#settingsx", "#/other/path"]) {
-      expect(parseHash(hash), hash).toEqual({ settings: null });
+    for (const hash of ["", "#", "#/", "#historyx", "#settingsx", "#/other/path"]) {
+      expect(parseHash(hash), hash).toEqual({ settings: null, history: false });
     }
   });
 
+  it("opens the History drawer from #history, with or without a leading slash", () => {
+    expect(parseHash("#history")).toEqual({ settings: null, history: true });
+    expect(parseHash("#/history")).toEqual({ settings: null, history: true });
+  });
+
   it("opens each settings tab from its deep link", () => {
-    for (const tab of SETTINGS_TABS) expect(parseHash(`#settings/${tab}`)).toEqual({ settings: { tab, sub: null } });
+    for (const tab of SETTINGS_TABS) expect(parseHash(`#settings/${tab}`)).toEqual({ settings: { tab, sub: null }, history: false });
   });
 
   it("falls back to General for a bare or unknown tab", () => {
-    expect(parseHash("#settings")).toEqual({ settings: { tab: "general", sub: null } });
-    expect(parseHash("#settings/")).toEqual({ settings: { tab: "general", sub: null } });
-    expect(parseHash("#settings/nope")).toEqual({ settings: { tab: "general", sub: null } });
-    expect(parseHash("#settings/nope/new")).toEqual({ settings: { tab: "general", sub: null } });
+    expect(parseHash("#settings")).toEqual({ settings: { tab: "general", sub: null }, history: false });
+    expect(parseHash("#settings/")).toEqual({ settings: { tab: "general", sub: null }, history: false });
+    expect(parseHash("#settings/nope")).toEqual({ settings: { tab: "general", sub: null }, history: false });
+    expect(parseHash("#settings/nope/new")).toEqual({ settings: { tab: "general", sub: null }, history: false });
   });
 
   it("reads a sub state below a tab, and a leading slash", () => {
-    expect(parseHash("#settings/models/new")).toEqual({ settings: { tab: "models", sub: "new" } });
-    expect(parseHash("#/settings/models/a%2Fb")).toEqual({ settings: { tab: "models", sub: "a/b" } });
+    expect(parseHash("#settings/models/new")).toEqual({ settings: { tab: "models", sub: "new" }, history: false });
+    expect(parseHash("#/settings/models/a%2Fb")).toEqual({ settings: { tab: "models", sub: "a/b" }, history: false });
   });
 });
 
@@ -29,7 +34,7 @@ describe("settingsHash", () => {
   it("writes the hash parseHash reads", () => {
     expect(settingsHash("general")).toBe("#settings/general");
     expect(settingsHash("models", "new")).toBe("#settings/models/new");
-    expect(parseHash(settingsHash("models", "a/b c"))).toEqual({ settings: { tab: "models", sub: "a/b c" } });
+    expect(parseHash(settingsHash("models", "a/b c"))).toEqual({ settings: { tab: "models", sub: "a/b c" }, history: false });
   });
 });
 

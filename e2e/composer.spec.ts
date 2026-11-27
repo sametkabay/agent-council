@@ -1,50 +1,7 @@
-// E6, E7: the new-session composer, and the live stage and result. No model is typed; providers are mocked.
-import type { Locator, Page } from "@playwright/test";
+// The new-session composer (the first half of E6/E7 in the spec). No model is typed; providers are mocked.
 import { expect, test } from "./fixtures.ts";
-import { addModel, dumpIndexedDb, FAKE_KEY, mockProvider, seedPrefs, watchLayoutShift } from "./helpers.ts";
-
-const form = (page: Page) => page.getByRole("form", { name: "What do you want to ask the council?" });
-const question = (page: Page) => page.locator("#setup-question");
-const startButton = (page: Page) => page.getByRole("button", { name: /Start the council/ });
-const seat = (page: Page, n: number) => page.locator(`#seat-chip-${n}`);
-
-/** A floating list closes when the page scrolls behind it, so the trigger is brought into view before it is pressed. */
-async function open(trigger: Locator) {
-  await trigger.evaluate(
-    (element) =>
-      new Promise<void>((resolve) => {
-        element.scrollIntoView({ block: "center", behavior: "instant" });
-        // The scroll event is delivered with the next frame; let it pass before the press.
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
-      }),
-  );
-  await trigger.click();
-}
-
-/**
- * Picks an option of the list that is open. The click is dispatched on the option: Playwright's own
- * scroll-into-view moves the page behind a fixed panel in WebKit, which closes the panel.
- */
-async function pickOption(page: Page, name: string | RegExp) {
-  await page.getByRole("option", { name }).dispatchEvent("click");
-}
-
-async function chooseSeat(page: Page, n: number, label: string | RegExp) {
-  await open(seat(page, n));
-  await pickOption(page, label);
-}
-
-async function chooseReferee(page: Page, name: string | RegExp) {
-  await open(page.locator("#setup-referee"));
-  await pickOption(page, name);
-}
-
-/** Two models in the library, then a fresh tab: the composer is the home screen, the keys are gone. */
-async function twoModels(page: Page) {
-  await addModel(page, "OpenAI", "gpt-x");
-  await addModel(page, "Anthropic", "claude-y");
-  await page.evaluate(() => sessionStorage.clear());
-}
+import { dumpIndexedDb, FAKE_KEY, mockProvider, seedPrefs } from "./helpers.ts";
+import { chooseReferee, chooseSeat, form, question, seat, startButton, twoModels } from "./session.ts";
 
 test.describe("E6 · the composer", () => {
   test("no model is typed: seats come from the library, the referee starts unchosen and blocks the start", async ({ page }) => {
@@ -128,23 +85,5 @@ test.describe("E6 · the composer", () => {
     await expect(page.getByText("Saved sessions")).toHaveCount(0);
     await page.locator("body").press("ControlOrMeta+,");
     await expect(page.locator("dialog.settings")).toHaveAttribute("open", "");
-  });
-});
-
-test.describe("E7 · the live stage and the result", () => {
-  test("the demo shows the steps, the footer and the stage, and ends on the result screen without layout shift", async ({ page }) => {
-    await twoModels(page);
-    const cls = await watchLayoutShift(page);
-    await page.goto("/");
-    await expect(form(page)).toBeVisible();
-    await page.getByRole("button", { name: "Play the demo (no keys)" }).click();
-    await expect(page.getByRole("list", { name: "Progress of the council" })).toBeVisible();
-    await expect(page.locator(".cs")).toBeVisible();
-    await expect(page.locator(".rf")).toContainText(/\d/);
-    // Skipping only shortens the show; the result is the same.
-    await page.getByRole("button", { name: "Skip animation" }).click();
-    await expect(page.locator(".result")).toBeVisible({ timeout: 60_000 });
-    await expect(page.getByRole("button", { name: /New session/ }).first()).toBeVisible();
-    expect(await cls()).toBeLessThan(0.1);
   });
 });

@@ -42,7 +42,7 @@ export function SeatChip({
   const aria =
     model || state === "removed"
       ? t("cmpSeatAria", { n: seat + 1, model: value })
-      : t("cmpSeatAriaEmpty", { n: seat + 1 });
+      : t("cmpSeatAriaEmpty", { n: seat + 1, pick: t("cmpPick") });
   return (
     <Popover
       open={open}
@@ -61,6 +61,7 @@ export function SeatChip({
             <GlyphIcon seat={seat} size={16} />
           </span>
           <span className="seat-chip__seat">{name}</span>
+          {/* A real space between the two words: a name that must match the visible text (WCAG 2.5.3) reads "Seat 1 gpt-x". */}{" "}
           <span className="seat-chip__model" lang={model ? "en" : undefined} translate={model ? "no" : undefined}>
             {value}
           </span>

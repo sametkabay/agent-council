@@ -38,8 +38,8 @@
   width: 50%;
   height: 45.5%;
   border-radius: 50%;
-  background: var(--c-table);
-  border: 5px solid var(--c-table-rim);
+  background: var(--c-surface-2);
+  border: 5px solid var(--c-border-strong);
 }
 
 .cs-referee {
@@ -101,7 +101,7 @@
   padding: 0;
   border: 3px solid var(--agent);
   border-radius: 50%;
-  background: var(--c-seat-bg);
+  background: var(--c-surface);
   color: var(--c-text);
   box-shadow: var(--shadow-1);
   transition: box-shadow var(--dur-fast) var(--ease-out);
@@ -178,7 +178,7 @@ button.cs-avatar:focus-visible { outline: 3px solid var(--c-focus); outline-offs
   border: 1px solid var(--c-border-strong);
   border-left: 3px solid var(--agent);
   border-radius: var(--r-md);
-  background: var(--c-paper);
+  background: var(--c-surface);
   box-shadow: var(--shadow-1);
   font-size: 12px;
   line-height: 1.35;
@@ -195,7 +195,7 @@ button.cs-avatar:focus-visible { outline: 3px solid var(--c-focus); outline-offs
 .cs-seat:hover .cs-card { box-shadow: var(--shadow-2); }
 .cs-card[data-state="idle"] { background: transparent; border-style: dashed; border-left-style: dashed; box-shadow: none; color: var(--c-text-subtle); }
 .cs-card[data-state="failed"] { border-left-style: dashed; border-color: var(--c-danger); }
-.cs-card[data-tone="win"] { border-color: var(--c-accent); background: color-mix(in srgb, var(--c-accent-soft) 70%, var(--c-paper)); }
+.cs-card[data-tone="win"] { border-color: var(--c-accent); background: color-mix(in srgb, var(--c-accent-soft) 70%, var(--c-surface)); }
 .cs-card[data-tone="dim"] { opacity: 0.62; }
 
 .cs-card-head { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-size: var(--fs-xs); color: var(--c-text-muted); white-space: nowrap; }
@@ -261,7 +261,7 @@ button.cs-avatar:focus-visible { outline: 3px solid var(--c-focus); outline-offs
   border-radius: var(--r-lg);
   background: var(--c-surface);
   box-shadow: var(--shadow-2);
-  font-family: var(--font-display);
+  font-family: var(--font-body);
   text-align: center;
   text-wrap: balance;
   pointer-events: none;

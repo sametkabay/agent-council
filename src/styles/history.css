@@ -1,0 +1,118 @@
+/*
+ * The History drawer (ui-ux-v2 §2.7). It uses the shared `.modal--drawer-right` shell; this file
+ * only lays out its body: a tools strip, then one scrolling region with the sample record and the
+ * sessions grouped by day.
+ */
+
+.hd__tools {
+  flex: none;
+  display: grid;
+  gap: var(--sp-3);
+  padding: var(--sp-4) var(--sp-4) var(--sp-3);
+  border-bottom: 1px solid var(--c-border);
+}
+.hd__tools .btn { justify-self: start; }
+
+.hd__search {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--ctl-md);
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--r-md);
+  background: var(--c-surface-2);
+  color: var(--c-text-muted);
+}
+.hd__search:focus-within { box-shadow: var(--ring); border-color: var(--c-focus); }
+.hd__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 38px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--c-text);
+  font: inherit;
+}
+.hd__input::placeholder { color: var(--c-text-subtle); }
+
+.hd__scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  align-content: start;
+  gap: var(--sp-4);
+  padding: var(--sp-4);
+}
+
+.hd__sample {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  width: 100%;
+  min-height: 56px;
+  padding: var(--sp-3);
+  border: 1px solid var(--c-accent);
+  border-radius: var(--r-md);
+  background: var(--c-accent-soft);
+  color: var(--c-text);
+  text-align: left;
+  cursor: pointer;
+}
+.hd__sample:hover { background: color-mix(in srgb, var(--c-accent-soft) 70%, var(--c-surface-2)); }
+.hd__sample-icon { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: var(--r-full); background: var(--c-accent); color: var(--c-on-accent); }
+.hd__sample-text { display: grid; min-width: 0; flex: 1 1 auto; gap: 2px; }
+.hd__sample-title { font-weight: 600; }
+.hd__sample-help { font-size: var(--fs-sm); color: var(--c-text-muted); }
+
+.hd__loading { min-height: 96px; border-radius: var(--r-md); background: var(--c-surface-2); }
+.hd__none { margin: 0; color: var(--c-text-muted); overflow-wrap: anywhere; }
+
+.hd__group { display: grid; gap: var(--sp-2); }
+.hd__group-title { margin: 0; font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--c-text-muted); }
+.hd__list { display: grid; gap: var(--sp-2); margin: 0; padding: 0; list-style: none; }
+
+.hd__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--sp-2);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-md);
+  background: var(--c-surface);
+}
+.hd__row:hover { background: var(--c-surface-2); }
+.hd__row:focus-within { border-color: var(--c-border-strong); }
+
+.hd__main {
+  display: grid;
+  gap: var(--sp-1);
+  min-width: 0;
+  min-height: 44px;
+  padding: var(--sp-3);
+  border: 0;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--c-text);
+  text-align: left;
+  cursor: pointer;
+}
+.hd__question {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-weight: 500;
+}
+.hd__meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); font-size: var(--fs-sm); color: var(--c-text-muted); }
+.hd__winner { overflow-wrap: anywhere; }
+
+.hd__actions { display: flex; flex-direction: column; padding: var(--sp-1); }
+@media (min-width: 640px) { .hd__actions { flex-direction: row; } }
+@media (pointer: coarse) {
+  .hd__actions .icon-btn { min-width: 44px; min-height: 44px; }
+}

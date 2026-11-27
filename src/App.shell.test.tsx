@@ -43,16 +43,35 @@ describe("top bar", () => {
     for (const name of ["TR", "EN", "Light", "Dark", "Aydınlık", "Koyu"]) expect(bar.queryByRole("button", { name })).toBeNull();
   });
 
-  it("New session and the logo return to the setup screen from History", async () => {
+  it("History opens a drawer over the home screen with #history, and one back closes it", async () => {
+    await seedModels(1);
+    render(<App />);
+    const drawer = () => document.querySelector("dialog.hd") as HTMLDialogElement;
+    await screen.findByText("What do you want to ask the council?");
+    expect(drawer().open).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "History" }));
+    await waitFor(() => expect(drawer().open).toBe(true));
+    expect(location.hash).toBe("#history");
+    expect(within(drawer()).getByRole("heading", { name: "History" })).toBeTruthy();
+    expect(screen.getByText("What do you want to ask the council?")).toBeTruthy();
+    act(() => history.back());
+    await waitFor(() => expect(drawer().open).toBe(false));
+  });
+
+  it("New session and the logo return to the setup screen from a replay opened in History", async () => {
     // With a model the home screen is the setup screen; with none it is the demo.
     await seedModels(1);
     render(<App />);
-    fireEvent.click(screen.getByRole("button", { name: "History" }));
-    expect(await screen.findByText("Saved sessions")).toBeTruthy();
-    expect(screen.queryByText("What do you want to ask the council?")).toBeNull();
+    const openSample = async () => {
+      fireEvent.click(screen.getByRole("button", { name: "History" }));
+      fireEvent.click(await screen.findByRole("button", { name: /Sample record/ }));
+      await screen.findByRole("note");
+      expect(screen.queryByText("What do you want to ask the council?")).toBeNull();
+    };
+    await openSample();
     fireEvent.click(screen.getByRole("button", { name: "New session" }));
     expect(await screen.findByText("What do you want to ask the council?")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "History" }));
+    await openSample();
     fireEvent.click(screen.getByRole("button", { name: "Agent Council, home" }));
     expect(await screen.findByText("What do you want to ask the council?")).toBeTruthy();
   });

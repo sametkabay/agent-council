@@ -1,13 +1,12 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { HomeAmbient } from "@/demo/ambient/HomeAmbient";
 import { resolveHomeMode, useAmbientExit } from "@/demo/ambient/homeMode";
-import { DEMO_NAMES, DEMO_REFEREE, runDemo } from "@/hall/demo";
+import { DEMO_NAMES, DEMO_REFEREE } from "@/hall/demo";
 import { useStage } from "@/hall/useStage";
-import { HistoryList } from "@/hall/HistoryList";
+import { HistoryDrawer } from "@/history/HistoryDrawer";
 import { LazyReplayView, LazyResultScreen } from "@/hall/lazyScreens";
 import { preloadResultScreen } from "@/hall/preloadResult";
 import { buildResultView } from "@/hall/resultView";
-import { runSession, summarizeAnswer } from "@/hall/runSession";
 import {
   createInitialSetup,
   draftToConfig,
@@ -50,7 +49,7 @@ import { usePrefs } from "@/ui/usePrefs";
 import { useSettingsShortcut } from "@/ui/useSettingsShortcut";
 import { useSingleKeyShortcuts } from "@/ui/useShortcuts";
 
-type View = "setup" | "running" | "result" | "history" | "replay";
+type View = "setup" | "running" | "result" | "replay";
 type KeyIssue = Extract<SetupIssue, { code: "key_missing" }>;
 
 /** Names a run was started with, kept so the stage does not rename its seats when the library changes. */
@@ -62,7 +61,7 @@ interface RunNames {
 export default function App() {
   const { prefs, update: updatePrefs, theme } = usePrefs();
   const { locale } = prefs;
-  const { route, openSettings, selectSettingsTab, closeOverlay } = useHashRoute();
+  const { route, openSettings, openHistory, selectSettingsTab, closeOverlay } = useHashRoute();
   const settingsTab = route.settings?.tab ?? "general";
   useSettingsShortcut(() => openSettings());
   const [view, setView] = useState<View>("setup");
@@ -78,9 +77,12 @@ export default function App() {
   /** The composer record has been read; writing it earlier would overwrite the last visit. */
   const composerLoaded = useRef(false);
   const [record, setRecord] = useState<SessionRecord | null>(null);
-  const [history, setHistory] = useState<SessionListItem[]>([]);
+  /** `null` until the store has been read for the first time. */
+  const [history, setHistory] = useState<SessionListItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [demo, setDemo] = useState(false);
+  /** A file imported from the History drawer that did not open; shown there, since the page behind it is inert. */
+  const [historyError, setHistoryError] = useState<string | null>(null);
+  const [historyNow, setHistoryNow] = useState(0);
   const [engineDone, setEngineDone] = useState(false);
   const stage = useStage(draft.agentCount, draft.rounds);
   const { reset: resetStage, settled } = stage;
@@ -181,6 +183,14 @@ export default function App() {
     if (store) setHistory(await store.listSessions());
   }, []);
 
+  /** The History drawer: the list is read each time it opens, so it never shows a stale session. */
+  const showHistory = useCallback(() => {
+    setHistoryError(null);
+    setHistoryNow(Date.now());
+    void refreshHistory().catch(() => setHistory([]));
+    openHistory();
+  }, [refreshHistory, openHistory]);
+
   // The composer's own record: agents, rounds, seats and referee, never the question or a key.
   useEffect(() => {
     if (!composerLoaded.current || store === null) return;
@@ -224,11 +234,10 @@ export default function App() {
     controller.pushLive(event);
   }, [controller]);
 
-  const beginRun = (isDemo: boolean, names: RunNames | null) => {
+  const beginRun = (names: RunNames | null) => {
     setError(null);
     setRunNames(names);
     preloadResultScreen();
-    setDemo(isDemo);
     setEngineDone(false);
     resetStage(draft.agentCount, draft.rounds);
     controller.startLive();
@@ -236,27 +245,12 @@ export default function App() {
     setView("running");
   };
 
-  const playDemo = async () => {
-    beginRun(true, null);
-    try {
-      const run = await runDemo({
-        agentCount: draft.agentCount,
-        rounds: draft.rounds,
-        locale,
-        onEvent,
-      });
-      setRecord(run);
-      setEngineDone(true);
-    } catch (failure) {
-      setError(scrub(failure instanceof Error ? failure.message : String(failure)));
-      setView("setup");
-    }
-  };
-
   const start = async () => {
     try {
       const config = draftToConfig(draft, library.models, { lang: locale, theme });
-      beginRun(false, namesFromConfig(config));
+      beginRun(namesFromConfig(config));
+      // The engine and the provider clients load when a run starts, not with the first screen.
+      const { runSession } = await import("@/hall/runSession");
       const run = await runSession({ config, question: question.trim(), vault, onEvent });
       const secrets = vault.secrets();
       setRecord(redactRecord(run, secrets));
@@ -302,17 +296,19 @@ export default function App() {
     }
   };
 
-  const importFile = async (file: File) => {
+  /** Opens a recording as a replay. A problem is told where the file came from: in the drawer, or on the page. */
+  const importFile = async (file: File, fromHistory = false): Promise<boolean> => {
     const result = await readImportFile(file, vault.secrets());
     if (!result.ok) {
-      setError(
-        result.unreadable
-          ? t("io_readFailed")
-          : `${t("io_importError")}${result.issue ? ` ${t("io_importIssue", { issue: result.issue })}` : ""}`,
-      );
-      return;
+      const message = result.unreadable
+        ? t("io_readFailed")
+        : `${t("io_importError")}${result.issue ? ` ${t("io_importIssue", { issue: result.issue })}` : ""}`;
+      if (fromHistory) setHistoryError(message);
+      else setError(message);
+      return false;
     }
     openReplay(result.events, { kind: "file", name: result.name }, namesFromConfig(result.config), result.config ?? undefined);
+    return true;
   };
 
   const replaySaved = async (sid: string) => {
@@ -330,14 +326,26 @@ export default function App() {
   const openSession = async (sid: string) => {
     const found = await storeRef.current?.getSession(sid);
     if (!found) return;
-    setDemo(false);
     setRecord(found);
     setView("result");
   };
 
-  const deleteSession = async (sid: string) => {
-    await storeRef.current?.deleteSession(sid);
+  /** Deletes a saved session and returns the way back: the record is kept in memory for the toast's Undo. */
+  const deleteSession = async (sid: string): Promise<(() => Promise<void>) | undefined> => {
+    const store = storeRef.current;
+    const kept = await store?.getSession(sid);
+    await store?.deleteSession(sid);
     await refreshHistory();
+    if (!store || !kept) return undefined;
+    return async () => {
+      await store.saveSession(kept, vault.secrets());
+      await refreshHistory();
+    };
+  };
+
+  const exportSaved = async (sid: string) => {
+    const found = await storeRef.current?.getSession(sid);
+    if (found) exportRecord(found);
   };
 
   const clearSessions = async () => {
@@ -354,6 +362,7 @@ export default function App() {
     setDraft(createInitialSetup());
     setQuestion("");
     setHistory([]);
+    setHistoryError(null);
     setRecord(null);
     setError(null);
     setView("setup");
@@ -363,6 +372,7 @@ export default function App() {
 
   const summarize = async (seat: number, text: string): Promise<LazySummary> => {
     if (!record) return { ok: false, reason: "no_session" };
+    const { summarizeAnswer } = await import("@/hall/runSession");
     const outcome = await summarizeAnswer({ config: record.config, question: record.question, text, vault });
     const lazy: LazySummary =
       outcome.ok && outcome.profileId !== null
@@ -379,13 +389,12 @@ export default function App() {
 
   // The engine never waits for the hall. The result opens once both have finished.
   const screen: View = view === "running" && engineDone && settled ? "result" : view;
-  const inDemo = demo && view !== "setup";
   // The composer's choices as names for the preview; a running session keeps the names it started with.
   const labelOf = (id: string | null) => library.models.find((model) => model.id === id)?.label ?? "";
   const draftSeatNames = draft.seatModelIds.slice(0, draft.agentCount).map(labelOf);
   const draftReferee = draft.referee === "unset" || draft.referee === "none" ? null : labelOf(draft.referee) || null;
-  const seatNames = inDemo ? DEMO_NAMES.slice(0, draft.agentCount) : view === "setup" || !runNames ? draftSeatNames : runNames.seats;
-  const refereeName = inDemo ? DEMO_REFEREE : view === "setup" || !runNames ? draftReferee : runNames.referee;
+  const seatNames = view === "setup" || !runNames ? draftSeatNames : runNames.seats;
+  const refereeName = view === "setup" || !runNames ? draftReferee : runNames.referee;
   const view_ = record ? buildResultView(record.events) : null;
 
   /** "New session" (§3.3): to Models with no model, to the question with one, home from a result or replay. */
@@ -410,8 +419,7 @@ export default function App() {
     },
     new: newSession,
     history: () => {
-      void refreshHistory();
-      setView("history");
+      if (screen !== "running") showHistory();
     },
     help: () => setHelpOpen(true),
   });
@@ -442,10 +450,7 @@ export default function App() {
           needsModel={screen === "setup" && homeMode === "ambient"}
           halo={exit.leaving}
           onNew={newSession}
-          onHistory={() => {
-            void refreshHistory();
-            setView("history");
-          }}
+          onHistory={showHistory}
           onSettings={() => openSettings()}
         />
         <main {...(screen === "setup" ? { "data-home": homeMode } : {})}>
@@ -467,7 +472,6 @@ export default function App() {
           {screen === "setup" && homeMode === "loading" ? <div className="home-loading" aria-busy="true" /> : null}
           {screen === "setup" && homeMode === "ready" ? (
             <HomeReady
-              t={t}
               stage={stage}
               entering={exit.leaving}
               seatNames={seatNames}
@@ -490,9 +494,6 @@ export default function App() {
                 },
                 onEnterKey: setKeyPrompt,
               }}
-              onPlayDemo={playDemo}
-              onDemoReplay={openDemoReplay}
-              onImportFile={importFile}
             />
           ) : null}
           {screen === "running" || screen === "replay" ? (
@@ -511,7 +512,6 @@ export default function App() {
                 secrets={() => vault.secrets()}
                 {...(screen === "replay" && replayConfig !== undefined ? { config: replayConfig } : {})}
                 onDemoReplay={openDemoReplay}
-                demo={screen === "replay" ? source?.kind === "demo" : inDemo}
                 onTestModel={() => openSettings("models")}
               />
             </Suspense>
@@ -523,25 +523,43 @@ export default function App() {
                 view={view_}
                 record={record}
                 onSummarize={summarize}
-                seatNames={demo ? DEMO_NAMES.slice(0, draft.agentCount) : namesFromConfig(record.config).seats}
+                seatNames={namesFromConfig(record.config).seats}
                 onNew={() => setView("setup")}
-                onInspect={() =>
-                  demo
-                    ? openReplay(
-                        record.events,
-                        { kind: "demo" },
-                        { seats: DEMO_NAMES.slice(0, draft.agentCount), referee: DEMO_REFEREE },
-                      )
-                    : openReplay(record.events, { kind: "history" }, namesFromConfig(record.config), record.config)
-                }
+                onInspect={() => openReplay(record.events, { kind: "history" }, namesFromConfig(record.config), record.config)}
                 onExport={() => exportRecord(record)}
               />
             </Suspense>
           ) : null}
-          {screen === "history" ? (
-            <HistoryList locale={locale} items={history} onOpen={openSession} onDelete={deleteSession} onReplay={replaySaved} />
-          ) : null}
         </main>
+        <HistoryDrawer
+          t={t}
+          locale={locale}
+          open={route.history}
+          onClose={closeOverlay}
+          items={history}
+          now={historyNow}
+          error={historyError}
+          onDismissError={() => setHistoryError(null)}
+          onOpen={(sid) => {
+            closeOverlay();
+            void openSession(sid);
+          }}
+          onReplay={(sid) => {
+            closeOverlay();
+            void replaySaved(sid);
+          }}
+          onExport={(sid) => void exportSaved(sid)}
+          onDelete={deleteSession}
+          onSample={() => {
+            closeOverlay();
+            void openDemoReplay();
+          }}
+          onImport={(file) => {
+            void importFile(file, true).then((opened) => {
+              if (opened) closeOverlay();
+            });
+          }}
+        />
         <ShortcutsDialog t={t} open={helpOpen} singleKeys={prefs.shortcuts} onClose={() => setHelpOpen(false)} />
         {keyPrompt ? (
           <KeyPromptDialog
@@ -585,7 +603,7 @@ export default function App() {
             closeOverlay();
           }}
           onWatchDemo={() => {
-            // The demo lives on the home screen: go there from History or a result. A running session
+            // The demo lives on the home screen: go there from a result or a replay. A running session
             // is not left. With models the demo plays one pass and returns (§3.1); with none it is
             // already playing, so no flag is set.
             focusAfterSettings.current = false;

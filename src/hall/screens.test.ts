@@ -6,7 +6,6 @@ import type { LazySummary, SessionRecord } from "@/storage/db";
 import { createCouncilServer, type CouncilServerOptions } from "@/testing/fakeFetch";
 import { memoryStorage } from "@/testing/memoryStorage";
 import { KeyVault } from "@/vault/keyVault";
-import { HistoryList } from "./HistoryList.tsx";
 import { ResultScreen } from "./ResultScreen.tsx";
 import { buildResultView } from "./resultView.ts";
 import { runSession } from "./runSession.ts";
@@ -95,27 +94,8 @@ describe("result screen", () => {
   });
 });
 
-describe("history list and app shell", () => {
+describe("app shell", () => {
   afterEach(() => vi.unstubAllGlobals());
-
-  it("lists sessions, or says there are none", () => {
-    const empty = renderToStaticMarkup(createElement(HistoryList, { locale: "en", items: [], onOpen: noop, onDelete: noop }));
-    expect(empty).toContain("No saved sessions yet.");
-    const html = renderToStaticMarkup(
-      createElement(HistoryList, {
-        locale: "tr",
-        items: [
-          { sid: "a", createdAt: 1, question: "Bir soru", status: "completed", winnerSeat: 1 },
-          { sid: "b", createdAt: 2, question: "Bozuk", status: "failed", winnerSeat: null },
-          { sid: "c", createdAt: 3, question: "Yarım", status: "completed", winnerSeat: null },
-        ],
-        onOpen: noop,
-        onDelete: noop,
-      }),
-    );
-    expect(html).toContain("kazanan: koltuk 2");
-    expect(html).toContain("başarısız");
-  });
 
   it("the app opens on the setup screen; language and theme live in Settings, not in the top bar", () => {
     vi.stubGlobal("localStorage", memoryStorage());

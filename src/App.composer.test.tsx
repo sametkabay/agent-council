@@ -139,6 +139,8 @@ describe("the composer inside the app", () => {
   });
 });
 
+const historyDrawer = () => document.querySelector("dialog.hd") as HTMLDialogElement;
+
 describe("shortcuts", () => {
   it("? opens the list of shortcuts", async () => {
     await seed();
@@ -155,10 +157,10 @@ describe("shortcuts", () => {
     const field = await question();
     field.focus();
     fireEvent.keyDown(field, { key: "h" });
-    expect(screen.queryByText("Saved sessions")).toBeNull();
+    expect(historyDrawer().open).toBe(false);
     field.blur();
     fireEvent.keyDown(window, { key: "h" });
-    expect(await screen.findByText("Saved sessions")).toBeTruthy();
+    await waitFor(() => expect(historyDrawer().open).toBe(true));
   });
 
   it("switching single keys off in General leaves the modifier ones", async () => {
@@ -167,7 +169,7 @@ describe("shortcuts", () => {
     render(<App />);
     await question();
     fireEvent.keyDown(window, { key: "h" });
-    expect(screen.queryByText("Saved sessions")).toBeNull();
+    expect(historyDrawer().open).toBe(false);
     fireEvent.keyDown(window, { key: ",", ctrlKey: true });
     await waitFor(() => expect(settings().open).toBe(true));
   });
