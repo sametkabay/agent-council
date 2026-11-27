@@ -19,7 +19,7 @@ test.describe("E4 · add a preset model", () => {
 
     await dialog.getByRole("button", { name: "Add your first model" }).click();
     await dialog.getByRole("button", { name: /^OpenAI/ }).click();
-    await expect(dialog.getByRole("heading", { name: "Add a OpenAI model" })).toBeVisible();
+    await expect(dialog.getByRole("heading", { name: "Add model · OpenAI" })).toBeVisible();
     await dialog.getByLabel("API key", { exact: true }).fill(FAKE_KEY);
     await dialog.getByLabel("Model", { exact: true }).fill("gpt-x");
 
@@ -200,6 +200,23 @@ test.describe("layout", () => {
     await dialog.locator("details.model-form__advanced summary").click();
     await dialog.getByRole("button", { name: "Add header" }).click();
     expect(await overflow()).toEqual({ page: 0, dialog: 0 });
+  });
+});
+
+test.describe("tab strip at 390 px", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("all four Settings tabs fit the strip, none is cut off", async ({ page }) => {
+    const dialog = await openModels(page);
+    const list = dialog.getByRole("tablist");
+    const box = await list.boundingBox();
+    expect(box).not.toBeNull();
+    for (const name of ["General", "Models", "Data", "About"]) {
+      const tab = await dialog.getByRole("tab", { name }).boundingBox();
+      expect(tab, name).not.toBeNull();
+      expect(tab!.x, name).toBeGreaterThanOrEqual(box!.x - 0.5);
+      expect(tab!.x + tab!.width, name).toBeLessThanOrEqual(box!.x + box!.width + 0.5);
+    }
   });
 });
 

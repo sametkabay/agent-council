@@ -60,7 +60,7 @@ const summary = () => document.querySelector(".error-summary") as HTMLElement;
 async function addPreset(provider: string, model: string, key?: string) {
   click(await addButton());
   click(await inSettings().findByRole("button", { name: new RegExp(`^${provider}`) }));
-  await inSettings().findByText(new RegExp(`Add an? ${provider} model`));
+  await inSettings().findByText(new RegExp(`Add model · ${provider}`));
   if (key !== undefined) change(field("API key"), key);
   change(field("Model"), model);
   click(inSettings().getByRole("button", { name: "Save" }));
@@ -113,7 +113,7 @@ describe("Models tab: empty state and the add flow", () => {
     await openApp();
     click(await inSettings().findByRole("button", { name: "Add your first model" }));
     click(await inSettings().findByRole("button", { name: /^OpenAI/ }));
-    await inSettings().findByText("Add a OpenAI model");
+    await inSettings().findByText("Add model · OpenAI");
     change(field("API key"), KEY);
     expect(inSettings().queryByText(/Stored as plain text/)).toBeNull();
     click(inSettings().getByRole("checkbox", { name: "Remember on this device" }));
@@ -129,7 +129,7 @@ describe("Models tab: empty state and the add flow", () => {
     await addPreset("OpenAI", "gpt-x", KEY);
     click(inSettings().getByRole("button", { name: "Add model" }));
     click(await inSettings().findByRole("button", { name: /^OpenAI/ }));
-    await inSettings().findByText("Add a OpenAI model");
+    await inSettings().findByText("Add model · OpenAI");
     expect(inSettings().getByTestId("saved-key").textContent).toContain("A saved OpenAI key will be used");
     expect(inSettings().queryByLabelText("API key")).toBeNull();
     click(inSettings().getByRole("button", { name: "Change" }));
@@ -146,7 +146,7 @@ describe("Models tab: empty state and the add flow", () => {
     await openApp();
     click(await inSettings().findByRole("button", { name: "Add your first model" }));
     click(await inSettings().findByRole("button", { name: /^Ollama/ }));
-    await inSettings().findByText("Add a Ollama model");
+    await inSettings().findByText("Add model · Ollama");
     change(field("Model"), "llama3");
     expect(field("Display name").value).toBe("llama3");
     change(field("Display name"), "My Llama");
@@ -163,7 +163,7 @@ describe("Models tab: empty state and the add flow", () => {
     await openApp();
     click(await inSettings().findByRole("button", { name: "Add your first model" }));
     click(await inSettings().findByRole("button", { name: /^Anthropic/ }));
-    await inSettings().findByText("Add a Anthropic model");
+    await inSettings().findByText("Add model · Anthropic");
     expect(inSettings().queryByRole("button", { name: "Fetch models" })).toBeNull();
     expect(inSettings().getByText(/no model list/)).toBeTruthy();
   });
@@ -183,7 +183,7 @@ describe("Models tab: empty state and the add flow", () => {
     await openApp();
     click(await inSettings().findByRole("button", { name: "Add your first model" }));
     click(await inSettings().findByRole("button", { name: /^OpenAI/ }));
-    await inSettings().findByText("Add a OpenAI model");
+    await inSettings().findByText("Add model · OpenAI");
     click(inSettings().getByRole("button", { name: "Save" }));
     await waitFor(() => expect(summary()).toBeTruthy());
     const errors = within(summary());
@@ -200,7 +200,7 @@ describe("Models tab: a custom endpoint", () => {
     await openApp();
     click(await inSettings().findByRole("button", { name: "Add your first model" }));
     click(await inSettings().findByRole("button", { name: /^Custom endpoint/ }));
-    await inSettings().findByText("Add a Custom endpoint (OpenAI compatible) model");
+    await inSettings().findByText("Add model · Custom endpoint (OpenAI compatible)");
   }
 
   it("takes a localhost address with no auth, fetches the list, picks from it, tests, saves", async () => {
@@ -405,7 +405,7 @@ describe("Models tab: testing, editing, duplicating, deleting", () => {
     await openApp();
     await addPreset("OpenAI", "gpt-x", KEY);
     click(within(rowOf("gpt-x")).getByRole("button", { name: "Duplicate gpt-x" }));
-    await inSettings().findByText("Add a OpenAI model");
+    await inSettings().findByText("Add model · OpenAI");
     expect(field("Model").value).toBe("");
     expect(inSettings().getByTestId("saved-key")).toBeTruthy();
     // A copy cannot change provider: it is a copy of this one.
@@ -416,14 +416,14 @@ describe("Models tab: testing, editing, duplicating, deleting", () => {
 
     click(inSettings().getByRole("button", { name: "Add model" }));
     click(await inSettings().findByRole("button", { name: /^Custom endpoint/ }));
-    await inSettings().findByText(/Add a Custom endpoint/);
+    await inSettings().findByText(/Add model · Custom endpoint/);
     change(field("Base URL"), "https://gw.example/v1");
     change(field("API key"), KEY);
     change(field("Model"), "g1");
     click(inSettings().getByRole("button", { name: "Save" }));
     await waitFor(() => expect(rows()).toHaveLength(3));
     click(within(rowOf("g1")).getByRole("button", { name: "Duplicate g1" }));
-    await inSettings().findByText(/Add a Custom endpoint/);
+    await inSettings().findByText(/Add model · Custom endpoint/);
     expect(field("Base URL").value).toBe("https://gw.example/v1");
     expect(inSettings().getByTestId("saved-key").textContent).toContain("The key of the model you copied will be used");
     change(field("Model"), "g2");
@@ -438,7 +438,7 @@ describe("Models tab: testing, editing, duplicating, deleting", () => {
     await openApp();
     click(await inSettings().findByRole("button", { name: "Add your first model" }));
     click(await inSettings().findByRole("button", { name: /^Custom endpoint/ }));
-    await inSettings().findByText(/Add a Custom endpoint/);
+    await inSettings().findByText(/Add model · Custom endpoint/);
     change(field("Base URL"), "https://gw.example/v1");
     change(field("API key"), KEY);
     change(field("Model"), "g1");
@@ -490,7 +490,7 @@ describe("unsaved changes", () => {
     await openApp();
     click(await inSettings().findByRole("button", { name: "Add your first model" }));
     click(await inSettings().findByRole("button", { name: /^OpenAI/ }));
-    await inSettings().findByText("Add a OpenAI model");
+    await inSettings().findByText("Add model · OpenAI");
     change(field("Model"), "gpt-x");
   }
   const pressEsc = () =>
@@ -518,7 +518,7 @@ describe("unsaved changes", () => {
     await openApp();
     click(await inSettings().findByRole("button", { name: "Add your first model" }));
     click(await inSettings().findByRole("button", { name: /^OpenAI/ }));
-    await inSettings().findByText("Add a OpenAI model");
+    await inSettings().findByText("Add model · OpenAI");
     pressEsc();
     await waitFor(() => expect(settings().open).toBe(false));
     expect(confirmDialog()?.open ?? false).toBe(false);
@@ -620,7 +620,7 @@ describe("Data tab", () => {
     await openApp();
     click(await inSettings().findByRole("button", { name: "Add your first model" }));
     click(await inSettings().findByRole("button", { name: /^OpenAI/ }));
-    await inSettings().findByText("Add a OpenAI model");
+    await inSettings().findByText("Add model · OpenAI");
     change(field("API key"), KEY);
     click(inSettings().getByRole("checkbox", { name: "Remember on this device" }));
     change(field("Model"), "gpt-x");

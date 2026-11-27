@@ -517,6 +517,13 @@ html[data-theme="dark"] .segmented__thumb { background: var(--c-accent-soft); bo
   .tabs__tab { min-height: 44px; }
 }
 
+/* On a phone the four Settings tabs share the strip instead of running off its end; the scroll
+   and edge fade stay as the fallback for a narrower strip or a longer label. */
+@media (max-width: 639px) {
+  .tabs--horizontal .tabs__list { padding-inline: var(--sp-2); gap: 0; }
+  .tabs--horizontal .tabs__tab { flex: 1 0 auto; justify-content: center; gap: var(--sp-1); padding-inline: var(--sp-2); }
+}
+
 @media (min-width: 1024px) {
   .tabs--vertical { display: grid; grid-template-columns: 200px minmax(0, 1fr); }
   .tabs--vertical .tabs__list {

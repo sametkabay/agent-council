@@ -18,22 +18,23 @@ export function ProviderBadge({ provider, size = "md" }: { provider: ProviderId;
   );
 }
 
+/** The custom endpoint comes first and spans the row, so it is never below the fold. */
+const ORDERED_PROVIDERS = [...PROVIDER_LIST].sort((a, b) => Number(Boolean(b.custom)) - Number(Boolean(a.custom)));
+
 /** Step one of adding a model: pick the provider. Three columns on a desktop, two on a phone. */
 export function ProviderGrid({ t, onPick }: { t: T; onPick: (provider: ProviderId) => void }) {
   return (
     <div className="prov-grid-wrap">
       <ul className="prov-grid">
-        {PROVIDER_LIST.map((info) => (
+        {ORDERED_PROVIDERS.map((info) => (
           <li key={info.id}>
             <button type="button" className={cx("prov-card", info.custom && "prov-card--custom")} onClick={() => onPick(info.id)}>
               <ProviderBadge provider={info.id} size="lg" />
               <span className="prov-card__text">
-                <span className="prov-card__name">
-                  {providerName(info.id, t)}
-                  {info.experimental ? <Badge tone="warning">{t("provExperimental")}</Badge> : null}
-                </span>
+                <span className="prov-card__name">{providerName(info.id, t)}</span>
                 <span className="prov-card__sub">{t(`provSub_${info.id}`)}</span>
               </span>
+              {info.experimental ? <span className="prov-card__flag"><Badge tone="warning">{t("provExperimental")}</Badge></span> : null}
             </button>
           </li>
         ))}

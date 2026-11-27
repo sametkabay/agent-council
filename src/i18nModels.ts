@@ -55,7 +55,7 @@ export const modelsEn = {
   // Add and edit
   mdlBackToList: "Models",
   mdlPickProvider: "Choose a provider",
-  mdlAddTitle: "Add a {provider} model",
+  mdlAddTitle: "Add model · {provider}",
   mdlEditTitle: "Edit {name}",
   mdlChangeProvider: "Change provider",
   mdlFixTitle: "Fix these before saving:",
@@ -228,7 +228,7 @@ export const modelsTr: Record<keyof typeof modelsEn, string> = {
 
   mdlBackToList: "Modeller",
   mdlPickProvider: "Sağlayıcı seç",
-  mdlAddTitle: "{provider} modeli ekle",
+  mdlAddTitle: "Model ekle · {provider}",
   mdlEditTitle: "{name} modelini düzenle",
   mdlChangeProvider: "Sağlayıcı değiştir",
   mdlFixTitle: "Kaydetmeden önce bunları düzelt:",
