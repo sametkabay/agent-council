@@ -18,7 +18,7 @@ export function avatarPoint(index: number, seats: number, layout: AmbientLayout)
 
 /** Where a card sits when it rests in slot `index`: next to the avatar, toward the table. */
 export function cardPoint(index: number, seats: number, layout: AmbientLayout): Point {
-  if (layout === "stack") return { x: 56, y: rowY(index, seats) };
+  if (layout === "stack") return { x: 58, y: rowY(index, seats) };
   if (seats === 3) return [{ x: 33, y: 28 }, { x: 67, y: 28 }, { x: 50, y: 72 }][index] as Point;
   return [{ x: 32, y: 26 }, { x: 68, y: 26 }, { x: 68, y: 70 }, { x: 32, y: 70 }][index % 4] as Point;
 }

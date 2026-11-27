@@ -67,18 +67,17 @@ function Card({ seat, frame, layout, count }: { seat: AmbientSeatFrame; frame: A
               </span>
               {/* The cursor sits where the typing has got to, not after the room held for what is still to come. */}
               {card.cursor && index === cursorAt ? <span className="ambient__cursor" /> : null}
-              {/* Outside the segment, so a highlight or a strike never draws under text not yet typed. */}
-              {segment.hidden === "" ? null : <span className="ambient__unseen">{segment.hidden}</span>}
+              {/* Room for words still to come is held only at the end of the line, never in the middle of it:
+                  an insertion flows in with its cursor, and the card's fixed height keeps the page still. */}
+              {segment.hidden !== "" && index === seat.segments.length - 1 ? <span className="ambient__unseen">{segment.hidden}</span> : null}
             </Fragment>
           ))}
         </p>
-        {seat.notes.length > 0 ? (
-          <span className="ambient__notes">
-            {seat.notes.map((note, index) => (
-              <NoteMark key={index} kind={note.kind} pop={note.pop} />
-            ))}
-          </span>
-        ) : null}
+        <span className="ambient__notes">
+          {seat.notes.map((note, index) => (
+            <NoteMark key={index} kind={note.kind} pop={note.pop} />
+          ))}
+        </span>
       </div>
     </div>
   );

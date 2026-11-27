@@ -181,6 +181,8 @@ describe("ambientFrame · cards, notes and revisions", () => {
     const addable = ops.filter((op) => op.kind === "add").map((op) => op.text).join(" ");
     expect(added.length).toBeGreaterThan(0);
     expect(added.length).toBeLessThan(addable.length);
+    // The card already reads v2 while its new words are being typed.
+    expect(typing.card.version).toBe(2);
     expect(addable.startsWith(added.slice(0, 10))).toBe(true);
 
     const flipped = ambientFrame(first, "en", at + BEAT.struck + BEAT.reviseGap + 8000, 4).seats[0]!;

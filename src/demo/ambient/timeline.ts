@@ -372,7 +372,7 @@ export function ambientFrame(scenario: AmbientScenario, locale: Locale, tMs: num
       const addTotal = line.addChars[seat] ?? 0;
       const typeEnd = typeStart + (addTotal / AMBIENT_CPS) * 1000;
       const shown = Math.min(addTotal, typed(r - typeStart));
-      card.flip = clamp01((r - typeEnd) / BEAT.badge);
+      card.flip = clamp01((r - typeStart) / BEAT.badge);
       card.version = card.flip >= 0.5 ? 2 : 1;
       card.addMark = r < typeStart ? 0 : r < typeEnd ? 1 : clamp01(1 - (r - typeEnd) / BEAT.addMark);
       const struck = easeInOut(clamp01(r / BEAT.struck));

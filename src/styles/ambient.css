@@ -131,7 +131,11 @@
   container-type: inline-size;
 }
 
-.ambient[data-layout="stack"] { min-height: 60dvh; flex: 0 0 auto; }
+/* The three rows are 142 px apart (a third of the scene), and a card is 134 px: the stage reserves a 440 px scene, so rows never touch. */
+.ambient[data-layout="stack"] {
+  min-height: calc(var(--sp-6) + 2 * var(--lh-body) + 440px + var(--sp-2) + var(--lh-sm) + var(--sp-3));
+  flex: 0 0 auto;
+}
 
 .ambient__inner {
   position: absolute;
@@ -247,8 +251,11 @@
   top: 0;
   translate: -50% -50%;
   width: min(264px, 34cqw);
-  height: 164px;
-  padding: 30px 14px 12px;
+  /* The height is reserved for the longest revision (old words struck, new ones added): header, six lines, a strip for notes. */
+  display: flex;
+  flex-direction: column;
+  height: 184px;
+  padding: 28px 14px 0;
   overflow: hidden;
   border: 1px solid var(--c-border);
   border-top: 3px solid var(--seat);
@@ -265,6 +272,14 @@
   font-size: var(--fs-sm);
   line-height: 1.45;
   overflow-wrap: anywhere;
+  /* Six lines at most; a longer line is cut at the strip, never under the marks. */
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  line-clamp: 6;
 }
 
 .ambient__seal {
@@ -361,13 +376,14 @@
   );
 }
 
-/* Notes: small marks on the card's edge. No numbers. */
+/* Notes: small marks in a strip of their own under the text, always there so the card never grows. No numbers. */
 .ambient__notes {
-  position: absolute;
-  right: 10px;
-  bottom: 8px;
+  flex: 0 0 auto;
   display: flex;
+  justify-content: flex-end;
+  align-items: center;
   gap: var(--sp-1);
+  height: 30px;
 }
 
 .ambient__note {
@@ -385,15 +401,15 @@
 
 /* A phone: three rows, cards the width of the screen's body. */
 .ambient[data-layout="stack"] .ambient__card {
-  width: 72cqw;
-  height: 112px;
-  padding: 24px 10px 8px;
+  width: 74cqw;
+  height: 134px;
+  padding: 22px 10px 0;
 }
 
-.ambient[data-layout="stack"] .ambient__text { font-size: 12.5px; line-height: 1.4; }
+.ambient[data-layout="stack"] .ambient__text { font-size: 12px; line-height: 16px; -webkit-line-clamp: 5; line-clamp: 5; }
+.ambient[data-layout="stack"] .ambient__notes { height: 28px; }
 .ambient[data-layout="stack"] .ambient__seal { top: 5px; left: 10px; }
 .ambient[data-layout="stack"] .ambient__badge { top: 4px; right: 10px; }
-.ambient[data-layout="stack"] .ambient__notes { right: 8px; bottom: 5px; }
 .ambient[data-layout="stack"] .ambient__avatar { width: 38px; height: 38px; }
 
 /* Paused: every loop holds still along with the clock. */
