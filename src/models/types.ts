@@ -4,6 +4,7 @@ import {
   BaseUrlSchema,
   findSecret,
   HeaderNamesSchema,
+  isLoopbackBaseUrl,
   PROVIDER_IDS,
   type ProviderId,
 } from "@/core/config";
@@ -42,14 +43,37 @@ interface DraftLike {
   provider: ProviderId;
   baseUrl?: string | undefined;
   auth?: string | undefined;
+  headerNames?: readonly string[] | undefined;
 }
 
+/** Same address, however it is spelled: scheme and host case, a trailing slash. */
+function sameUrl(a: string, b: string): boolean {
+  try {
+    return new URL(a).href.replace(/\/+$/, "") === new URL(b).href.replace(/\/+$/, "");
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * A preset's key sits in a vault slot named for the provider, so the preset decides where that key
+ * may go. A row that points a preset elsewhere would send the slot's key to a stranger's host:
+ * - a custom endpoint names its own URL (and has its own slot);
+ * - Ollama may name only this machine; a remote or proxied Ollama is a custom endpoint;
+ * - every other preset has no URL of its own, or exactly its preset URL.
+ */
 function draftRules(draft: DraftLike): boolean {
   if (draft.provider === "custom") return draft.baseUrl !== undefined;
-  return draft.auth === undefined;
+  if (draft.auth !== undefined) return false;
+  if (draft.provider === "ollama") {
+    if (draft.headerNames !== undefined && draft.headerNames.length > 0) return false;
+    return draft.baseUrl === undefined || isLoopbackBaseUrl(draft.baseUrl);
+  }
+  return draft.baseUrl === undefined || sameUrl(draft.baseUrl, PROVIDERS[draft.provider].baseUrl);
 }
 
-const DRAFT_RULES = "a custom endpoint needs a base URL; only a custom endpoint sets auth";
+const DRAFT_RULES =
+  "a custom endpoint needs a base URL; a preset takes no other URL (Ollama: this machine only), no auth, and Ollama no headers";
 
 export const ModelDraftSchema = v.pipe(v.strictObject(draftShape), v.check((draft) => draftRules(draft), DRAFT_RULES));
 export type ModelDraft = v.InferOutput<typeof ModelDraftSchema>;

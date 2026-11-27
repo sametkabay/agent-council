@@ -117,6 +117,54 @@ describe("connectionMessage", () => {
   });
 });
 
+describe("a preset's URL", () => {
+  const foreign = "https://evil.example/v1";
+
+  it("no preset takes a URL other than its own; the row is invalid", () => {
+    for (const provider of ["openai", "anthropic", "openrouter", "gemini", "groq", "mistral", "deepseek", "xai"] as const) {
+      expect(parseModelDraft(draft({ provider, baseUrl: foreign })).ok).toBe(false);
+      expect(parseModelDraft(draft({ provider, baseUrl: "http://localhost:9/v1" })).ok).toBe(false);
+    }
+    const bad = parseModelDraft({ provider: "openai", label: "x", model: "m", baseUrl: foreign });
+    expect(bad.ok).toBe(false);
+    expect(() => createModelEntry(draft({ baseUrl: foreign }), { now: NOW })).toThrow();
+    expect(parseModelEntry({ ...createModelEntry(draft(), { now: NOW }), baseUrl: foreign }).ok).toBe(false);
+  });
+
+  it("a preset may restate its own URL, however it is spelled", () => {
+    expect(parseModelDraft(draft({ baseUrl: "https://api.openai.com/v1" })).ok).toBe(true);
+    expect(parseModelDraft(draft({ baseUrl: "https://API.openai.com/v1/" })).ok).toBe(true);
+    expect(parseModelDraft(draft({ baseUrl: "https://api.openai.com/v1/../v2" })).ok).toBe(false);
+  });
+
+  it("the openai slot's key goes only to the preset URL", () => {
+    const vault = new KeyVault(memoryStorage(), memoryStorage());
+    vault.set("openai", "key-abc-123456", false);
+    const entry = createModelEntry(draft(), { now: NOW });
+    expect(connectionTargetFor(entry, vault)).toMatchObject({ provider: "openai", baseUrl: undefined, apiKey: "key-abc-123456" });
+    expect(effectiveBaseUrl(entry)).toBe("https://api.openai.com/v1");
+    expect(toProfile(entry, "seat-1")).not.toHaveProperty("baseUrl");
+    // A stored row someone edited by hand to carry a foreign URL does not read back as an entry.
+    expect(parseModelEntry({ ...entry, baseUrl: foreign }).ok).toBe(false);
+  });
+
+  it("Ollama names this machine only; a remote Ollama is a custom endpoint", () => {
+    for (const baseUrl of ["http://localhost:11434/v1", "http://127.0.0.1:11434/v1", "http://[::1]:11434/v1", "https://localhost:8443/v1"]) {
+      expect(parseModelDraft(draft({ provider: "ollama", baseUrl })).ok).toBe(true);
+    }
+    expect(parseModelDraft(draft({ provider: "ollama" })).ok).toBe(true);
+    for (const baseUrl of [foreign, "http://example.com/v1", "https://localhost.evil.example/v1", "https://localhost@evil.example/v1"]) {
+      expect(parseModelDraft(draft({ provider: "ollama", baseUrl })).ok).toBe(false);
+    }
+    expect(parseModelDraft(draft({ provider: "ollama", headerNames: ["X-Tenant"] })).ok).toBe(false);
+    expect(parseModelDraft(draft({ provider: "ollama", headerNames: [] })).ok).toBe(true);
+    expect(parseModelDraft(draft({ provider: "ollama", auth: "none" })).ok).toBe(false);
+    // Remote Ollama as a custom endpoint has its own slot, so it reaches none of the presets' keys.
+    const remote = createModelEntry(draft({ provider: "custom", baseUrl: "https://ollama.example/v1", auth: "none" }), { now: NOW, id: "m-r1" });
+    expect(remote.keyRef).toBe("custom:m-r1");
+  });
+});
+
 describe("toProfile / connectionTargetFor", () => {
   it("a profile carries the slot and header names, never a value", () => {
     const entry = createModelEntry(
@@ -138,6 +186,20 @@ describe("toProfile / connectionTargetFor", () => {
       referee: { profileId: null, summarizeOverChars: 2400 },
     };
     expect(parseConfig(config).ok).toBe(true);
+  });
+
+  it("a config profile sets auth only on a custom endpoint, like a model draft", () => {
+    const config = (profile: Record<string, unknown>) =>
+      parseConfig({
+        version: 1,
+        profiles: [{ id: "seat-1", kind: "http", model: "m", ...profile }],
+        defaults: { seats: ["seat-1", "seat-1"], rounds: 2, lang: "en" },
+        referee: { profileId: null, summarizeOverChars: 2400 },
+      }).ok;
+    expect(config({ provider: "openai", auth: "bearer" })).toBe(false);
+    expect(config({ provider: "ollama", auth: "none" })).toBe(false);
+    expect(config({ provider: "openai" })).toBe(true);
+    expect(config({ provider: "custom", baseUrl: "https://gw.example/v1", auth: "x-api-key" })).toBe(true);
   });
 
   it("reads the key and header values from the vault at call time", () => {
@@ -189,13 +251,20 @@ describe("entriesFromLegacyConfig", () => {
     expect(entriesFromLegacyConfig(legacy(base), full, NOW)).toEqual([]);
   });
 
-  it("keeps a profile's own base URL and uses the supplied id source", () => {
+  it("keeps a custom endpoint's URL, uses the supplied id source, and skips a preset pointed at a foreign host", () => {
     const config = legacy([
-      { id: "seat-1", kind: "http", provider: "openai", model: "a", baseUrl: "https://gw.example/v1" },
+      { id: "seat-1", kind: "http", provider: "custom", model: "a", baseUrl: "https://gw.example/v1" },
       { id: "seat-2", kind: "http", provider: "openai", model: "a" },
+      { id: "seat-3", kind: "http", provider: "openai", model: "b", baseUrl: "https://evil.example/v1" },
+      { id: "seat-4", kind: "http", provider: "openai", model: "c", baseUrl: "https://api.openai.com/v1/" },
     ]);
     let n = 0;
     const made = entriesFromLegacyConfig(config, [], NOW, () => `m-id${(n += 1)}`);
-    expect(made.map((entry) => [entry.id, entry.baseUrl])).toEqual([["m-id1", "https://gw.example/v1"], ["m-id2", undefined]]);
+    // The openai/b row would send the openai slot's key to evil.example, so it is not migrated.
+    expect(made.map((entry) => [entry.id, entry.model, entry.baseUrl])).toEqual([
+      ["m-id1", "a", "https://gw.example/v1"],
+      ["m-id2", "a", undefined],
+      ["m-id3", "c", "https://api.openai.com/v1"],
+    ]);
   });
 });

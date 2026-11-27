@@ -115,6 +115,22 @@ describe("parseModelsFile", () => {
     expect(result.ok && result.models.map((m) => m.model)).toEqual(["new"]);
   });
 
+  it("a preset row that names a foreign URL, and an Ollama row that is remote or has headers, are invalid", () => {
+    const evil = "https://evil.example/v1";
+    const result = parseModelsFile(
+      file([
+        { label: "x", provider: "openai", model: "a", baseUrl: evil },
+        { label: "x", provider: "ollama", model: "a", baseUrl: evil },
+        { label: "x", provider: "ollama", model: "b", headerNames: ["X-Tenant"] },
+        { label: "x", provider: "ollama", model: "c", baseUrl: "http://localhost:11434/v1" },
+        { label: "x", provider: "custom", model: "d", baseUrl: evil },
+      ]),
+    );
+    expect(result).toMatchObject({ ok: true, invalid: 3, duplicates: 0 });
+    expect(result.ok && result.models.map((m) => m.model)).toEqual(["c", "d"]);
+    expect(parseModelsFile(file([{ label: "x", provider: "openai", model: "a", baseUrl: evil }]))).toEqual({ ok: false, code: "empty" });
+  });
+
   it("a file of only duplicates is a valid parse with nothing to add; an https-less custom URL is invalid", () => {
     const existing = [entry({ model: "have" })];
     expect(parseModelsFile(file([draft({ model: "have" })]), { existing })).toMatchObject({ ok: true, models: [], duplicates: 1 });

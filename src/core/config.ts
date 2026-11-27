@@ -51,6 +51,12 @@ export function isAllowedBaseUrl(raw: string): boolean {
   return url.protocol === "http:" && LOOPBACK_HOSTS.has(url.hostname);
 }
 
+/** `http(s)://` on this machine only: localhost, 127.0.0.1 or [::1]. */
+export function isLoopbackBaseUrl(raw: string): boolean {
+  if (!isAllowedBaseUrl(raw)) return false;
+  return LOOPBACK_HOSTS.has(new URL(raw).hostname);
+}
+
 /** Trims and drops the trailing slashes. `null` when the result is not an allowed base URL. */
 export function normalizeBaseUrl(raw: string): string | null {
   const trimmed = raw.trim().replace(/\/+$/, "");
@@ -112,6 +118,7 @@ export const ProfileSchema = v.pipe(
     timeoutSec: v.optional(v.pipe(v.number(), v.integer(), v.minValue(5), v.maxValue(600))),
   }),
   v.check((profile) => profile.provider !== "custom" || profile.baseUrl !== undefined, "a custom endpoint needs a base URL"),
+  v.check((profile) => profile.provider === "custom" || profile.auth === undefined, "only a custom endpoint sets auth"),
 );
 
 export const ConfigSchema = v.strictObject({
