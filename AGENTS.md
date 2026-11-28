@@ -14,6 +14,8 @@ Local git repository. There is no `origin`.
 
 `npm run lint`, `npm test`, and `npm run build` must pass before a review request.
 
+On this Mac, `npm run e2e` runs one headless Chromium worker. The WebKit project is not loaded here (it crashes WindowServer). Do not pass `--project=webkit`. Trace, video, and screenshot filmstrips stay off. Do not start e2e while another Playwright run or `ui-shot.mjs` is already going.
+
 ## Layout
 
 - `src/core` — headless council engine, fake model, redaction, demo-recording parser.
