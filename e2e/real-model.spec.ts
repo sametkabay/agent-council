@@ -10,7 +10,7 @@
 // every message that leaves the test is scrubbed. Screenshots show the hall and the inspector, never
 // the settings form.
 import { test as base, expect, type Page } from "@playwright/test";
-import { pressReplay } from "./session.ts";
+import { chooseReferee, open, pressReplay } from "./session.ts";
 
 const KEY = process.env.LITELLM_KEY?.trim() ?? "";
 const BASE_URL = process.env.LITELLM_URL ?? "http://localhost:4000/v1";
@@ -106,16 +106,12 @@ test("a real session: times, per-seat transitions, live text, layout and themes"
     await expectHeaderFlush(page, "composer");
 
     await page.locator("#setup-question").fill("Should a city close its main street to cars on weekends? Answer in about 60 words.");
+    // The shared steps wait for each list to be open before they pick from it (AGE-94).
     for (const [n, model] of MODELS.entries()) {
-      const chip = page.locator(`#seat-chip-${n}`);
-      await chip.evaluate((element) => element.scrollIntoView({ block: "center", behavior: "instant" }));
-      await chip.click();
+      await open(page.locator(`#seat-chip-${n}`));
       await page.getByRole("option", { name: model }).first().dispatchEvent("click");
     }
-    const referee = page.locator("#setup-referee");
-    await referee.evaluate((element) => element.scrollIntoView({ block: "center", behavior: "instant" }));
-    await referee.click();
-    await page.getByRole("option", { name: /No referee/ }).dispatchEvent("click");
+    await chooseReferee(page, /No referee/);
     await page.getByRole("button", { name: /Start the council/ }).click();
 
     // First answer round: when does each seat turn to "done"?

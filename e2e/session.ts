@@ -18,7 +18,12 @@ export async function open(trigger: Locator) {
         requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
       }),
   );
-  await trigger.click();
+  // The list is open when the trigger says so. A press that did not open it is tried once more
+  // instead of waiting for an option that never comes (AGE-94).
+  await expect(async () => {
+    if ((await trigger.getAttribute("aria-expanded")) !== "true") await trigger.click();
+    await expect(trigger).toHaveAttribute("aria-expanded", "true", { timeout: 2_000 });
+  }).toPass({ timeout: 10_000 });
 }
 
 /**
