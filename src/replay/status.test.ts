@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { sampleEvents } from "@/testing/sampleEvents";
+import type { CouncilEvent } from "@/core/types";
+import { listCalls } from "@/inspector/callView";
+import { makeEvent, sampleEvents } from "@/testing/sampleEvents";
 import type { LiveStream } from "./controller";
 import { standing, stripInfo } from "./status";
 
@@ -7,10 +9,52 @@ describe("status strip and standing", () => {
   const events = sampleEvents();
 
   it("follows round, phase and call count to the cursor", () => {
-    expect(stripInfo([], events, false)).toMatchObject({ round: 1, rounds: 2, phase: "idle", calls: 0, totalCalls: 15 });
+    expect(stripInfo([], events, false)).toMatchObject({ round: 1, rounds: 2, phase: "idle", calls: 0, totalCalls: 13 });
     const mid = events.filter((event) => event.seq <= 20);
     expect(stripInfo(mid, events, false)).toMatchObject({ round: 1, phase: "critique", calls: 4 });
+    // Seq 21 is the second attempt of critique.1.0: the cursor moves, the call count does not.
+    expect(stripInfo(events.filter((event) => event.seq <= 21), events, false)).toMatchObject({ calls: 4, totalCalls: 13 });
     expect(stripInfo(events, events, false)).toMatchObject({ round: 2, phase: "done", stopped: null });
+  });
+
+  describe("retried calls", () => {
+    // The mock session already retries two calls (critique.1.0 and revise.2.1): 15 starts, 13 calls.
+    // `retried()` adds one more attempt to the first call on top of that.
+    const firstStart = events.find((event) => event.type === "call.started")!;
+    const retried = (): CouncilEvent[] => {
+      const at = events.indexOf(firstStart);
+      const retry = { ...firstStart, seq: firstStart.seq + 0.5, att: (firstStart.att ?? 1) + 1 };
+      return [...events.slice(0, at + 1), retry, ...events.slice(at + 1)];
+    };
+
+    it("counts a call once however many attempts it had", () => {
+      const log = retried();
+      expect(log.filter((event) => event.type === "call.started")).toHaveLength(16);
+      expect(stripInfo(log, log, false)).toMatchObject({ calls: 13, totalCalls: 13 });
+      expect(stripInfo([firstStart, { ...firstStart, seq: 99, att: 2 }], events, false).calls).toBe(1);
+    });
+
+    it("shows the same number as the inspector's call list for a finished log", () => {
+      const log = retried();
+      expect(stripInfo(log, log, false).totalCalls).toBe(listCalls(log).length);
+      expect(listCalls(log).some((call) => call.attempts === 2)).toBe(true);
+    });
+
+    it("counts a call without an id once per event, as before", () => {
+      const anonymous = [makeEvent(1, "call.started"), makeEvent(2, "call.started")];
+      expect(stripInfo(anonymous, anonymous, false)).toMatchObject({ calls: 2, totalCalls: 2 });
+    });
+
+    it("does not count a live retry twice, from the log or from its stream", () => {
+      const log = retried();
+      const upTo = log.filter((event) => event.seq <= 5);
+      const stream: LiveStream = { call: firstStart.call!, seat: 0, phase: "answer", round: 1, att: 2, text: "", reasoning: "", done: false };
+      const before = stripInfo(upTo, log, true).calls;
+      // The retry's stream shares the logged call id, so it adds nothing to the count.
+      expect(stripInfo(upTo, log, true, [stream])).toMatchObject({ calls: before, running: 0 });
+      // A retry of a call the log does not have yet is still one running call.
+      expect(stripInfo([], log, true, [stream])).toMatchObject({ calls: 1, running: 1 });
+    });
   });
 
   it("does not know the total of a log that is still open", () => {
@@ -75,7 +119,7 @@ describe("status strip and standing", () => {
     it("ignores streams for a finished log, so a replay reads as before", () => {
       const streams = [running("critique.9.9")];
       expect(stripInfo(events.slice(0, 20), events, false, streams)).toEqual(stripInfo(events.slice(0, 20), events, false));
-      expect(stripInfo(events.slice(0, 20), events, false)).toMatchObject({ calls: 4, running: 0, totalCalls: 15 });
+      expect(stripInfo(events.slice(0, 20), events, false)).toMatchObject({ calls: 4, running: 0, totalCalls: 13 });
     });
   });
 
