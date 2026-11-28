@@ -5,7 +5,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Button } from "./Button.tsx";
 import { Popover } from "./Popover.tsx";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 function Harness() {
   const [open, setOpen] = useState(false);
@@ -78,6 +81,7 @@ describe("Popover", () => {
     top = 60;
     fireEvent.scroll(document);
     expect(screen.queryByRole("dialog")).toBeNull();
+    // The resize check below needs the real rectangles; `afterEach` restores the spy for the tests after this one.
     rect.mockRestore();
     fireEvent.click(trigger());
     fireEvent(window, new Event("resize"));

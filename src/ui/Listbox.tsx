@@ -133,7 +133,13 @@ export function Listbox({
         aria-labelledby={labelledBy}
         aria-invalid={invalid || undefined}
         disabled={disabled}
-        onClick={() => (open ? close() : openList())}
+        onClick={() => {
+          if (open) return close();
+          // Safari does not focus a button that is pressed. The list answers `Esc` and the arrows
+          // through the trigger, so the press gives it the focus (without moving the page).
+          triggerRef.current?.focus({ preventScroll: true });
+          openList();
+        }}
         onKeyDown={onKeyDown}
       >
         <span className={cx("select__value", !selected && "select__value--placeholder")}>{selected?.label ?? placeholder ?? ""}</span>

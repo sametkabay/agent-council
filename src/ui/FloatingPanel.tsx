@@ -1,11 +1,19 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { createPortal } from "react-dom";
 import { cx } from "./cx.ts";
 import { placePanel, type Placed, type Placement } from "./placement.ts";
+import { topOverlay } from "./toastContext.ts";
 
 /**
  * A panel fixed next to an anchor. It dismisses on a press outside, on resize and when the page
  * scrolls behind it, that is when a scroll moved the anchor away from the panel. `Esc` inside it
- * dismisses too. Shared by `Popover` and `Listbox`.
+ * dismisses too. Shared by `Popover`, `Listbox` and `Combobox`.
+ *
+ * The panel is rendered at the end of `<body>`, or inside the modal that is open. Where it was
+ * declared it would sit inside the `backdrop-filter` of a glass surface, and a `backdrop-filter`
+ * makes `position: fixed` descendants relative to that surface in WebKit: the panel then scrolled
+ * with the page and sat away from its anchor, and the first press at the end of the page closed
+ * it (AGE-96).
  */
 export function FloatingPanel({
   anchorRef,
@@ -94,7 +102,7 @@ export function FloatingPanel({
     onDismiss("escape");
   };
 
-  return (
+  return createPortal(
     <div
       ref={panelRef}
       className={cx("floating", className)}
@@ -110,6 +118,7 @@ export function FloatingPanel({
       {...aria}
     >
       {children}
-    </div>
+    </div>,
+    topOverlay() ?? globalThis.document.body,
   );
 }
