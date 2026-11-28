@@ -106,7 +106,8 @@
 .seat-option--active { background: var(--c-surface-3); }
 .seat-option[aria-selected="true"] { color: var(--c-accent-text); }
 .seat-option__text { display: grid; flex: 1; min-width: 0; }
-.seat-option__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+/* The name comes shortened in the middle (`shortenModelName`); it wraps rather than losing its end. */
+.seat-option__name { overflow-wrap: anywhere; font-weight: 600; }
 .seat-option__sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--c-text-muted); }
 .seat-option__flag { flex: none; padding: 1px 8px; border-radius: var(--r-full); background: var(--c-warning-soft); color: var(--c-warning); font-size: var(--fs-xs); font-weight: 600; }
 .seat-option--empty { color: var(--c-text-muted); cursor: default; }

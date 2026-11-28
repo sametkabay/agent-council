@@ -238,9 +238,9 @@ describe("seats come from the library", () => {
     setup({ models: [long, claude] });
     fireEvent.click(chip(0));
     const name = document.querySelector(".seat-option__name")!;
-    expect(name.textContent).toMatch(/^qwen3\.8-flash.*….*2026$/);
+    expect(name.textContent).toMatch(/^qwen3\.8-fl.*….*2026$/);
     expect(name.getAttribute("title")).toBe("evren/qwen3.8-flash-next-preview-2026");
-    fireEvent.click(screen.getByRole("option", { name: /qwen3\.8-flash/ }));
+    fireEvent.click(screen.getByRole("option", { name: /qwen3\.8-fl/ }));
     const model = chip(0).querySelector(".seat-chip__model")!;
     expect(model.textContent).toMatch(/^qwen3\.8-flash.*….*2026$/);
     expect(model.getAttribute("title")).toBe("evren/qwen3.8-flash-next-preview-2026");

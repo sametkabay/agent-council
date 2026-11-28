@@ -13,7 +13,7 @@ import { shortenModelName } from "@/stage/modelName";
 import { modelSubtitle, SEARCH_ABOVE } from "./modelSubtitle";
 
 /** Characters of a model name one row of the seat list shows next to its key flag; the full name is its `title`. */
-const OPTION_NAME_MAX = 22;
+const OPTION_NAME_MAX = 18;
 
 type T = (key: MessageKey, vars?: Record<string, string | number>) => string;
 
