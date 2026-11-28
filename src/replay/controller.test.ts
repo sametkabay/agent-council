@@ -228,6 +228,22 @@ describe("replay controller", () => {
     expect(stage.calls).toEqual(["push:15"]);
   });
 
+  it("the position counts steps like the total: trace grows the log, never the count past the total", () => {
+    const { controller, events } = setup();
+    controller.startLive();
+    for (const event of events) {
+      controller.pushLive(event);
+      const snap = controller.getSnapshot();
+      expect(snap.position).toBeLessThanOrEqual(snap.total);
+    }
+    const core = events.filter((event) => event.cls === "core").length;
+    expect(controller.getSnapshot()).toMatchObject({ position: core, total: core, all: expect.any(Array) });
+    expect(controller.getSnapshot().all).toHaveLength(events.length);
+    controller.toStart();
+    controller.toEnd();
+    expect(controller.getSnapshot()).toMatchObject({ position: core, total: core });
+  });
+
   it("live play catches up with the end and stops", () => {
     const { controller, events, time } = setup();
     controller.startLive();

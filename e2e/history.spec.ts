@@ -40,7 +40,7 @@ test.describe("E6 · a whole session", () => {
     await expect(replayView(page)).toBeVisible();
     await expect(page.getByRole("tab", { name: "Inspector" })).toBeVisible();
     await pressReplay(page, "To end");
-    await expect(page.getByText(/seq \d+ \/ \d+/)).toBeVisible();
+    await expect(page.getByText(/Step \d+ \/ \d+/)).toBeVisible();
 
     // The record is in History, and the fake key never reached the store.
     await page.goto("/");

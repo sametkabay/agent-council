@@ -3,7 +3,8 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { useEffect, type ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useStage } from "@/hall/useStage";
-import { sampleEvents } from "@/testing/sampleEvents";
+import type { CouncilEvent } from "@/core/types";
+import { makeEvent, sampleEvents } from "@/testing/sampleEvents";
 import { ReplayView, type ReplaySource } from "./ReplayView";
 import { useReplay } from "./useReplay";
 
@@ -42,22 +43,27 @@ afterEach(() => {
 /** One object, as in the app: a new source each render would put the focus back on Play. */
 const DEMO_SOURCE: ReplaySource = { kind: "demo", note: "recorded fixture" };
 
+/** One array for every render: the harness loads it in an effect keyed on identity. */
+const SAMPLE_EVENTS = sampleEvents();
+
 function Harness({
   onImport = () => {},
   withEvents = true,
   source = DEMO_SOURCE,
   onTestModel,
+  events = SAMPLE_EVENTS,
 }: {
   onImport?: (file: File) => void;
   withEvents?: boolean;
   source?: ReplaySource | null;
   onTestModel?: () => void;
+  events?: CouncilEvent[];
 }): ReactElement {
   const stage = useStage(3, 2);
   const { controller, snapshot } = useReplay(stage, 3, 2);
   useEffect(() => {
-    if (withEvents) controller.load(sampleEvents());
-  }, [controller, withEvents]);
+    if (withEvents) controller.load(events);
+  }, [controller, withEvents, events]);
   return (
     <ReplayView
       controller={controller}
@@ -78,13 +84,14 @@ function Harness({
 
 const position = () => document.querySelector(".rp-position")?.textContent ?? "";
 const shell = () => document.querySelector<HTMLElement>(".rv")!;
-const total = sampleEvents().length;
+// The counter counts steps (core events; trace is off by default), not event seq numbers.
+const total = sampleEvents().filter((event) => event.cls === "core").length;
 const key = (target: Element, init: KeyboardEventInit) => fireEvent.keyDown(target, init);
 
 describe("ReplayView", () => {
-  it("opens paused on seq 0 with the banner that says no provider is called", () => {
+  it("opens paused on step 0 with the banner that says no provider is called", () => {
     render(<Harness />);
-    expect(position()).toContain(`seq 0 / ${total}`);
+    expect(position()).toContain(`Step 0 / ${total}`);
     expect(screen.getByRole("note").textContent).toContain("no provider calls");
     expect(screen.getByRole("note").textContent).toContain("recorded fixture");
     expect(screen.getByRole("toolbar", { name: "Replay" })).toBeTruthy();
@@ -94,28 +101,28 @@ describe("ReplayView", () => {
   it("→ and ← step through the log and the buttons do the same", () => {
     render(<Harness />);
     key(shell(), { key: "ArrowRight" });
-    expect(position()).toContain(`seq 1 / ${total}`);
+    expect(position()).toContain(`Step 1 / ${total}`);
     key(shell(), { key: "ArrowRight" });
     key(shell(), { key: "ArrowRight" });
-    expect(position()).toContain(`seq 3 / ${total}`);
+    expect(position()).toContain(`Step 3 / ${total}`);
     key(shell(), { key: "ArrowLeft" });
-    expect(position()).toContain(`seq 2 / ${total}`);
+    expect(position()).toContain(`Step 2 / ${total}`);
     fireEvent.click(screen.getByRole("button", { name: "Step forward" }));
-    expect(position()).toContain(`seq 3 / ${total}`);
+    expect(position()).toContain(`Step 3 / ${total}`);
     fireEvent.click(screen.getByRole("button", { name: "Step back" }));
-    expect(position()).toContain(`seq 2 / ${total}`);
+    expect(position()).toContain(`Step 2 / ${total}`);
   });
 
   it("Home and End jump to the ends, Shift+→ to the next phase", () => {
     render(<Harness />);
     key(shell(), { key: "End" });
-    expect(position()).toContain(`seq ${total} / ${total}`);
+    expect(position()).toContain(`Step ${total} / ${total}`);
     key(shell(), { key: "Home" });
-    expect(position()).toContain(`seq 0 / ${total}`);
+    expect(position()).toContain(`Step 0 / ${total}`);
     key(shell(), { key: "ArrowRight", shiftKey: true });
-    expect(position()).toContain(`seq 3 / ${total}`);
+    expect(position()).toContain(`Step 3 / ${total}`);
     key(shell(), { key: "ArrowLeft", shiftKey: true });
-    expect(position()).toContain(`seq 0 / ${total}`);
+    expect(position()).toContain(`Step 0 / ${total}`);
   });
 
   it("leaves the arrows to a field, but Alt+→ steps even from there", () => {
@@ -123,9 +130,9 @@ describe("ReplayView", () => {
     const search = document.createElement("input");
     shell().appendChild(search);
     key(search, { key: "ArrowRight" });
-    expect(position()).toContain(`seq 0 / ${total}`);
+    expect(position()).toContain(`Step 0 / ${total}`);
     key(search, { key: "ArrowRight", altKey: true });
-    expect(position()).toContain(`seq 1 / ${total}`);
+    expect(position()).toContain(`Step 1 / ${total}`);
     key(search, { key: " " });
     expect(screen.getByRole("button", { name: "Play" })).toBeTruthy();
   });
@@ -135,17 +142,17 @@ describe("ReplayView", () => {
     render(<Harness />);
     key(shell(), { key: " " });
     expect(screen.getByRole("button", { name: "Pause" })).toBeTruthy();
-    expect(position()).toContain(`seq 1 / ${total}`);
+    expect(position()).toContain(`Step 1 / ${total}`);
     act(() => {
       vi.advanceTimersByTime(450);
     });
-    expect(position()).toContain(`seq 2 / ${total}`);
+    expect(position()).toContain(`Step 2 / ${total}`);
     key(shell(), { key: " " });
     expect(screen.getByRole("button", { name: "Play" })).toBeTruthy();
     act(() => {
       vi.advanceTimersByTime(2000);
     });
-    expect(position()).toContain(`seq 2 / ${total}`);
+    expect(position()).toContain(`Step 2 / ${total}`);
   });
 
   it("a hidden tab pauses a running replay", () => {
@@ -169,6 +176,18 @@ describe("ReplayView", () => {
     fireEvent.click(screen.getByRole("tab", { name: /Log/ }));
     const current = document.querySelector("[aria-current='step']");
     expect(current?.getAttribute("data-now")).toBe("true");
+  });
+
+  it("the Log badge and its name count the same steps as the position, not every event", () => {
+    // One streamed delta is trace: it is in the log, but it is not a step.
+    const base = sampleEvents();
+    const events = [...base.slice(0, 3), makeEvent(0, "call.delta", { round: 1, seat: 0, call: "c1", att: 1 }), ...base.slice(3)].map((event, index) => ({ ...event, seq: index + 1 }));
+    expect(events.length).toBe(total + 1);
+    render(<Harness events={events} />);
+    const logTab = screen.getByRole("tab", { name: new RegExp(`^Log, ${total} events`) });
+    expect(logTab.querySelector(".ins-count-pill")?.textContent).toBe(String(total));
+    key(shell(), { key: "End" });
+    expect(position()).toContain(`Step ${total} / ${total}`);
   });
 
   it("imports a file dropped on the replay (the button lives in History)", () => {

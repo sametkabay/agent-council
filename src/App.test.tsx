@@ -40,16 +40,17 @@ async function openSample() {
 }
 
 describe("sample record from History", () => {
-  it("opens the recording at seq 0 and steps through it without a single network call", async () => {
-    const total = sample.events.length;
+  it("opens the recording at step 0 and steps through it without a single network call", async () => {
+    // The counter counts steps (core events), the same unit as the Log badge.
+    const total = sample.events.filter((event) => event.cls === "core").length;
     render(<App />);
     await openSample();
-    await waitFor(() => expect(document.querySelector(".rp-position")?.textContent).toContain(`seq 0 / ${total}`), { timeout: 3000 });
+    await waitFor(() => expect(document.querySelector(".rp-position")?.textContent).toContain(`Step 0 / ${total}`), { timeout: 3000 });
     expect(screen.getByRole("note").textContent).toContain("no provider calls");
 
     fireEvent.click(screen.getByRole("button", { name: "Step forward" }));
     fireEvent.click(screen.getByRole("button", { name: "To end" }));
-    await waitFor(() => expect(document.querySelector(".rp-position")?.textContent).toContain(`seq ${total} / ${total}`));
+    await waitFor(() => expect(document.querySelector(".rp-position")?.textContent).toContain(`Step ${total} / ${total}`));
     // Below 1280 px the inspector is a drawer; the button opens it.
     fireEvent.click(screen.getByRole("button", { name: "Inspector" }));
     fireEvent.click(screen.getByRole("tab", { name: /Log/ }));

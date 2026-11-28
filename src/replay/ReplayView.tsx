@@ -281,11 +281,11 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
       id: "log",
       label: (
         <>
-          {t("insp_shell_log")} <span className="ins-count-pill">{snapshot.all.length}</span>
+          {t("insp_shell_log")} <span className="ins-count-pill">{snapshot.total}</span>
           {errors > 0 ? <span className="ins-count-pill" data-error="true"> !{errors}</span> : null}
         </>
       ),
-      name: t("insp_logLabel", { n: snapshot.all.length, errors }),
+      name: t("insp_logLabel", { n: snapshot.total, errors }),
     },
   ];
 
