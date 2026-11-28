@@ -2,7 +2,10 @@
  * Motion tokens (ui-ux-v2 §7.7). The hall shares `ease` and `spring` through `hall/tokens.ts`.
  * The CSS twins live in `styles/tokens.css` (`--dur-*`, `--ease-*`).
  */
-export const dur = { instant: 80, fast: 140, base: 220, slow: 360, slower: 560 } as const;
+export const dur = { instant: 80, fast: 140, base: 220, slow: 360, slower: 560, stage: 480, pass: 840 } as const;
+
+/** Milliseconds a seat may think without a first token before its chip says it is still thinking (ui-ux-v3 §3.4). */
+export const THINK_LONG_MS = 20_000;
 
 export const ease = {
   /** Arrival: slows down to a stop. */

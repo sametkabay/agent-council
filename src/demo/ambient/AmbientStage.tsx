@@ -3,6 +3,7 @@ import { Fragment, type CSSProperties } from "react";
 import { agentColor } from "@/hall/glyphChars";
 import { GlyphIcon } from "@/hall/glyphs";
 import { avatarPoint, flightPoint, type AmbientLayout } from "./geometry";
+import type { Locale } from "@/i18n";
 import { AMBIENT_SEAT_NAMES, type NoteKind } from "./script";
 import type { AmbientFrame, AmbientSeatFrame } from "./timeline";
 
@@ -83,7 +84,7 @@ function Card({ seat, frame, layout, count }: { seat: AmbientSeatFrame; frame: A
   );
 }
 
-function Avatar({ seat, layout, count }: { seat: AmbientSeatFrame; layout: AmbientLayout; count: number }) {
+function Avatar({ seat, layout, count, name }: { seat: AmbientSeatFrame; layout: AmbientLayout; count: number; name: string }) {
   const { x, y } = avatarPoint(seat.seat, count, layout);
   return (
     <div className="ambient__avatar-spot" style={{ left: `${x}%`, top: `${y}%` }}>
@@ -91,7 +92,7 @@ function Avatar({ seat, layout, count }: { seat: AmbientSeatFrame; layout: Ambie
         <span className="ambient__ring" />
         <GlyphIcon seat={seat.seat} size={18} />
       </div>
-      <span className="ambient__name">{AMBIENT_SEAT_NAMES[seat.seat]}</span>
+      <span className="ambient__name">{name}</span>
     </div>
   );
 }
@@ -101,8 +102,21 @@ function Avatar({ seat, layout, count }: { seat: AmbientSeatFrame; layout: Ambie
  * It draws one `AmbientFrame` and owns no time. Nothing here shows a score, a rank, a log or a
  * counter. For a screen reader the whole scene is one image with a label; no live region.
  */
-export function AmbientStage({ frame, layout, label, paused }: { frame: AmbientFrame; layout: AmbientLayout; label: string; paused: boolean }) {
+export function AmbientStage({
+  frame,
+  layout,
+  label,
+  paused,
+  locale = "en",
+}: {
+  frame: AmbientFrame;
+  layout: AmbientLayout;
+  label: string;
+  paused: boolean;
+  locale?: Locale;
+}) {
   const count = frame.seats.length;
+  const names = AMBIENT_SEAT_NAMES[locale];
   return (
     <div
       className="ambient"
@@ -121,7 +135,7 @@ export function AmbientStage({ frame, layout, label, paused }: { frame: AmbientF
         <div className="ambient__scene">
           <div className="ambient__table" />
           {frame.seats.map((seat) => (
-            <Avatar key={seat.seat} seat={seat} layout={layout} count={count} />
+            <Avatar key={seat.seat} seat={seat} layout={layout} count={count} name={names[seat.seat] ?? ""} />
           ))}
           {frame.seats.map((seat) => (
             <Card key={seat.seat} seat={seat} frame={frame} layout={layout} count={count} />

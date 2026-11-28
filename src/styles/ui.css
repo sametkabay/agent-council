@@ -226,7 +226,7 @@ html[data-motion="reduce"] .spin { animation-duration: 2.4s; }
 
 .input::placeholder { color: var(--c-text-subtle); }
 .input:hover:not(:disabled) { border-color: var(--c-text-subtle); }
-.input:focus-visible { border-color: var(--c-accent-text); outline-offset: 0; }
+/* One focus ring (ui-ux-v3 §7): the global outline with its 2 px gap; the border keeps its colour. */
 .input:disabled { opacity: 0.6; background: var(--c-surface-3); cursor: not-allowed; }
 .input--invalid { border-color: var(--c-danger); }
 .input--mono { font-family: var(--font-mono); font-size: var(--fs-mono); }
@@ -552,7 +552,7 @@ html[data-theme="dark"] .segmented__thumb { background: var(--c-accent-soft); bo
   overflow: auto;
   border: 1px solid var(--c-border);
   border-radius: var(--r-lg);
-  background: var(--c-surface);
+  background: var(--c-popover);
   box-shadow: var(--shadow-2);
   animation: float-in var(--dur-base) var(--ease-out);
 }
@@ -566,17 +566,14 @@ html[data-theme="dark"] .segmented__thumb { background: var(--c-accent-soft); bo
   }
 }
 
+/* Opaque on purpose (ui-ux-v3 §2.1, B19): a seat list over the question text must not let it show through. */
 .popover {
   padding: var(--sp-4);
   max-width: min(360px, calc(100vw - 2 * var(--sp-4)));
-  background: var(--glass-bg);
-  border-color: var(--glass-border);
-  backdrop-filter: blur(16px) saturate(140%);
-  -webkit-backdrop-filter: blur(16px) saturate(140%);
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  .popover { background: var(--c-surface); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  background: var(--c-popover);
+  border-color: var(--c-border);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 .popover:focus-visible { outline-offset: -2px; }
@@ -794,6 +791,12 @@ html[data-theme="dark"] .segmented__thumb { background: var(--c-accent-soft); bo
   font-size: var(--fs-xs);
   line-height: 18px;
   text-align: center;
+}
+
+/* Keyboard hints are for a fine pointer (ui-ux-v3 B28): a touch screen or a phone has no shortcut to press.
+   Placed after .kbd, and qualified, so the display rule above does not win on equal specificity. */
+@media (pointer: coarse), (max-width: 639px) {
+  .kbd.kbd-hint { display: none; }
 }
 
 /* ---- Error summary, empty state, skeleton ------------------------------------------------ */

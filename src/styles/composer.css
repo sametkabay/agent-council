@@ -99,14 +99,15 @@
 .seat-list { display: grid; gap: var(--sp-1); width: min(22rem, calc(100vw - 4rem)); margin: calc(var(--sp-4) * -1); }
 .seat-list__search { display: flex; align-items: center; gap: var(--sp-2); margin: var(--sp-2) var(--sp-2) 0; padding: 0 var(--sp-2); border: 1px solid var(--c-border-strong); border-radius: var(--r-sm); background: var(--c-surface-2); color: var(--c-text-muted); }
 .seat-list__search input { flex: 1; min-width: 0; min-height: var(--ctl-sm); padding: 0; border: 0; background: transparent; color: var(--c-text); font: inherit; outline: none; }
-.seat-list__search:focus-within { border-color: var(--c-accent-text); }
+.seat-list__search:focus-within { box-shadow: var(--ring); outline: 2px solid transparent; outline-offset: 2px; }
 .seat-list__items { position: relative; max-height: 18rem; margin: 0; padding: var(--sp-1); overflow: auto; list-style: none; }
 .seat-list__items:focus-visible { outline-offset: -2px; }
 .seat-option { display: flex; align-items: center; gap: var(--sp-3); min-height: 44px; padding: var(--sp-2) var(--sp-3); border-radius: var(--r-sm); cursor: pointer; }
 .seat-option--active { background: var(--c-surface-3); }
 .seat-option[aria-selected="true"] { color: var(--c-accent-text); }
 .seat-option__text { display: grid; flex: 1; min-width: 0; }
-.seat-option__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+/* The name comes shortened in the middle (`shortenModelName`); it wraps rather than losing its end. */
+.seat-option__name { overflow-wrap: anywhere; font-weight: 600; }
 .seat-option__sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--c-text-muted); }
 .seat-option__flag { flex: none; padding: 1px 8px; border-radius: var(--r-full); background: var(--c-warning-soft); color: var(--c-warning); font-size: var(--fs-xs); font-weight: 600; }
 .seat-option--empty { color: var(--c-text-muted); cursor: default; }

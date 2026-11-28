@@ -93,7 +93,7 @@ export function HomeAmbient({
       data-reduced={reduced ? "true" : undefined}
     >
       <div className="home-ambient__aurora" aria-hidden="true" />
-      <AmbientStage frame={frame} layout={wide ? "wide" : "stack"} label={t("homeStageLabel")} paused={paused} />
+      <AmbientStage frame={frame} layout={wide ? "wide" : "stack"} label={t("homeStageLabel")} paused={paused} locale={locale} />
       {once ? (
         <Button className="home-ambient__close" variant="secondary" size="sm" icon={<X size={16} strokeWidth={1.75} />} onClick={onDone}>
           {t("homeCloseDemo")}

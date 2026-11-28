@@ -9,7 +9,11 @@ import { cx } from "@/ui/cx.ts";
 import { moveActive } from "@/ui/listboxKeys.ts";
 import { scrollRowIntoView } from "@/ui/scrollRow.ts";
 import type { KeyVault } from "@/vault/keyVault";
+import { shortenModelName } from "@/stage/modelName";
 import { modelSubtitle, SEARCH_ABOVE } from "./modelSubtitle";
+
+/** Characters of a model name one row of the seat list shows next to its key flag; the full name is its `title`. */
+const OPTION_NAME_MAX = 18;
 
 type T = (key: MessageKey, vars?: Record<string, string | number>) => string;
 
@@ -126,8 +130,10 @@ export function ModelListbox({
             >
               <ProviderBadge provider={model.provider} />
               <span className="seat-option__text">
-                <span className="seat-option__name">{model.label}</span>
-                <span className="seat-option__sub" lang="en" translate="no">
+                <span className="seat-option__name" title={model.label}>
+                  {shortenModelName(model.label, OPTION_NAME_MAX)}
+                </span>
+                <span className="seat-option__sub" lang="en" translate="no" title={modelSubtitle(model, t)}>
                   {modelSubtitle(model, t)}
                 </span>
               </span>

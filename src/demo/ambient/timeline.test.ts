@@ -19,7 +19,7 @@ describe("the script", () => {
       expect(scenario.seats).toHaveLength(4);
       for (const locale of LOCALES) expect(scenario.question[locale].length).toBeGreaterThan(10);
     }
-    expect(AMBIENT_SEAT_NAMES).toHaveLength(4);
+    for (const locale of LOCALES) expect(AMBIENT_SEAT_NAMES[locale]).toHaveLength(4);
   });
 
   it("writes ideas of 90–140 characters whose revision changes words, with 2 to 4 notes per seat", () => {

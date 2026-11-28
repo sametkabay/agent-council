@@ -24,7 +24,8 @@
   background: var(--c-surface-2);
   color: var(--c-text-muted);
 }
-.hd__search:focus-within { box-shadow: var(--ring); border-color: var(--c-focus); }
+/* One ring (B26): the box takes the focus ring; its border keeps its colour. The input inside draws none. */
+.hd__search:focus-within { box-shadow: var(--ring); outline: 2px solid transparent; outline-offset: 2px; }
 .hd__input {
   flex: 1 1 auto;
   min-width: 0;

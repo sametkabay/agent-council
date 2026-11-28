@@ -25,8 +25,11 @@ export interface AmbientScenario {
   seats: readonly AmbientSeatScript[];
 }
 
-/** Seat names are the demo's own; they are proper names in both languages. */
-export const AMBIENT_SEAT_NAMES = ["Amber", "Birch", "Cedar", "Dune"] as const;
+/** Seat names are the demo's own, one set per language (K-0017 §8): Kehribar, Huş, Sedir, Kum. */
+export const AMBIENT_SEAT_NAMES: Record<Locale, readonly string[]> = {
+  en: ["Amber", "Birch", "Cedar", "Dune"],
+  tr: ["Kehribar", "Huş", "Sedir", "Kum"],
+};
 
 export const AMBIENT_SCENARIOS: readonly AmbientScenario[] = [
   {

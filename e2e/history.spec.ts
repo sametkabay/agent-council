@@ -161,7 +161,11 @@ test.describe("keyboard", () => {
     await page.goto("/");
     await page.locator("body").press("h");
     await expect(drawer(page)).toBeVisible();
-    await expect(drawer(page).getByRole("searchbox", { name: "Search questions" })).toBeFocused();
+    const search = drawer(page).getByRole("searchbox", { name: "Search questions" });
+    await expect(search).toBeFocused();
+    // One focus ring (B26): the search box draws it, the field inside draws none.
+    expect(await search.evaluate((input) => getComputedStyle(input).outlineStyle)).toBe("none");
+    expect(await drawer(page).locator(".hd__search").evaluate((box) => getComputedStyle(box).boxShadow)).not.toBe("none");
     await page.keyboard.press("Escape");
     await expect(drawer(page)).toHaveCount(0);
   });

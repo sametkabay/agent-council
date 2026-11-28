@@ -102,6 +102,15 @@ export const RECORD_PAIRS: readonly RecordPair[] = [
   { id: "info-soft", fg: "--c-info", bg: "--c-info-soft", base: "--c-surface", floor: 4.5 },
   { id: "focus-bg", fg: "--c-focus", bg: "--c-bg", base: "--c-bg", floor: 3 },
   { id: "focus-surface", fg: "--c-focus", bg: "--c-surface", base: "--c-surface", floor: 3 },
+  // v3 (ui-ux-v3 §2.1): text on an agent tint, and on the table's edge.
+  { id: "text-agent-1-soft", fg: "--c-text", bg: "--c-agent-1-soft", base: "--c-surface", floor: 4.5 },
+  { id: "text-agent-2-soft", fg: "--c-text", bg: "--c-agent-2-soft", base: "--c-surface", floor: 4.5 },
+  { id: "text-agent-3-soft", fg: "--c-text", bg: "--c-agent-3-soft", base: "--c-surface", floor: 4.5 },
+  { id: "text-agent-4-soft", fg: "--c-text", bg: "--c-agent-4-soft", base: "--c-surface", floor: 4.5 },
+  { id: "text-agent-5-soft", fg: "--c-text", bg: "--c-agent-5-soft", base: "--c-surface", floor: 4.5 },
+  { id: "text-agent-6-soft", fg: "--c-text", bg: "--c-agent-6-soft", base: "--c-surface", floor: 4.5 },
+  { id: "text-table", fg: "--c-text", bg: "--table-ground", base: "--c-bg", floor: 4.5 },
+  { id: "muted-table", fg: "--c-text-muted", bg: "--table-ground", base: "--c-bg", floor: 4.5 },
 ];
 
 export const AGENT_TOKENS = ["--c-agent-1", "--c-agent-2", "--c-agent-3", "--c-agent-4", "--c-agent-5", "--c-agent-6"] as const;

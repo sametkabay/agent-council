@@ -3,7 +3,8 @@ import { useState, type CSSProperties, type ReactElement } from "react";
 import { translate, type Locale, type MessageKey } from "@/i18n";
 import { agentColor, glyphChar } from "./glyphChars";
 import { GlyphIcon } from "./glyphs";
-import { noteText, numberFormat, seatName, seatStateText, type Translate } from "./hallText";
+import { noteText, numberFormat, seatName, seatReadDetail, seatStateText, type Translate } from "./hallText";
+import { statusText } from "@/stage/status";
 import { seatLayout, type HallLayout, type HallLayoutResult, type SeatPlace } from "./geometry";
 import { streamedAnswer, type SeatState, type StageState } from "./stage";
 import { cardOffset, cardSize, plainText, seatPosition } from "./stageLayout";
@@ -79,9 +80,9 @@ function Card({
       {thought}
     </span>
   ) : state === "idle" ? (
-    <span className="cs-card-empty">{t("hallState_idle")}</span>
+    <span className="cs-card-empty">{statusText("waiting", t)}</span>
   ) : state === "failed" && text === "" ? (
-    <span className="cs-card-empty">{t("hallState_failed")}</span>
+    <span className="cs-card-empty">{statusText("failed", t)}</span>
   ) : streamed !== "" ? (
     <span className="cs-card-text cs-card-tail" data-live="true">
       {streamed}
@@ -109,7 +110,7 @@ function Card({
       <span className="cs-card-head">
         <span className="cs-card-kind">{t(`hallKind_${seat.kind}` as MessageKey)}</span>
         {seat.version > 1 ? <span className="cs-card-version">{t("stageVersion", { n: seat.version })}</span> : null}
-        {state === "thinking" && thought === "" ? <span className="cs-card-live">{t("stageThinking")}</span> : null}
+        {state === "thinking" && thought === "" ? <span className="cs-card-live">{statusText("thinking", t)}</span> : null}
         {state === "reading" ? <span className="cs-card-live">{seatStateText(seat, t)}</span> : null}
         {thought !== "" ? (
           <button
@@ -163,6 +164,7 @@ function SeatItem({
 }) {
   const [thoughtOpen, setThoughtOpen] = useState(false);
   const stateText = seatStateText(seat, t);
+  const stateHint = seatReadDetail(seat, t);
   const label = t("hallSeatLabel", { n: place.seat + 1, glyph: glyphChar(place.seat), name, state: stateText });
   const pos = seatPosition(place, geo);
   const offset = cardOffset(place, geo, count);
@@ -205,7 +207,9 @@ function SeatItem({
         <span className="cs-chip-name" title={name}>
           {name}
         </span>
-        <span className="cs-chip-state">{stateText}</span>
+        <span className="cs-chip-state" title={stateHint || undefined}>
+          {stateText}
+        </span>
       </span>
       <Card
         seat={seat}

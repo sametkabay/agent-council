@@ -36,3 +36,11 @@ describe("plain-text key warning", () => {
     for (const locale of ["en", "tr"] as const) expect(messages[locale].keyRememberWarning).toMatch(/localStorage/);
   });
 });
+
+describe("Turkish glossary (ui-ux-v3 §9 WP1, B27)", () => {
+  it("does not leave the English words Replay, Log, Redakte, trace, Composer or endpoint in Turkish", () => {
+    for (const [key, text] of Object.entries(messages.tr)) {
+      expect(text, key).not.toMatch(/\bReplay\b|\bLog\b|Redakte|\btrace\b|\bComposer|\bendpoint/i);
+    }
+  });
+});

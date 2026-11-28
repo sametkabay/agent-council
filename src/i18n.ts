@@ -4,6 +4,7 @@ import { homeEn, homeTr } from "./i18nHome";
 import { inspectorEn, inspectorTr } from "./i18nInspector";
 import { modelsEn, modelsTr } from "./i18nModels";
 import { shellEn, shellTr } from "./i18nShell";
+import { stageEn, stageTr } from "./i18nStage";
 
 export type Locale = "en" | "tr";
 
@@ -93,13 +94,6 @@ const en = {
   hallNoReferee: "No referee",
   hallRefereeUnset: "Referee not chosen",
   hallRefereeWriting: "Referee is shortening the answer…",
-  hallState_idle: "waiting",
-  hallState_writing: "writing…",
-  hallState_reading: "reading ({k}/{m})",
-  hallState_read: "read ({m}/{m})",
-  hallState_done: "done",
-  hallState_failed: "failed",
-  hallState_retry: "retry {n}",
   hallKind_answer: "Answer",
   hallKind_critique: "Critique",
   hallKind_revision: "Revision",
@@ -124,6 +118,7 @@ const en = {
   hallNote_seatFailed: "{name} failed",
   hallNote_sessionFailed: "The council did not finish",
   ...inspectorEn,
+  ...stageEn,
   ...shellEn,
   ...homeEn,
   ...modelsEn,
@@ -220,13 +215,6 @@ const tr: Messages = {
   hallNoReferee: "Hakem yok",
   hallRefereeUnset: "Hakem seçilmedi",
   hallRefereeWriting: "Hakem özeti hazırlanıyor…",
-  hallState_idle: "bekliyor",
-  hallState_writing: "yazıyor…",
-  hallState_reading: "okunuyor ({k}/{m})",
-  hallState_read: "okundu ({m}/{m})",
-  hallState_done: "tamam",
-  hallState_failed: "hata",
-  hallState_retry: "yeniden {n}",
   hallKind_answer: "Cevap",
   hallKind_critique: "Eleştiri",
   hallKind_revision: "Revizyon",
@@ -251,6 +239,7 @@ const tr: Messages = {
   hallNote_seatFailed: "{name} hata verdi",
   hallNote_sessionFailed: "Kurul tamamlanamadı",
   ...inspectorTr,
+  ...stageTr,
   ...shellTr,
   ...homeTr,
   ...modelsTr,
