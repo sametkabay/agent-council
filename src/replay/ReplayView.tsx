@@ -1,4 +1,4 @@
-import { Download, PanelRight, X } from "lucide-react";
+import { Check, Download, PanelRight, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type ReactElement } from "react";
 import { CouncilHall } from "@/hall/CouncilHall";
 import { glyphChar } from "@/hall/glyphChars";
@@ -18,6 +18,7 @@ import { useMediaQuery, useTranslate } from "@/inspector/hooks";
 import { Tabs, type TabSpec } from "@/inspector/ui";
 import { Banner } from "@/ui/Banner";
 import { Button, IconButton } from "@/ui/Button";
+import { useFlash } from "@/ui/useFlash";
 import type { CouncilEvent } from "@/core/types";
 import { REPLAY_SPEEDS, type ReplayController, type ReplaySnapshot, type ReplaySpeed } from "./controller";
 import { buildExport, downloadText, exportFileName, metaFromEvents } from "./io";
@@ -100,6 +101,8 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
   const [inspectorPick, setInspectorPick] = useState<boolean | null>(null);
   const [dragging, setDragging] = useState(false);
   const [exported, setExported] = useState("");
+  /** The export icon turns into a check and the status line clears after 1.2 s (ui-ux-v2 §8.3). */
+  const [exportedFlash, flashExport] = useFlash();
   const root = useRef<HTMLElement | null>(null);
   const toggleButton = useRef<HTMLButtonElement | null>(null);
   const inspectorOpen = inspectorPick ?? wide;
@@ -222,6 +225,7 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
     if (!meta) return;
     downloadText(exportFileName(meta.sid), buildExport(meta, snapshot.all, secrets(), snapshot.includeTrace));
     setExported(t("io_exported", { n: snapshot.includeTrace ? snapshot.all.length : snapshot.all.filter((event) => event.cls === "core").length }));
+    flashExport();
   };
 
   // The narrow "⋯" menu is a <details>: it closes after any action in it, on Escape and on a
@@ -367,7 +371,7 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
               <IconButton
                 size="sm"
                 label={t("io_export")}
-                icon={<Download size={16} strokeWidth={1.75} />}
+                icon={exportedFlash ? <Check size={16} strokeWidth={1.75} /> : <Download size={16} strokeWidth={1.75} />}
                 tooltipAlign="end"
                 disabled={snapshot.all.length === 0}
                 onClick={exportJson}
@@ -380,8 +384,8 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
             </p>
           ) : null}
           <p className="ins-note rv-exported" role="status">
-            {exported}
-            {exported ? ` · ${t("io_exportNote")}` : ""}
+            {exportedFlash ? exported : ""}
+            {exportedFlash && exported ? ` · ${t("io_exportNote")}` : ""}
           </p>
           <PhaseStepper state={stage.view.state} locale={locale} />
           {stage.view.state.status === "failed" ? (

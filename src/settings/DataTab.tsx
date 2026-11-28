@@ -1,10 +1,11 @@
-import { Database, Download, History, KeyRound, RotateCcw, Trash2, Upload } from "lucide-react";
+import { Check, Database, Download, History, KeyRound, RotateCcw, Trash2, Upload } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import type { MessageKey } from "@/i18n";
 import { rememberedKeyCount } from "@/models/library";
 import { LARGE_FILE_BYTES } from "@/replay/io";
 import { Banner } from "@/ui/Banner.tsx";
 import { Button } from "@/ui/Button.tsx";
+import { useFlash } from "@/ui/useFlash.ts";
 import { useToast } from "@/ui/toastContext.ts";
 import type { Confirm } from "@/ui/useConfirm.tsx";
 import { FilePicker } from "./FilePicker.tsx";
@@ -50,6 +51,8 @@ export function DataTab({
 }) {
   const toast = useToast();
   const [imported, setImported] = useState<ImportState>({ state: "idle" });
+  /** The export button shows a check for 1.2 s after a successful download (ui-ux-v2 §8.3). */
+  const [exportedFlash, flashExport] = useFlash();
   const remembered = rememberedKeyCount(library.vault);
 
   const importModels = async (file: File) => {
@@ -89,11 +92,12 @@ export function DataTab({
       <Block icon={<Database size={18} strokeWidth={1.75} />} title={t("dataModels")} help={t("dataModelsHelp")}>
         <Button
           variant="secondary"
-          icon={<Download size={18} strokeWidth={1.75} />}
+          icon={exportedFlash ? <Check size={18} strokeWidth={1.75} /> : <Download size={18} strokeWidth={1.75} />}
           aria-disabled={library.models.length === 0 || undefined}
           onClick={() => {
             if (library.models.length === 0) return;
             downloadModelsFile(library);
+            flashExport();
             toast({ tone: "success", message: describeExport(library.models.length, t) });
           }}
         >
