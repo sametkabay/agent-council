@@ -47,6 +47,12 @@ describe("status strip and standing", () => {
       expect(stripInfo(opened, events, true, streams)).toMatchObject({ calls: 3, running: 2 });
     });
 
+    it("counts finished and running live calls together, and only the running ones as running", () => {
+      // Two seats are done, one still writes: the phase has not ended, so none of them is in the log.
+      const streams = [running("answer.1.0", { done: true }), running("answer.1.1", { done: true }), running("answer.1.2")];
+      expect(stripInfo(opened, events, true, streams)).toMatchObject({ phase: "answer", calls: 3, running: 1, totalCalls: null });
+    });
+
     it("counts a call once, from the log or from its stream", () => {
       const streams = [running("answer.1.0", { done: true }), running("answer.1.1", { done: true }), running("answer.1.2", { done: true })];
       // Logged calls are counted from the log; their streams add nothing, even while still listed.
