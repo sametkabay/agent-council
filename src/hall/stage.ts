@@ -338,6 +338,8 @@ export function reduceStage(state: StageState, event: LiveEvent): StageState {
     case "referee.summary.failed":
       return note({ ...state, referee: "failed" }, { kind: "refereeFailed" });
     case "referee.summary.skipped":
+      // "no_model" means the session never had a referee: the hall keeps saying so.
+      if (state.referee === "none" || event.data.reason === "no_model") return { ...state, referee: "none" };
       return { ...state, referee: "skipped" };
     case "call.started":
       // A new attempt starts from nothing: what an earlier one streamed is not part of it.
