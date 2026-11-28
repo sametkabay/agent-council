@@ -108,6 +108,38 @@ describe("HistoryDrawer", () => {
     expect(screen.getByRole("button", { name: "Import a record (.json)" })).toBeTruthy();
   });
 
+  it("an empty store offers Watch the sample, which opens the demo replay", () => {
+    const props = setup({ items: [] });
+    const empty = document.querySelector(".empty-state") as HTMLElement;
+    const watch = within(empty).getByRole("button", { name: "Watch the sample" });
+    expect(watch.tagName).toBe("BUTTON");
+    expect(watch.getAttribute("type")).toBe("button");
+    expect(watch.tabIndex).toBeGreaterThanOrEqual(0);
+    watch.focus();
+    expect(document.activeElement).toBe(watch);
+    fireEvent.click(watch);
+    expect(props.onSample).toHaveBeenCalledTimes(1);
+  });
+
+  it("the empty store's action is in Turkish too", () => {
+    setup({ items: [] }, "tr");
+    expect(within(document.querySelector(".empty-state") as HTMLElement).getByRole("button", { name: "Örnek kaydı izle" })).toBeTruthy();
+  });
+
+  it("a store with sessions offers no Watch-the-sample action in the list", () => {
+    setup();
+    expect(document.querySelector(".empty-state")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Watch the sample" })).toBeNull();
+  });
+
+  it("a search with no match keeps its own message and no empty-state action", () => {
+    setup();
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search questions" }), { target: { value: "zzz" } });
+    expect(document.querySelector(".empty-state")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Watch the sample" })).toBeNull();
+    expect(screen.getByText("No session matches “zzz”.")).toBeTruthy();
+  });
+
   it("while the store is read it shows no empty message", () => {
     setup({ items: null });
     expect(screen.queryByText("No saved sessions yet")).toBeNull();
