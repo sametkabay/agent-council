@@ -94,6 +94,21 @@ describe("stage reducer", () => {
     expect([...banners]).toHaveLength(3);
   });
 
+  it("closes the banner when its phase ends and leaves none on a finished table", async () => {
+    const result = await session(3, 2);
+    let state = initialStage(3);
+    for (const event of result.events) {
+      state = reduceStage(state, event);
+      if (event.type === "phase.completed" && (event.phase === "answer" || event.phase === "revise")) {
+        expect(state.banner).toBeNull();
+      }
+      if (event.type === "critique.submitted") expect(state.banner).toBeNull();
+    }
+    expect(state.status).toBe("completed");
+    expect(state.banner).toBeNull();
+    expect(reduceAll(result.events).banner).toBeNull();
+  });
+
   it("tracks a referee that shortens, one that fails and one that is skipped", async () => {
     const used = await session(2, 2, { hakem: "ref", limit: 30 });
     expect(reduceAll(used.events).referee).toBe("done");

@@ -198,6 +198,8 @@ describe("council stage markup", () => {
     expect(html).toContain("Round 1/2");
     const revising = render(stateAt(events, 3, (e) => e.type === "phase.started" && e.phase === "revise"));
     expect(revising).toContain("Council moves to round 2");
+    // A finished session (a replay sought to its end) shows no banner over the cards.
+    expect(render(reduceAll(events, 3))).not.toContain("cs-banner");
   });
 
   it("at the end: scores (decimal comma in Turkish), one crowned winner, the rest dimmed", async () => {

@@ -82,7 +82,7 @@ export interface StageState {
   deck: { count: number; labels: string[] | null; shuffles: number };
   /** Rises on every phase end: the gavel falls. */
   gavel: number;
-  /** Rises on every round banner. */
+  /** The round banner over the table. It opens with an answer or revise phase and closes when that phase ends. */
   banner: { id: number; round: number } | null;
   referee: RefereeState;
   ranking: RankedSeat[] | null;
@@ -195,7 +195,8 @@ function startWriting(state: StageState, event: LiveEvent, phase: "answer" | "re
     status: "running",
     phase,
     round,
-    banner: { id: (state.banner?.id ?? 0) + 1, round },
+    // The round number keys the banner: one banner per round, even after an earlier one closed.
+    banner: { id: round, round },
   };
   next = mapSeats(next, (seat) => ({
     ...seat,
@@ -263,7 +264,9 @@ function submit(state: StageState, event: LiveEvent): StageState {
 function endPhase(state: StageState, phase: EventPhase | null): StageState {
   if (phase === "score" || phase === null) return state;
   const collected = mapSeats(state, (seat) => ({ ...seat, paper: "deck", hand: 0 }));
-  const next = { ...collected, gavel: state.gavel + 1, deck: { ...state.deck, count: alive(state) } };
+  // The banner belongs to the phase it opened: a seek or a remount must not play it over later cards.
+  const banner = phase === "answer" || phase === "revise" ? null : state.banner;
+  const next = { ...collected, banner, gavel: state.gavel + 1, deck: { ...state.deck, count: alive(state) } };
   return note(next, { kind: "phaseDone", round: state.round });
 }
 
@@ -370,12 +373,13 @@ export function reduceStage(state: StageState, event: LiveEvent): StageState {
       if (typeof event.seat !== "number") return state;
       return mapSeat(state, event.seat, (seat) => ({ ...seat, failed: true, status: "failed" }));
     case "session.completed":
-      return { ...state, status: "completed", phase: "done" };
+      return { ...state, status: "completed", phase: "done", banner: null };
     case "session.failed": {
       let next: StageState = {
         ...state,
         status: "failed",
         phase: "failed",
+        banner: null,
         failure: typeof event.data.message === "string" ? event.data.message : "failed",
       };
       // A seat whose last attempt failed is only announced now, once no retry can undo it.

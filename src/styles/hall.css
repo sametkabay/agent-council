@@ -280,11 +280,13 @@ button.cs-avatar:focus-visible { outline: 3px solid var(--c-focus); outline-offs
 @keyframes cs-scan { from { transform: translateY(0); } to { transform: translateY(calc(var(--cw) * 0.6 - 4px)); } }
 @keyframes cs-banner { 0% { opacity: 0; transform: scale(0.92); } 15%, 75% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 @keyframes cs-fade { from { opacity: 0; } to { opacity: 1; } }
+/* Reduced motion: the banner fades in and out in place (150 ms each way); it never stays on the table. */
+@keyframes cs-banner-fade { 0% { opacity: 0; } 10%, 90% { opacity: 1; } 100% { opacity: 0; } }
 
 /* Reduced motion: a 150 ms fade in place, no loops. Instant speed plays nothing. */
 .cs[data-reduced="true"] .cs-seat,
 .cs[data-reduced="true"] .cs-card { animation: cs-fade 150ms both; animation-delay: 0s; }
-.cs[data-reduced="true"] .cs-banner { animation: cs-fade 150ms both; }
+.cs[data-reduced="true"] .cs-banner { animation: cs-banner-fade 1500ms linear both; }
 .cs[data-reduced="true"] .cs-avatar,
 .cs[data-reduced="true"] .cs-card-lines i,
 .cs[data-reduced="true"] .cs-card::after { animation: none; }
