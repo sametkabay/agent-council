@@ -72,17 +72,26 @@ describe("Toast", () => {
     fire();
     const toast = screen.getByText("Hold").closest(".toast") as HTMLElement;
     act(() => vi.advanceTimersByTime(3000));
-    fireEvent.mouseEnter(toast);
+    fireEvent.pointerEnter(toast, { pointerType: "mouse" });
     act(() => vi.advanceTimersByTime(60_000));
     expect(screen.queryByText("Hold")).not.toBeNull();
-    fireEvent.mouseLeave(toast);
+    fireEvent.pointerLeave(toast, { pointerType: "mouse" });
     act(() => vi.advanceTimersByTime(1900));
     expect(screen.queryByText("Hold")).not.toBeNull();
     act(() => vi.advanceTimersByTime(200));
     expect(screen.queryByText("Hold")).toBeNull();
   });
 
-  it("keyboard focus inside holds it too", () => {
+  it("a touch does not hold it: a tap that never 'leaves' cannot keep it on screen", () => {
+    setup({ message: "Tapped" });
+    fire();
+    const toast = screen.getByText("Tapped").closest(".toast") as HTMLElement;
+    fireEvent.pointerEnter(toast, { pointerType: "touch" });
+    act(() => vi.advanceTimersByTime(TOAST_MS + 10));
+    expect(screen.queryByText("Tapped")).toBeNull();
+  });
+
+  it("keyboard focus inside holds it too, and leaving the toast resumes the clock", () => {
     setup({ message: "Focus" });
     fire();
     const toast = screen.getByText("Focus").closest(".toast") as HTMLElement;
@@ -94,6 +103,37 @@ describe("Toast", () => {
     expect(screen.queryByText("Focus")).toBeNull();
   });
 
+  it("the clock runs again once the pointer has left, with no focus in the toast", () => {
+    setup({ message: "Stays off" });
+    fire();
+    const toast = screen.getByText("Stays off").closest(".toast") as HTMLElement;
+    fireEvent.pointerEnter(toast, { pointerType: "mouse" });
+    fireEvent.pointerLeave(toast, { pointerType: "mouse" });
+    act(() => vi.advanceTimersByTime(TOAST_MS + 10));
+    expect(screen.queryByText("Stays off")).toBeNull();
+  });
+
+  it("focus moving between the toast's own buttons does not restart the clock", () => {
+    setup({ message: "Undo me", action: { label: "Undo", onAction: () => {} } });
+    fire();
+    const toast = screen.getByText("Undo me").closest(".toast") as HTMLElement;
+    const undo = screen.getByRole("button", { name: "Undo" });
+    const close = screen.getByRole("button", { name: "Dismiss" });
+    act(() => vi.advanceTimersByTime(TOAST_ACTION_MS - 1000));
+    fireEvent.focus(undo);
+    fireEvent.blur(undo, { relatedTarget: close });
+    // Had the move between the buttons resumed the clock, the 1 s left would run out here.
+    act(() => vi.advanceTimersByTime(1500));
+    expect(screen.queryByText("Undo me")).not.toBeNull();
+    fireEvent.focus(close);
+    fireEvent.blur(close, { relatedTarget: toast });
+    act(() => vi.advanceTimersByTime(20_000));
+    expect(screen.queryByText("Undo me")).not.toBeNull();
+    fireEvent.blur(toast);
+    act(() => vi.advanceTimersByTime(1000 + 10));
+    expect(screen.queryByText("Undo me")).toBeNull();
+  });
+
   it("the close button dismisses at once", () => {
     setup({ message: "Close me" });
     fire();
@@ -101,17 +141,76 @@ describe("Toast", () => {
     expect(screen.queryByText("Close me")).toBeNull();
   });
 
-  it("keeps the last four", () => {
+  it("closing a toast that has focus returns focus to the control that raised it", () => {
+    setup({ message: "Back" });
+    const raiser = screen.getByRole("button", { name: "Show" });
+    raiser.focus();
+    fire();
+    const close = screen.getByRole("button", { name: "Dismiss" });
+    close.focus();
+    fireEvent.click(close);
+    expect(screen.queryByText("Back")).toBeNull();
+    expect(document.activeElement).toBe(raiser);
+  });
+
+  it("closing with focus in one toast never leaves focus in another", () => {
     render(
       <ToastProvider closeLabel="Dismiss">
-        {["a", "b", "c", "d", "e"].map((message) => (
+        <Caller input={{ message: "first" }} label="one" />
+        <Caller input={{ message: "second" }} label="two" />
+      </ToastProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "one" }));
+    fireEvent.click(screen.getByRole("button", { name: "two" }));
+    const [, second] = Array.from(document.querySelectorAll<HTMLButtonElement>(".toast__close"));
+    second!.focus();
+    fireEvent.click(second!);
+    expect(screen.queryByText("second")).toBeNull();
+    expect(document.activeElement?.closest(".toast")).toBeFalsy();
+  });
+
+  it("the same message again replaces the one on screen instead of stacking", () => {
+    setup({ message: "Same" });
+    fire();
+    act(() => vi.advanceTimersByTime(4000));
+    fire();
+    expect(document.querySelectorAll(".toast").length).toBe(1);
+    act(() => vi.advanceTimersByTime(TOAST_MS - 100));
+    expect(screen.queryByText("Same")).not.toBeNull();
+    act(() => vi.advanceTimersByTime(200));
+    expect(screen.queryByText("Same")).toBeNull();
+  });
+
+  it("keeps the last two: a third drops the oldest", () => {
+    render(
+      <ToastProvider closeLabel="Dismiss">
+        {["a", "b", "c", "d"].map((message) => (
           <Caller key={message} input={{ message }} label={message} />
         ))}
       </ToastProvider>,
     );
-    for (const name of ["a", "b", "c", "d", "e"]) fireEvent.click(screen.getByRole("button", { name }));
-    expect(document.querySelectorAll(".toast").length).toBe(4);
-    expect(document.querySelector(".toast__message")?.textContent).toBe("b");
+    for (const name of ["a", "b", "c"]) fireEvent.click(screen.getByRole("button", { name }));
+    const messages = Array.from(document.querySelectorAll(".toast__message")).map((el) => el.textContent);
+    expect(messages).toEqual(["b", "c"]);
+    fireEvent.click(screen.getByRole("button", { name: "d" }));
+    expect(Array.from(document.querySelectorAll(".toast__message")).map((el) => el.textContent)).toEqual(["c", "d"]);
+  });
+
+  it("two at most across both regions: the oldest goes, whichever region it is in", () => {
+    render(
+      <ToastProvider closeLabel="Dismiss">
+        <Caller input={{ message: "calm" }} label="calm" />
+        <Caller input={{ tone: "danger", message: "boom" }} label="boom" />
+        <Caller input={{ message: "later" }} label="later" />
+      </ToastProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "calm" }));
+    fireEvent.click(screen.getByRole("button", { name: "boom" }));
+    fireEvent.click(screen.getByRole("button", { name: "later" }));
+    expect(document.querySelectorAll(".toast").length).toBe(2);
+    expect(screen.queryByText("calm", { selector: ".toast__message" })).toBeNull();
+    expect(screen.getByRole("alert").textContent).toContain("boom");
+    expect(screen.getByRole("status").textContent).toContain("later");
   });
 
   it("useToast outside a provider says what is missing", () => {
