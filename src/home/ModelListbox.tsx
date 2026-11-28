@@ -48,14 +48,8 @@ export function ModelListbox({
   }, [models, query, t]);
   const rows = useMemo(() => [...shown.map((model) => ({ value: model.id, label: model.label })), { value: ADD, label: t("cmpAddModel") }], [shown, t]);
   const [active, setActive] = useState(() => Math.max(0, models.findIndex((model) => model.id === selectedId)));
-  const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const at = Math.min(active, rows.length - 1);
-
-  // The popover moves focus to its own panel on open; this runs after it and hands the focus on.
-  useEffect(() => {
-    (inputRef.current ?? listRef.current)?.focus({ preventScroll: true });
-  }, []);
 
   useEffect(() => {
     scrollRowIntoView(globalThis.document.getElementById(`${id}-opt-${at}`), listRef.current);
@@ -89,7 +83,7 @@ export function ModelListbox({
         <label className="seat-list__search">
           <Search size={16} strokeWidth={1.75} aria-hidden="true" />
           <input
-            ref={inputRef}
+            data-autofocus=""
             type="search"
             role="combobox"
             aria-expanded="true"
@@ -109,6 +103,7 @@ export function ModelListbox({
       ) : null}
       <ul
         ref={listRef}
+        data-autofocus={showSearch ? undefined : ""}
         id={`${id}-list`}
         role="listbox"
         aria-label={t("cmpModelsFor", { n: seat + 1 })}

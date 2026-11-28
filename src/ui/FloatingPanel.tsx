@@ -21,6 +21,8 @@ export function FloatingPanel({
   placement = "bottom-start",
   matchWidth,
   onDismiss,
+  onPlaced,
+  onPanelKeyDown,
   className,
   panelRef: givenRef,
   children,
@@ -32,6 +34,10 @@ export function FloatingPanel({
   /** At least as wide as the anchor (a select list). */
   matchWidth?: boolean;
   onDismiss: (reason: "outside" | "escape") => void;
+  /** Called once the panel has its place and is visible, the first moment it can take focus. */
+  onPlaced?: () => void;
+  /** Keys other than `Esc`, which the panel handles itself. */
+  onPanelKeyDown?: (event: KeyboardEvent) => void;
   className?: string;
   panelRef?: RefObject<HTMLDivElement | null>;
   children: ReactNode;
@@ -63,6 +69,17 @@ export function FloatingPanel({
       minWidth,
     });
   }, [open, anchorRef, panelRef, placement, matchWidth]);
+
+  const placedRef = useRef(onPlaced);
+  useLayoutEffect(() => {
+    placedRef.current = onPlaced;
+  });
+  const isPlaced = placed !== null;
+  // The panel is `visibility: hidden` until it is placed, and a hidden element takes no focus.
+  // This runs in the commit that makes it visible.
+  useLayoutEffect(() => {
+    if (open && isPlaced) placedRef.current?.();
+  }, [open, isPlaced]);
 
   useLayoutEffect(() => {
     if (!open) return;
@@ -96,7 +113,10 @@ export function FloatingPanel({
   if (!open) return null;
 
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key !== "Escape") return;
+    if (event.key !== "Escape") {
+      onPanelKeyDown?.(event);
+      return;
+    }
     event.preventDefault();
     event.stopPropagation();
     onDismiss("escape");
