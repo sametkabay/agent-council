@@ -707,10 +707,13 @@ html[data-theme="dark"] .segmented__thumb { background: var(--c-accent-soft); bo
   column-gap: var(--sp-3);
   row-gap: var(--sp-1);
 }
-.toast--with-action .toast__message { padding-block: calc((var(--ctl-sm) - var(--lh-sm)) / 2); }
+/* `--toast-ctl` is the height of the close button's row: 32 px with a mouse, 44 px on touch (below). The
+   text and the icon centre on it, so they line up with the close button's middle on either pointer. */
+.toast { --toast-ctl: var(--ctl-sm); }
+.toast--with-action .toast__message { grid-column: 2; grid-row: 1; padding-block: calc((var(--toast-ctl) - var(--lh-sm)) / 2); }
 .toast--with-action .toast__action { grid-column: 2; grid-row: 2; justify-self: start; margin-inline-start: calc(-1 * var(--sp-2)); }
 .toast--with-action .toast__close { grid-column: 3; grid-row: 1; }
-.toast--with-action .toast__icon { grid-column: 1; grid-row: 1; margin-top: calc((var(--ctl-sm) - 18px) / 2); }
+.toast--with-action .toast__icon { grid-column: 1; grid-row: 1; margin-top: calc((var(--toast-ctl) - 18px) / 2); }
 
 .toast__action,
 .toast__close {
@@ -734,6 +737,7 @@ html[data-theme="dark"] .segmented__thumb { background: var(--c-accent-soft); bo
 @media (pointer: coarse) {
   .toast__action,
   .toast__close { min-height: 44px; min-width: 44px; }
+  .toast { --toast-ctl: 44px; }
 }
 
 /* ---- Banner, badge, kbd ------------------------------------------------------------------ */
