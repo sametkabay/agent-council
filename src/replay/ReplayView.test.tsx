@@ -39,10 +39,13 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+/** One object, as in the app: a new source each render would put the focus back on Play. */
+const DEMO_SOURCE: ReplaySource = { kind: "demo", note: "recorded fixture" };
+
 function Harness({
   onImport = () => {},
   withEvents = true,
-  source = { kind: "demo", note: "recorded fixture" },
+  source = DEMO_SOURCE,
   onTestModel,
 }: {
   onImport?: (file: File) => void;
@@ -361,5 +364,52 @@ describe("ReplayView: where the inspector sits (ui-ux-v2 §9.2)", () => {
     expect(screen.queryByRole("button", { name: "Inspector" })).toBeNull();
     expect(screen.getByRole("tab", { name: "Inspector" })).toBeTruthy();
     expect(screen.getByRole("tab", { name: "Hall" })).toBeTruthy();
+  });
+});
+
+describe("ReplayView narrow ⋯ menu", () => {
+  const phone = (query: string) => query === "(max-width: 767px)" || query === "(max-width: 639px)";
+
+  function openMenu(): { menu: HTMLDetailsElement; summary: HTMLElement } {
+    const menu = document.querySelector<HTMLDetailsElement>("details.rp-menu");
+    if (!menu) throw new Error("no menu");
+    const summary = menu.querySelector("summary") as HTMLElement;
+    menu.open = true;
+    return { menu, summary };
+  }
+
+  it("closes after an action and gives the focus back to ⋯", () => {
+    matching = phone;
+    render(<Harness />);
+    for (const name of ["To end", "To start", "Export JSON"]) {
+      const { menu, summary } = openMenu();
+      fireEvent.click(within(menu).getByRole("button", { name }));
+      expect(menu.open).toBe(false);
+      expect(document.activeElement).toBe(summary);
+    }
+  });
+
+  it("closes after a speed change", () => {
+    matching = phone;
+    render(<Harness />);
+    const { menu } = openMenu();
+    const select = within(menu).getByRole("combobox");
+    const other = Array.from((select as HTMLSelectElement).options).find((option) => !option.selected);
+    fireEvent.change(select, { target: { value: other?.value } });
+    expect(menu.open).toBe(false);
+  });
+
+  it("closes on Escape and on a press outside it", () => {
+    matching = phone;
+    render(<Harness />);
+    let { menu, summary } = openMenu();
+    fireEvent.keyDown(within(menu).getByRole("button", { name: "To start" }), { key: "Escape" });
+    expect(menu.open).toBe(false);
+    expect(document.activeElement).toBe(summary);
+    ({ menu, summary } = openMenu());
+    fireEvent.pointerDown(document.body);
+    expect(menu.open).toBe(false);
+    fireEvent.pointerDown(summary);
+    expect(menu.open).toBe(false);
   });
 });
