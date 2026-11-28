@@ -27,7 +27,7 @@ const panel = (streams: LiveStream[], events = sampleEvents().filter((event) => 
 describe("inspector: a call that is running", () => {
   it("lists it with the logged calls and follows it, waiting for the first token", () => {
     render(panel([stream()]));
-    expect(screen.getAllByRole("option").some((option) => /Running/i.test(option.textContent ?? ""))).toBe(true);
+    expect(screen.getAllByRole("option").some((option) => /Thinking/i.test(option.textContent ?? ""))).toBe(true);
     const live = screen.getByRole("region", { name: "Live call" });
     expect(live.textContent).toContain("Bo");
     expect(live.textContent).toContain("Waiting for the first token");

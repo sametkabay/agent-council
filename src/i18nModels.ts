@@ -181,7 +181,7 @@ export const modelsEn = {
 } as const;
 
 export const modelsTr: Record<keyof typeof modelsEn, string> = {
-  provCustom: "Özel endpoint (OpenAI uyumlu)",
+  provCustom: "Özel uç nokta (OpenAI uyumlu)",
   provExperimental: "Deneysel",
   provExperimentalNote:
     "Deneysel: tarayıcıdan erişim henüz doğrulanmadı, engelli olabilir. Engelliyse OpenRouter ya da kendi proxy'ni dene.",
@@ -205,7 +205,7 @@ export const modelsTr: Record<keyof typeof modelsEn, string> = {
   mdlAddFirst: "İlk modelini ekle",
   mdlLimitReason: "Kütüphane en çok 30 model tutar. Yenisini eklemek için birini sil.",
   mdlEmptyTitle: "Henüz model yok",
-  mdlEmptyText: "Hazır bir sağlayıcı seç ya da kendi OpenAI uyumlu endpoint'ini bağla.",
+  mdlEmptyText: "Hazır bir sağlayıcı seç ya da kendi OpenAI uyumlu uç noktanı bağla.",
   mdlMemoryOnly: "Bu tarayıcı yerel kayda izin vermiyor. Modeller bu sekme kapanınca kaybolur.",
   mdlExportedOne: "{n} model dışa aktarıldı. Dosyada anahtar yok.",
   mdlExported: "{n} model dışa aktarıldı. Dosyada anahtar yok.",
@@ -250,7 +250,7 @@ export const modelsTr: Record<keyof typeof modelsEn, string> = {
   mdlKeyShow: "Anahtarı göster",
   mdlKeyHide: "Anahtarı gizle",
   mdlKeySaved: "Kayıtlı {provider} anahtarı kullanılacak",
-  mdlKeySavedCustom: "Bu endpoint için kayıtlı anahtar kullanılacak",
+  mdlKeySavedCustom: "Bu uç nokta için kayıtlı anahtar kullanılacak",
   mdlKeyCopied: "Çoğalttığın modelin anahtarı kullanılacak",
   mdlKeyChange: "Değiştir",
   mdlKeyUseSaved: "Kayıtlı anahtarı kullan",
@@ -266,7 +266,7 @@ export const modelsTr: Record<keyof typeof modelsEn, string> = {
   mdlListFailed: "Liste alınamadı: {reason}",
   mdlListCount: "{n} model bulundu. Yine de istediğin id'yi yazabilirsin.",
   mdlLabel: "Görünen ad",
-  mdlLabelHint: "Composer'da, sahnede ve geçmişte bu ad görünür. Boş bırakılırsa model id kullanılır.",
+  mdlLabelHint: "Soru formunda, sahnede ve geçmişte bu ad görünür. Boş bırakılırsa model id kullanılır.",
   mdlAdvanced: "Gelişmiş",
   mdlHeadersHelp: "Ek başlıklar her istekle gönderilir. Değerleri sır sayılır: bu tarayıcıda kalır, dışa aktarılmaz ve loglardan silinir.",
   mdlHeaderName: "Başlık adı",
@@ -287,7 +287,7 @@ export const modelsTr: Record<keyof typeof modelsEn, string> = {
   fi_label_long: "Ad çok uzun (en çok 80).",
   fi_base_required: "Base URL'yi gir.",
   fi_base_invalid: "https:// kullan; http:// yalnız localhost, 127.0.0.1 ya da [::1] için olur. Kullanıcı, sorgu ve parça olmaz.",
-  fi_base_local_only: "Ollama bu bilgisayarda çalışmalı. Uzaktaki ya da proxy'li Ollama için özel endpoint kullan.",
+  fi_base_local_only: "Ollama bu bilgisayarda çalışmalı. Uzaktaki ya da proxy'li Ollama için özel uç nokta kullan.",
   fi_key_required: "API anahtarını gir.",
   fi_header_name: "Geçerli bir başlık adı değil.",
   fi_header_forbidden: "Bu başlık ayarlanamaz (host, content-length, cookie).",
@@ -336,7 +336,7 @@ export const modelsTr: Record<keyof typeof modelsEn, string> = {
   aboutOpen: "Açık kaynak, MIT lisansı.",
   aboutNoBackend: "Backend yok, analitik yok. Başlattığın model çağrıları dışında hiçbir yere veri gitmez.",
   aboutKeys: "Anahtarlar yalnız bu sekmede durur. Birini hatırlamayı seçersen bu tarayıcıda düz metin olarak saklanır. Modeller ve geçmiş bu tarayıcıda tutulur.",
-  aboutTwoAccounts: "Bir sağlayıcının modelleri onun anahtarını paylaşır. Aynı sağlayıcının iki hesabı gerekiyorsa ikincisini o sağlayıcının URL'siyle özel endpoint olarak ekle: kendi anahtarını tutar.",
+  aboutTwoAccounts: "Bir sağlayıcının modelleri onun anahtarını paylaşır. Aynı sağlayıcının iki hesabı gerekiyorsa ikincisini o sağlayıcının URL'siyle özel uç nokta olarak ekle: kendi anahtarını tutar.",
   aboutDemo: "Demoyu izle",
   aboutVersion: "Sürüm {version}",
 

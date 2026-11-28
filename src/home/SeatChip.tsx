@@ -2,6 +2,7 @@ import { ChevronDown } from "lucide-react";
 import { useState, type CSSProperties } from "react";
 import { agentColor } from "@/hall/glyphChars";
 import { GlyphIcon } from "@/hall/glyphs";
+import { shortenModelName } from "@/stage/modelName";
 import type { MessageKey } from "@/i18n";
 import type { ModelEntry } from "@/models/types";
 import { cx } from "@/ui/cx.ts";
@@ -11,6 +12,9 @@ import { ModelListbox } from "./ModelListbox";
 import { seatChipState } from "./seatChipState";
 
 type T = (key: MessageKey, vars?: Record<string, string | number>) => string;
+
+/** Characters of a model name a seat chip shows; the full name is in its `title` and its label. */
+const SEAT_MODEL_MAX = 26;
 
 /**
  * One seat in the composer: the agent's glyph and colour, "Seat 2", and the model sitting there.
@@ -62,8 +66,13 @@ export function SeatChip({
           </span>
           <span className="seat-chip__seat">{name}</span>
           {/* A real space between the two words: a name that must match the visible text (WCAG 2.5.3) reads "Seat 1 gpt-x". */}{" "}
-          <span className="seat-chip__model" lang={model ? "en" : undefined} translate={model ? "no" : undefined}>
-            {value}
+          <span
+            className="seat-chip__model"
+            lang={model ? "en" : undefined}
+            translate={model ? "no" : undefined}
+            title={model ? value : undefined}
+          >
+            {model ? shortenModelName(value, SEAT_MODEL_MAX) : value}
           </span>
           {state === "nokey" ? <span className="seat-chip__dot" role="img" aria-label={t("cmpKeyMissing")} /> : null}
           <ChevronDown className="seat-chip__chevron" size={16} strokeWidth={1.75} aria-hidden="true" />

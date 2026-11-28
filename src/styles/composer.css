@@ -99,7 +99,7 @@
 .seat-list { display: grid; gap: var(--sp-1); width: min(22rem, calc(100vw - 4rem)); margin: calc(var(--sp-4) * -1); }
 .seat-list__search { display: flex; align-items: center; gap: var(--sp-2); margin: var(--sp-2) var(--sp-2) 0; padding: 0 var(--sp-2); border: 1px solid var(--c-border-strong); border-radius: var(--r-sm); background: var(--c-surface-2); color: var(--c-text-muted); }
 .seat-list__search input { flex: 1; min-width: 0; min-height: var(--ctl-sm); padding: 0; border: 0; background: transparent; color: var(--c-text); font: inherit; outline: none; }
-.seat-list__search:focus-within { border-color: var(--c-accent-text); }
+.seat-list__search:focus-within { box-shadow: var(--ring); outline: 2px solid transparent; outline-offset: 2px; }
 .seat-list__items { position: relative; max-height: 18rem; margin: 0; padding: var(--sp-1); overflow: auto; list-style: none; }
 .seat-list__items:focus-visible { outline-offset: -2px; }
 .seat-option { display: flex; align-items: center; gap: var(--sp-3); min-height: 44px; padding: var(--sp-2) var(--sp-3); border-radius: var(--r-sm); cursor: pointer; }

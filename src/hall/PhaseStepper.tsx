@@ -2,6 +2,7 @@ import { Check, X } from "lucide-react";
 import type { ReactElement } from "react";
 import { translate, type Locale, type MessageKey } from "@/i18n";
 import { phaseSteps, type StepKind } from "./phaseSteps";
+import { statusText } from "@/stage/status";
 import type { StageState } from "./stage";
 
 const LABELS: Record<StepKind, MessageKey> = {
@@ -23,7 +24,7 @@ export function PhaseStepper({ state, locale }: { state: StageState; locale: Loc
     <ol className="ps" aria-label={t("stepsLabel")}>
       {steps.map((step, index) => {
         const label = t(LABELS[step.kind]);
-        const word = step.state === "done" ? t("stepState_done") : step.state === "active" ? t("stepState_active") : step.state === "failed" ? t("hallState_failed") : t("stepState_next");
+        const word = step.state === "done" ? t("stepState_done") : step.state === "active" ? t("stepState_active") : step.state === "failed" ? statusText("failed", t) : t("stepState_next");
         return (
           <li
             key={index}

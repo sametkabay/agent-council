@@ -7,6 +7,7 @@ import { useFlash } from "@/ui/useFlash";
 import type { CallStatus } from "./calls";
 import { PHASE_KEYS, seatShort, type Translate } from "./format";
 import { markText } from "./marked";
+import { isStatusKey, statusText, type StatusKey } from "@/stage/status";
 import type { EventPhase } from "@/core/types";
 
 /** The seat's glyph and short name. The glyph is decoration; the text always follows it. */
@@ -31,15 +32,21 @@ export function SeatTag({ seat, t }: { seat: number | "hakem" | null; t: Transla
   );
 }
 
-const STATUS_KEYS: Record<CallStatus, MessageKey> = {
-  queued: "insp_status_queued",
-  running: "insp_status_running",
-  done: "insp_status_done",
-  failed: "insp_status_failed",
+/** A call's word comes from the seat vocabulary (ui-ux-v3 §3.4); only retry and skipped are the inspector's own. */
+const STATUS_WORDS: Record<CallStatus, StatusKey | MessageKey> = {
+  queued: "waiting",
+  running: "thinking",
+  done: "done",
+  failed: "failed",
   retry: "insp_status_retry",
-  cancelled: "insp_status_cancelled",
+  cancelled: "stopped",
   skipped: "insp_status_skipped",
 };
+
+function callStatusText(status: CallStatus, t: Translate): string {
+  const word = STATUS_WORDS[status];
+  return isStatusKey(word) ? statusText(word, t) : t(word);
+}
 
 function StatusIcon({ status }: { status: CallStatus }): ReactElement {
   const common = { width: 16, height: 16, viewBox: "-8 -8 16 16", "aria-hidden": true, focusable: false, className: "ins-icon" } as const;
@@ -90,7 +97,7 @@ export function StatusBadge({ status, t, extra }: { status: CallStatus; t: Trans
     <span className="ins-status" data-status={status}>
       <StatusIcon status={status} />
       <span>
-        {t(STATUS_KEYS[status])}
+        {callStatusText(status, t)}
         {extra ? ` ${extra}` : ""}
       </span>
     </span>

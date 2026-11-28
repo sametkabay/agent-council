@@ -95,6 +95,6 @@ describe("PhaseStepper", () => {
     const items = screen.getAllByRole("listitem");
     expect(items[2]!.textContent).toContain("Revizyon");
     expect(items[2]!.getAttribute("data-state")).toBe("failed");
-    expect(items[2]!.textContent).toContain("hata");
+    expect(items[2]!.textContent).toContain("Hata");
   });
 });

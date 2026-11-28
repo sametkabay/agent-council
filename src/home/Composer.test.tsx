@@ -233,6 +233,19 @@ describe("seats come from the library", () => {
     expect(screen.queryByRole("listbox")).toBeNull();
   });
 
+  it("a long model name loses its provider prefix and its middle, never its end; the full name is the title (B23)", () => {
+    const long = createModelEntry({ label: "evren/qwen3.8-flash-next-preview-2026", provider: "openai", model: "qwen3.8" }, { now: 4, id: "m-long" });
+    setup({ models: [long, claude] });
+    fireEvent.click(chip(0));
+    const name = document.querySelector(".seat-option__name")!;
+    expect(name.textContent).toMatch(/^qwen3\.8-flash.*….*2026$/);
+    expect(name.getAttribute("title")).toBe("evren/qwen3.8-flash-next-preview-2026");
+    fireEvent.click(screen.getByRole("option", { name: /qwen3\.8-flash/ }));
+    const model = chip(0).querySelector(".seat-chip__model")!;
+    expect(model.textContent).toMatch(/^qwen3\.8-flash.*….*2026$/);
+    expect(model.getAttribute("title")).toBe("evren/qwen3.8-flash-next-preview-2026");
+  });
+
   it("the arrow keys and Enter choose without the mouse", () => {
     const { seen } = setup();
     fireEvent.click(chip(0));

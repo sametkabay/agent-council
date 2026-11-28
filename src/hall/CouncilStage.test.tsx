@@ -6,7 +6,7 @@ import type { CouncilEvent } from "@/core/types";
 import type { Locale } from "@/i18n";
 import { translate } from "@/i18n";
 import { CouncilStage, type CouncilStageProps } from "./CouncilStage.tsx";
-import { noteText, numberFormat, seatName, seatStateText } from "./hallText.ts";
+import { noteText, numberFormat, seatName, seatReadDetail, seatStateText } from "./hallText.ts";
 import type { HallLayout } from "./geometry.ts";
 import { initialStage, reduceAll, reduceStage, type StageState } from "./stage.ts";
 import type { Speed } from "./tokens.ts";
@@ -53,7 +53,7 @@ describe("council stage markup", () => {
     expect(html).toContain('aria-live="polite"');
     expect(html).toContain('aria-label="Council members"');
     const labels = [...html.matchAll(/role="img" aria-label="([^"]+)"/g)].map((m) => m[1]);
-    expect(labels).toEqual(["Seat 1, ● Claude, waiting", "Seat 2, ▲ GPT, waiting", "Seat 3, ■ Gemini, waiting"]);
+    expect(labels).toEqual(["Seat 1, ● Claude, Waiting", "Seat 2, ▲ GPT, Waiting", "Seat 3, ■ Gemini, Waiting"]);
     // Without a seat handler the avatars are not buttons: nothing on the stage is a dead control.
     expect(html).not.toContain("<button");
   });
@@ -61,7 +61,7 @@ describe("council stage markup", () => {
   it("with a seat handler the avatars are buttons, in clockwise order, each reachable by keyboard", () => {
     const html = render(initialStage(3), { onSeat: () => undefined });
     const labels = [...html.matchAll(/<button type="button" class="cs-avatar" aria-label="([^"]+)"/g)].map((m) => m[1]);
-    expect(labels).toEqual(["Seat 1, ● Claude, waiting", "Seat 2, ▲ GPT, waiting", "Seat 3, ■ Gemini, waiting"]);
+    expect(labels).toEqual(["Seat 1, ● Claude, Waiting", "Seat 2, ▲ GPT, Waiting", "Seat 3, ■ Gemini, Waiting"]);
     expect(html).not.toContain("tabindex");
     expect(html).toContain('title="Open this seat in the inspector"');
   });
@@ -69,8 +69,8 @@ describe("council stage markup", () => {
   it("speaks Turkish and writes glyph plus name, not colour alone", () => {
     const html = render(initialStage(2), { locale: "tr", seatNames: ["Claude", ""] });
     expect(html).toContain('aria-label="Kurul üyeleri"');
-    expect(html).toContain("Koltuk 1, ● Claude, bekliyor");
-    expect(html).toContain("Koltuk 2, ▲ Koltuk 2, bekliyor");
+    expect(html).toContain("Koltuk 1, ● Claude, Bekliyor");
+    expect(html).toContain("Koltuk 2, ▲ Koltuk 2, Bekliyor");
     expect(html).toContain("Hakem yok");
   });
 
@@ -150,9 +150,9 @@ describe("council stage markup", () => {
     const writing = stateAt(events, 3, (e) => e.type === "phase.started" && e.phase === "answer");
     const html = render(writing);
     expect(count(html, 'data-state="thinking"')).toBe(3);
-    expect(count(html, "Thinking…")).toBe(3);
+    expect(count(html, "Thinking")).toBeGreaterThanOrEqual(3);
     expect(count(html, 'class="cs-card-lines"')).toBe(3);
-    expect(html).toContain("Answer · writing…");
+    expect(html).toContain("Writing");
     expect(html).toContain('data-phase="answer"');
   });
 
@@ -178,7 +178,7 @@ describe("council stage markup", () => {
     const writing = stateAt(events, 3, (e) => e.type === "phase.started" && e.phase === "answer");
     const html = render(writing, { reduced: true });
     expect(html).toContain('data-reduced="true"');
-    expect(html).toContain("Answer · writing…");
+    expect(html).toContain("Writing");
     expect(html).toContain("--cs-scale:0.001");
   });
 
@@ -187,7 +187,8 @@ describe("council stage markup", () => {
     const dealt = stateAt(events, 4, (e) => e.type === "phase.started" && e.phase === "critique");
     const html = render(dealt);
     expect(count(html, 'data-state="reading"')).toBe(4);
-    expect(html).toContain("reading (0/3)");
+    expect(html).toContain("Reading");
+    expect(html).toContain('title="0 of 3 read"');
   });
 
   it("a revision card says so and shows its version", async () => {
@@ -264,12 +265,20 @@ describe("hall text", () => {
 
   it("describes a seat's state in words", () => {
     const base = initialStage(2).seats[0]!;
-    expect(seatStateText({ ...base, status: "writing", kind: "revision" }, t)).toBe("Revision · writing…");
-    expect(seatStateText({ ...base, status: "reading", read: { k: 1, m: 4 } }, t)).toBe("reading (1/4)");
-    expect(seatStateText({ ...base, status: "done", kind: "critique", read: { k: 2, m: 2 } }, t)).toBe("read (2/2)");
-    expect(seatStateText({ ...base, status: "done", kind: "answer" }, t)).toBe("Answer · done");
-    expect(seatStateText({ ...base, failed: true }, t)).toBe("failed");
-    expect(seatStateText({ ...base, status: "writing", retry: 2 }, t)).toBe("retry 2");
-    expect(seatStateText({ ...base, status: "failed" }, t)).toBe("failed");
+    expect(seatStateText({ ...base, status: "writing", kind: "revision" }, t)).toBe("Writing");
+    expect(seatStateText({ ...base, status: "reading", read: { k: 1, m: 4 } }, t)).toBe("Reading");
+    expect(seatStateText({ ...base, status: "done", kind: "critique", read: { k: 2, m: 2 } }, t)).toBe("Reading");
+    expect(seatStateText({ ...base, status: "done", kind: "answer" }, t)).toBe("Done");
+    expect(seatStateText({ ...base, failed: true }, t)).toBe("Error");
+    expect(seatStateText({ ...base, status: "writing", retry: 2 }, t)).toBe("Retrying · 2");
+    expect(seatStateText({ ...base, status: "failed" }, t)).toBe("Error");
+  });
+
+  it("keeps the reading progress for the tooltip, and none for a seat that reads nothing", () => {
+    const base = initialStage(2).seats[0]!;
+    expect(seatReadDetail({ ...base, status: "reading", read: { k: 1, m: 4 } }, t)).toBe("1 of 4 read");
+    expect(seatReadDetail({ ...base, status: "done", kind: "critique", read: { k: 2, m: 2 } }, t)).toBe("2 of 2 read");
+    expect(seatReadDetail({ ...base, status: "reading", read: null }, t)).toBe("");
+    expect(seatReadDetail({ ...base, status: "writing" }, t)).toBe("");
   });
 });

@@ -26,6 +26,14 @@
  *   --c-info on --c-info-soft              4.9:1    6.7:1
  *   --c-focus on --c-bg (ring, 3:1)        6.2:1    8.1:1
  *   --c-focus on --c-surface (ring, 3:1)   6.7:1    7.6:1
+ *   --c-text on --c-agent-1-soft           16.7:1   13.0:1
+ *   --c-text on --c-agent-2-soft           16.8:1   12.7:1
+ *   --c-text on --c-agent-3-soft           16.4:1   12.9:1
+ *   --c-text on --c-agent-4-soft           16.8:1   12.3:1
+ *   --c-text on --c-agent-5-soft           16.4:1   13.0:1
+ *   --c-text on --c-agent-6-soft           16.8:1   12.4:1
+ *   --c-text on --table-ground (table edge) 16.8:1   16.2:1
+ *   --c-text-muted on --table-ground       7.1:1    8.0:1
  *   --c-agent-1..6 on --c-surface (3:1)    4.2:1    7.5:1 (lowest of the six)
  *
  * Agent colours carry a glyph next to them. Used as text they would need 4.5:1; on the light
@@ -76,7 +84,31 @@ html[data-theme="light"] {
   --c-agent-5: #c2255c;
   --c-agent-6: #2b8a3e;
 
+  /* v3 (ui-ux-v3 §2.1): agent tint for a card head or a paper, and its edge line. */
+  --c-agent-1-soft: rgba(217, 72, 15, 0.08);
+  --c-agent-1-line: rgba(217, 72, 15, 0.55);
+  --c-agent-2-soft: rgba(12, 133, 153, 0.08);
+  --c-agent-2-line: rgba(12, 133, 153, 0.55);
+  --c-agent-3-soft: rgba(95, 61, 196, 0.08);
+  --c-agent-3-line: rgba(95, 61, 196, 0.55);
+  --c-agent-4-soft: rgba(161, 98, 7, 0.08);
+  --c-agent-4-line: rgba(161, 98, 7, 0.55);
+  --c-agent-5-soft: rgba(194, 37, 92, 0.08);
+  --c-agent-5-line: rgba(194, 37, 92, 0.55);
+  --c-agent-6-soft: rgba(43, 138, 62, 0.08);
+  --c-agent-6-line: rgba(43, 138, 62, 0.55);
+
+  /* v3: the table is a solid-looking glass ellipse. `--table-ground` is its edge, the lowest-contrast point. */
+  --table-surface: radial-gradient(ellipse at 50% 40%, rgba(255, 255, 255, 0.9), rgba(238, 240, 246, 0.55));
+  --table-ground: rgba(238, 240, 246, 0.55);
+  --table-rim: 1px solid rgba(15, 18, 30, 0.1);
+  --table-rim-light: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+
+  /* v3: popovers and menus are opaque, so text behind them never shows through. */
+  --c-popover: #ffffff;
+
   --shadow-1: 0 1px 2px rgba(14, 18, 32, 0.06), 0 1px 1px rgba(14, 18, 32, 0.04);
+  --shadow-card: 0 1px 2px rgba(14, 18, 32, 0.05), 0 6px 18px -8px rgba(14, 18, 32, 0.14);
   --shadow-2: 0 8px 24px -6px rgba(14, 18, 32, 0.12), 0 2px 6px rgba(14, 18, 32, 0.06);
   --shadow-3: 0 24px 64px -12px rgba(14, 18, 32, 0.22);
   --glass-shine: rgba(255, 255, 255, 0.06);
@@ -125,7 +157,28 @@ html[data-theme="dark"] {
   --c-agent-5: #f783ac;
   --c-agent-6: #69db7c;
 
+  --c-agent-1-soft: rgba(255, 143, 90, 0.12);
+  --c-agent-1-line: rgba(255, 143, 90, 0.6);
+  --c-agent-2-soft: rgba(59, 201, 219, 0.12);
+  --c-agent-2-line: rgba(59, 201, 219, 0.6);
+  --c-agent-3-soft: rgba(177, 151, 252, 0.12);
+  --c-agent-3-line: rgba(177, 151, 252, 0.6);
+  --c-agent-4-soft: rgba(252, 196, 25, 0.12);
+  --c-agent-4-line: rgba(252, 196, 25, 0.6);
+  --c-agent-5-soft: rgba(247, 131, 172, 0.12);
+  --c-agent-5-line: rgba(247, 131, 172, 0.6);
+  --c-agent-6-soft: rgba(105, 219, 124, 0.12);
+  --c-agent-6-line: rgba(105, 219, 124, 0.6);
+
+  --table-surface: radial-gradient(ellipse at 50% 40%, rgba(32, 37, 47, 0.85), rgba(18, 21, 28, 0.5));
+  --table-ground: rgba(18, 21, 28, 0.5);
+  --table-rim: 1px solid rgba(255, 255, 255, 0.08);
+  --table-rim-light: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+
+  --c-popover: #12151c;
+
   --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4), 0 1px 1px rgba(0, 0, 0, 0.3);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 22px -10px rgba(0, 0, 0, 0.6);
   --shadow-2: 0 8px 24px -6px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.4);
   --shadow-3: 0 24px 64px -12px rgba(0, 0, 0, 0.6);
   --glass-shine: rgba(255, 255, 255, 0.06);
@@ -153,6 +206,35 @@ html[data-theme="dark"] {
   --fs-xs: 0.75rem;
   --lh-xs: 1rem;
   --fs-mono: 0.8125rem;
+
+  /* v3 type (ui-ux-v3 §2.2): the phase name at the table centre, the live question, the idea card body. */
+  --fs-stage: 1.25rem;
+  --lh-stage: 1.75rem;
+  --fs-question: 1.0625rem;
+  --lh-question: 1.625rem;
+  --fs-card: 0.9375rem;
+  --lh-card: 1.5rem;
+  --fs-card-sm: 0.875rem;
+  --lh-card-sm: 1.375rem;
+
+  /* v3 layout (§2.3). */
+  --topbar-h: 56px;
+  --runbar-h: 56px;
+  --statusbar-h: 48px;
+  --transport-h: 56px;
+  --inspector-w: 440px;
+  --content-max: 1200px;
+  --reading-max: 720px;
+  --card-min-w: 300px;
+  --card-body-lines: 7;
+  --seat-avatar: 48px;
+
+  /* v3: streaming text fades out at its top edge instead of being cut mid-line (§1.2). Same in both themes. */
+  --c-mask-fade: linear-gradient(to bottom, transparent, #000 28px);
+
+  /* v3 motion durations (ui-ux-v3 §2.5). Reduced motion turns both into `--dur-fast`. */
+  --dur-stage: 480ms;
+  --dur-pass: 840ms;
 
   --sp-1: 4px;
   --sp-2: 8px;
@@ -192,6 +274,35 @@ html[data-theme="dark"] {
   --scale-from: 0.97;
 }
 
+/* Phone (360–639 px): the smaller v3 sizes and the shorter bars (§2.2, §2.3). */
+@media (max-width: 639px) {
+  :root {
+    --fs-display: 1.875rem;
+    --lh-display: 2.25rem;
+    --fs-h1: 1.5rem;
+    --lh-h1: 1.875rem;
+    --fs-stage: 1.0625rem;
+    --lh-stage: 1.5rem;
+    --fs-question: 1rem;
+    --lh-question: 1.5rem;
+    --runbar-h: 52px;
+    --statusbar-h: 56px;
+    --card-min-w: 100%;
+    --card-body-lines: 6;
+    --seat-avatar: 40px;
+  }
+}
+
+/*
+ * Seat tints. The shadows read `--seat-color` and `--seat-line` from the element that sets them,
+ * so a seat carries them with the `seat-tone` class. Declared here, not on `:root`, because a
+ * custom property is resolved where it is declared.
+ */
+.seat-tone {
+  --shadow-card-active: 0 0 0 1px var(--seat-line, transparent), 0 10px 28px -10px color-mix(in srgb, var(--seat-color, transparent) 40%, transparent);
+  --shadow-winner: 0 0 0 2px var(--seat-color, transparent), 0 18px 48px -16px color-mix(in srgb, var(--seat-color, transparent) 45%, transparent);
+}
+
 /*
  * Reduced motion: the OS asks for it, or the user picked "Reduce" in Settings (`data-motion`).
  * No offsets and no scaling; opacity still fades, for `--dur-fast`.
@@ -202,6 +313,8 @@ html[data-theme="dark"] {
     --scale-from: 1;
     --dur-base: var(--dur-fast);
     --dur-slow: var(--dur-fast);
+    --dur-stage: var(--dur-fast);
+    --dur-pass: var(--dur-fast);
     --dur-move: 0ms;
   }
 }
@@ -211,5 +324,7 @@ html[data-motion="reduce"] {
   --scale-from: 1;
   --dur-base: var(--dur-fast);
   --dur-slow: var(--dur-fast);
+  --dur-stage: var(--dur-fast);
+  --dur-pass: var(--dur-fast);
   --dur-move: 0ms;
 }

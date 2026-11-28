@@ -273,7 +273,7 @@ export function Composer(props: ComposerProps) {
         </p>
         <Button type="submit" variant="primary" size="lg" aria-keyshortcuts="Control+Enter Meta+Enter">
           {t("cmpStart")}
-          <Kbd>{startShortcutLabel()}</Kbd>
+          <Kbd className="kbd-hint">{startShortcutLabel()}</Kbd>
         </Button>
       </div>
     </form>

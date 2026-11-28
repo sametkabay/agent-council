@@ -1,5 +1,6 @@
 import type { Locale, MessageKey } from "@/i18n";
 import { glyphChar } from "./glyphChars";
+import { statusText } from "@/stage/status";
 import type { Note, SeatState } from "./stage";
 
 export type Translate = (key: MessageKey, vars?: Record<string, string | number>) => string;
@@ -13,23 +14,31 @@ export function seatName(names: readonly string[], seat: number, t: Translate): 
   return given ? given : t("seat", { n: seat + 1 });
 }
 
+/** The seat chip's word (ui-ux-v3 §3.4). The card's kind ("Cevap", "Eleştiri") is shown on the card, not here. */
 export function seatStateText(seat: SeatState, t: Translate): string {
-  if (seat.failed) return t("hallState_failed");
+  if (seat.failed) return statusText("failed", t);
   if (seat.retry !== null && seat.status === "writing") return t("hallState_retry", { n: seat.retry });
-  const kind = t(`hallKind_${seat.kind}` as MessageKey);
   switch (seat.status) {
     case "idle":
-      return t("hallState_idle");
+      return statusText("waiting", t);
     case "writing":
-      return `${kind} · ${t("hallState_writing")}`;
+      return statusText("writing", t);
     case "reading":
-      return t("hallState_reading", { k: seat.read?.k ?? 0, m: seat.read?.m ?? 0 });
+      return statusText("reading", t);
     case "failed":
-      return t("hallState_failed");
+      return statusText("failed", t);
     default:
-      if (seat.kind === "critique" && seat.read) return t("hallState_read", { m: seat.read.m });
-      return `${kind} · ${t("hallState_done")}`;
+      // A finished critique has read the others; until its revision starts it still reads as "Okuyor" (B11).
+      if (seat.kind === "critique" && seat.read) return statusText("reading", t);
+      return statusText("done", t);
   }
+}
+
+/** The reading progress behind a "Okuyor" chip, for its tooltip: "2/2 okudu". Empty when there is none. */
+export function seatReadDetail(seat: SeatState, t: Translate): string {
+  if (!seat.read || seat.read.m === 0) return "";
+  if (seat.status !== "reading" && !(seat.kind === "critique" && seat.status === "done")) return "";
+  return t("status_readProgress", { k: seat.read.k, m: seat.read.m });
 }
 
 export function noteText(note: Note, names: readonly string[], locale: Locale, t: Translate): string {
