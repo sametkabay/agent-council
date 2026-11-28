@@ -1,25 +1,37 @@
 import type { RankedSeat } from "@/core/rank";
 import type { CouncilEvent, EventPhase } from "@/core/types";
+import type { LiveStream } from "./controller";
 
 export interface StripInfo {
   round: number;
   rounds: number;
   phase: EventPhase | "idle" | "done" | "failed";
-  /** `call.started` events so far. */
+  /** Calls so far: `call.started` events in the log, plus live calls the log does not have yet. */
   calls: number;
+  /** Live calls that are still running. Zero for a finished log. */
+  running: number;
   /** Known only for a finished log. */
   totalCalls: number | null;
   /** Why the session stopped, when it did. */
   stopped: string | null;
 }
 
-/** The status line above the hall, from the events applied so far. */
-export function stripInfo(applied: readonly CouncilEvent[], all: readonly CouncilEvent[], open: boolean): StripInfo {
+/**
+ * The status line above the hall, from the events applied so far. A live session also passes its
+ * running streams: a call is counted once, either from the log or from its stream, never both.
+ */
+export function stripInfo(
+  applied: readonly CouncilEvent[],
+  all: readonly CouncilEvent[],
+  open: boolean,
+  streams: readonly LiveStream[] = [],
+): StripInfo {
   let round = 1;
   let rounds = 2;
   let phase: StripInfo["phase"] = "idle";
   let calls = 0;
   let stopped: string | null = null;
+  const logged = new Set<string>();
   for (const event of applied) {
     if (event.round !== null) round = event.round;
     switch (event.type) {
@@ -36,6 +48,7 @@ export function stripInfo(applied: readonly CouncilEvent[], all: readonly Counci
         break;
       case "call.started":
         calls += 1;
+        if (event.call !== null) logged.add(event.call);
         break;
       case "session.completed":
         phase = "done";
@@ -48,8 +61,18 @@ export function stripInfo(applied: readonly CouncilEvent[], all: readonly Counci
         break;
     }
   }
+  // Live calls join the count only while the log lacks them; the phase end writes them to the log.
+  const unlogged = open ? streams.filter((stream) => !logged.has(stream.call)) : [];
   const totalCalls = open ? null : all.reduce((sum, event) => sum + (event.type === "call.started" ? 1 : 0), 0);
-  return { round, rounds, phase, calls, totalCalls, stopped };
+  return {
+    round,
+    rounds,
+    phase,
+    calls: calls + unlogged.length,
+    running: unlogged.filter((stream) => !stream.done).length,
+    totalCalls,
+    stopped,
+  };
 }
 
 /** The latest ranking the log has shown: the final one, else the last round's table. */
