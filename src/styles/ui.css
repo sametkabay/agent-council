@@ -47,6 +47,11 @@ html[data-motion="reduce"] .spin { animation-duration: 2.4s; }
   padding: 0 var(--sp-4);
   border-width: 0 0 1px;
   box-shadow: none;
+  /* Opaque on purpose: content scrolls under the bar and must not show through it (a glass bar let the stage and the
+     inspector tabs bleed into the logo and the History/Settings buttons on a phone). Declared after `.glass`, so it wins. */
+  background: var(--c-surface);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 @media (min-width: 640px) { .topbar { padding-inline: var(--sp-6); } }
