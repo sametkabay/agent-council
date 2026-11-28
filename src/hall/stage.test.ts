@@ -119,7 +119,7 @@ describe("stage reducer", () => {
 
     const none = await session(2, 2);
     const state = reduceAll(none.events);
-    expect(state.referee).toBe("skipped");
+    expect(state.referee).toBe("none");
 
     const hakem: ModelClient = {
       async complete(request) {

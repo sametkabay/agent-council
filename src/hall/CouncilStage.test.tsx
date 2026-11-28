@@ -129,6 +129,16 @@ describe("council stage markup", () => {
     expect(render(initialStage(3), { refereeName: null, refereePending: true, locale: "tr" })).toContain("Hakem seçilmedi");
   });
 
+  it("a session without a referee still says 'No referee' at the end of the replay (AGE-128)", async () => {
+    const events = await log();
+    expect(events.some((e) => e.type === "referee.summary.skipped" && e.data.reason === "no_model")).toBe(true);
+    const end = reduceAll(events);
+    expect(end.referee).toBe("none");
+    expect(render(end)).toContain("No referee");
+    expect(render(end)).not.toContain(">Referee<");
+    expect(render(end, { locale: "tr" })).toContain("Hakem yok");
+  });
+
   it("a referee without a known model reads as the plain role, not 'Hakem · Hakem'", () => {
     const html = render(initialStage(3), { refereeName: null, locale: "tr", state: { ...initialStage(3), referee: "writing" } });
     expect(html).not.toContain("Hakem · Hakem");
