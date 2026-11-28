@@ -86,6 +86,7 @@
   background: var(--c-surface);
 }
 
+.model-row--marked { outline: 2px solid var(--c-accent); outline-offset: -2px; }
 .model-row + .model-row { border-top: 1px solid var(--c-border); }
 .model-row > .prov-badge { grid-area: badge; }
 .model-row__main { grid-area: main; display: grid; gap: var(--sp-1); min-width: 0; justify-items: start; }

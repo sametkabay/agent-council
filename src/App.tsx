@@ -1,6 +1,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { HomeAmbient } from "@/demo/ambient/HomeAmbient";
 import { resolveHomeMode, useAmbientExit } from "@/demo/ambient/homeMode";
+import { testModelTarget } from "@/hall/failedModel";
 import { DEMO_NAMES, DEMO_REFEREE } from "@/hall/demo";
 import { useStage } from "@/hall/useStage";
 import { HistoryDrawer } from "@/history/HistoryDrawer";
@@ -106,12 +107,17 @@ export default function App() {
   const homeMode = resolveHomeMode({ libraryReady: library.ready, modelCount: library.models.length, watching });
   const exit = useAmbientExit(homeMode);
   const [needModel, setNeedModel] = useState(false);
+  /** The Models row a failed result pointed at; it lives as long as that Settings stays open. */
+  const [focusModelId, setFocusModelId] = useState<string | null>(null);
   // The notice belongs to the Settings opened from the ambient "New session"; it goes when that closes.
   const settingsOpen = route.settings !== null;
   const [wasOpen, setWasOpen] = useState(settingsOpen);
   if (wasOpen !== settingsOpen) {
     setWasOpen(settingsOpen);
-    if (!settingsOpen) setNeedModel(false);
+    if (!settingsOpen) {
+      setNeedModel(false);
+      setFocusModelId(null);
+    }
   }
   const focusAfterSettings = useRef(false);
   const t = (key: MessageKey, vars?: Record<string, string | number>) => translate(locale, key, vars);
@@ -418,6 +424,8 @@ export default function App() {
   const seatNames = view === "setup" || !runNames ? draftSeatNames : runNames.seats;
   const refereeName = view === "setup" || !runNames ? draftReferee : runNames.referee;
   const view_ = record ? buildResultView(record.events) : null;
+  // A failed result offers "Test model" for the seat that failed; hidden when that model left the library.
+  const failedTarget = record && view_?.status === "failed" ? testModelTarget(record.config, view_.failedSeat, library.models) : null;
 
   /** "New session" (§3.3): to Models with no model, to the question with one, home from a result or replay. */
   const newSession = () => {
@@ -556,6 +564,14 @@ export default function App() {
                 onNew={() => setView("setup")}
                 onInspect={() => openReplay(record.events, { kind: "history" }, namesFromConfig(record.config), record.config)}
                 onExport={() => exportRecord(record)}
+                {...(failedTarget?.show
+                  ? {
+                      onTestModel: () => {
+                        setFocusModelId(failedTarget.modelId);
+                        openSettings("models");
+                      },
+                    }
+                  : {})}
               />
             </Suspense>
           ) : null}
@@ -627,6 +643,7 @@ export default function App() {
           }}
           onClearSessions={clearSessions}
           onResetAll={resetAll}
+          focusModelId={focusModelId}
           notice={needModel && library.models.length === 0 ? t("settingsNeedModel") : null}
           onCreateSession={() => {
             focusAfterSettings.current = true;

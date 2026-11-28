@@ -84,6 +84,7 @@ export function ModelRow({
   entry,
   keyState,
   testing,
+  marked = false,
   locale,
   t,
   now,
@@ -97,6 +98,8 @@ export function ModelRow({
   entry: ModelEntry;
   keyState: KeyState;
   testing: boolean;
+  /** Marked with a frame: the row a failed session pointed at. */
+  marked?: boolean;
   locale: Locale;
   t: T;
   now: number;
@@ -109,7 +112,7 @@ export function ModelRow({
 }) {
   const host = hostOf(entry);
   return (
-    <li className="model-row" data-model-id={entry.id}>
+    <li className={cx("model-row", marked && "model-row--marked")} data-model-id={entry.id}>
       <ProviderBadge provider={entry.provider} />
       <div className="model-row__main">
         <p className="model-row__title">{entry.label}</p>
@@ -121,7 +124,7 @@ export function ModelRow({
       </div>
       <TestStatus entry={entry} testing={testing} locale={locale} t={t} now={now} />
       <div className="model-row__actions">
-        <IconButton size="sm" label={t("mdlActionTest", { name: entry.label })} icon={<Zap className={testing ? "spin" : undefined} size={18} strokeWidth={1.75} />} aria-disabled={testing || undefined} onClick={() => (testing ? undefined : onTest())} />
+        <IconButton size="sm" data-test-button="" label={t("mdlActionTest", { name: entry.label })} icon={<Zap className={testing ? "spin" : undefined} size={18} strokeWidth={1.75} />} aria-disabled={testing || undefined} onClick={() => (testing ? undefined : onTest())} />
         <IconButton size="sm" label={t("mdlActionEdit", { name: entry.label })} icon={<Pencil size={18} strokeWidth={1.75} />} onClick={onEdit} />
         <IconButton
           size="sm"
