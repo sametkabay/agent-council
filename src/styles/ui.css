@@ -634,7 +634,8 @@ html[data-theme="dark"] .segmented__thumb { background: var(--c-accent-soft); bo
 
 /* At most two (MAX_TOASTS). On a desktop: bottom right, 320 px, beside the composer's centre column
    so its controls stay clear. On a phone: under the top bar. Inside a full-screen dialog (the Settings
-   sheet, where the toasts are portalled) the phone position moves to the bottom, below the tabs. */
+   sheet, where the toasts are portalled) the toasts sit inside the dialog's own bottom-right corner, so
+   they never straddle its edge; on a phone that is the bottom, below the tabs, above the home bar. */
 .toast-region {
   position: fixed;
   right: var(--sp-4);
@@ -647,6 +648,14 @@ html[data-theme="dark"] .segmented__thumb { background: var(--c-accent-soft); bo
   pointer-events: none;
 }
 
+/* A dialog is `position: fixed`, so this is placed against the dialog, not the page. */
+.toast-region--in-dialog {
+  position: absolute;
+  right: var(--sp-4);
+  bottom: var(--sp-4);
+  max-width: calc(100% - 2 * var(--sp-4));
+}
+
 @media (max-width: 639px) {
   .toast-region {
     top: calc(var(--bar-h) + var(--sp-2));
@@ -655,7 +664,7 @@ html[data-theme="dark"] .segmented__thumb { background: var(--c-accent-soft); bo
     left: var(--sp-3);
     width: auto;
   }
-  .toast-region--in-dialog { top: auto; bottom: var(--sp-3); }
+  .toast-region--in-dialog { top: auto; bottom: calc(var(--sp-3) + env(safe-area-inset-bottom)); }
 }
 
 .toast-stack { display: flex; flex-direction: column; gap: var(--sp-2); }
