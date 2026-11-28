@@ -11,18 +11,43 @@ interface ToastItem extends ToastInput {
   returnTo: HTMLElement | null;
 }
 
-const ICONS = { info: Info, success: CircleCheck, danger: CircleAlert } as const;
-
-/** Moves focus out of a toast that is going away: to the control that raised it, else nowhere (the page). */
-function leaveToast(returnTo: HTMLElement | null, from: HTMLElement): void {
-  if (returnTo && returnTo !== document.body && returnTo.isConnected && !returnTo.closest(".toast-region")) returnTo.focus();
-  else from.blur();
+/**
+ * What is left of each toast's time, kept by the provider and not by the views: moving the region
+ * into or out of a dialog remounts every view, and a view-local clock would start over each time.
+ */
+interface Clocks {
+  left: (id: number) => number;
+  set: (id: number, ms: number) => void;
 }
 
-function ToastView({ toast, closeLabel, onDismiss }: { toast: ToastItem; closeLabel: string; onDismiss: (id: number) => void }) {
+const ICONS = { info: Info, success: CircleCheck, danger: CircleAlert } as const;
+
+const FOCUSABLE = "[data-autofocus], button, [href], input, select, textarea, [tabindex]:not([tabindex='-1'])";
+
+/**
+ * Moves focus out of a toast that is going away: to the control that raised it. A control behind an
+ * open modal is inert and cannot take focus (`focus()` fails without a word), so then focus goes
+ * into the modal. With nowhere to go it is released to the page.
+ */
+function leaveToast(returnTo: HTMLElement | null, from: HTMLElement): void {
+  const modal = topOverlay();
+  const usable = returnTo && returnTo !== document.body && returnTo.isConnected && !returnTo.closest(".toast-region");
+  if (usable && (!modal || modal.contains(returnTo))) {
+    returnTo.focus();
+    if (document.activeElement === returnTo) return;
+  }
+  if (modal) {
+    const target = Array.from(modal.querySelectorAll<HTMLElement>(FOCUSABLE)).find((el) => !el.closest(".toast-region"));
+    if (target) {
+      target.focus();
+      if (document.activeElement === target) return;
+    }
+  }
+  from.blur();
+}
+
+function ToastView({ toast, clocks, closeLabel, onDismiss }: { toast: ToastItem; clocks: Clocks; closeLabel: string; onDismiss: (id: number) => void }) {
   const root = useRef<HTMLDivElement>(null);
-  const total = toast.action ? TOAST_ACTION_MS : TOAST_MS;
-  const left = useRef(total);
   const started = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hovered = useRef(false);
@@ -32,13 +57,13 @@ function ToastView({ toast, closeLabel, onDismiss }: { toast: ToastItem; closeLa
     if (timer.current === null) return;
     clearTimeout(timer.current);
     timer.current = null;
-    left.current -= Date.now() - started.current;
-  }, []);
+    clocks.set(toast.id, clocks.left(toast.id) - (Date.now() - started.current));
+  }, [clocks, toast.id]);
   const resume = useCallback(() => {
     if (timer.current !== null) return;
     started.current = Date.now();
-    timer.current = setTimeout(() => onDismiss(toast.id), Math.max(0, left.current));
-  }, [onDismiss, toast.id]);
+    timer.current = setTimeout(() => onDismiss(toast.id), Math.max(0, clocks.left(toast.id)));
+  }, [onDismiss, toast.id, clocks]);
   // The clock stops only while a mouse is over the toast or keyboard focus is in it. Otherwise it runs out.
   const hold = useCallback(() => (hovered.current || focused.current ? pause() : resume()), [pause, resume]);
 
@@ -59,6 +84,7 @@ function ToastView({ toast, closeLabel, onDismiss }: { toast: ToastItem; closeLa
   return (
     <div
       ref={root}
+      data-toast-id={toast.id}
       className={cx("toast", `toast--${toast.tone}`)}
       onPointerEnter={(event: { pointerType: string }) => {
         if (event.pointerType === "touch") return;
@@ -110,19 +136,33 @@ function ToastView({ toast, closeLabel, onDismiss }: { toast: ToastItem; closeLa
 export function ToastProvider({ children, closeLabel }: { children: ReactNode; closeLabel: string }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const next = useRef(1);
+  // The list as last committed by `show` and `dismiss`, so `show` can see what its newcomer pushes out.
+  const current = useRef<ToastItem[]>([]);
+  const left = useRef(new Map<number, number>());
+  const clocks = useMemo<Clocks>(() => ({ left: (id) => left.current.get(id) ?? 0, set: (id, ms) => void (left.current.has(id) && left.current.set(id, ms)) }), []);
 
-  const dismiss = useCallback((id: number) => setToasts((all) => all.filter((toast) => toast.id !== id)), []);
+  const update = useCallback((all: ToastItem[]) => {
+    current.current = all;
+    for (const id of left.current.keys()) if (!all.some((toast) => toast.id === id)) left.current.delete(id);
+    setToasts(all);
+  }, []);
+  const dismiss = useCallback((id: number) => update(current.current.filter((toast) => toast.id !== id)), [update]);
   const show = useCallback((input: ToastInput) => {
     const id = next.current++;
     const tone = input.tone ?? "info";
     const active = document.activeElement;
     const returnTo = active instanceof HTMLElement && active !== document.body && !active.closest(".toast-region") ? active : null;
-    setToasts((all) => {
-      // The same message again replaces the one on screen (its clock starts over) instead of stacking.
-      const rest = all.filter((toast) => !(toast.tone === tone && toast.message === input.message));
-      return [...rest, { ...input, id, tone, returnTo }].slice(-MAX_TOASTS);
-    });
-  }, []);
+    // The same message again replaces the one on screen (its clock starts over) instead of stacking.
+    const rest = current.current.filter((toast) => !(toast.tone === tone && toast.message === input.message));
+    const fresh: ToastItem = { ...input, id, tone, returnTo };
+    left.current.set(id, input.action ? TOAST_ACTION_MS : TOAST_MS);
+    const all = [...rest, fresh].slice(-MAX_TOASTS);
+    // A toast that goes while it holds focus (pushed out, or replaced) must not drop focus on the page.
+    const holder = active instanceof HTMLElement ? active.closest<HTMLElement>("[data-toast-id]") : null;
+    const lost = holder ? current.current.find((toast) => String(toast.id) === holder.dataset.toastId && !all.includes(toast)) : undefined;
+    if (lost && active instanceof HTMLElement) leaveToast(lost.returnTo, active);
+    update(all);
+  }, [update]);
   const value = useMemo(() => show, [show]);
 
   const polite = toasts.filter((toast) => toast.tone !== "danger");
@@ -132,12 +172,12 @@ export function ToastProvider({ children, closeLabel }: { children: ReactNode; c
     <div className={cx("toast-region", modal && "toast-region--in-dialog")}>
       <div role="status" aria-live="polite" className="toast-stack">
         {polite.map((toast) => (
-          <ToastView key={toast.id} toast={toast} closeLabel={closeLabel} onDismiss={dismiss} />
+          <ToastView key={toast.id} toast={toast} clocks={clocks} closeLabel={closeLabel} onDismiss={dismiss} />
         ))}
       </div>
       <div role="alert" className="toast-stack">
         {urgent.map((toast) => (
-          <ToastView key={toast.id} toast={toast} closeLabel={closeLabel} onDismiss={dismiss} />
+          <ToastView key={toast.id} toast={toast} clocks={clocks} closeLabel={closeLabel} onDismiss={dismiss} />
         ))}
       </div>
     </div>

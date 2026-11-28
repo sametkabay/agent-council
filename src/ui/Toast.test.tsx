@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { createPortal } from "react-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ToastProvider } from "./Toast.tsx";
-import { TOAST_ACTION_MS, TOAST_MS, useToast, type ToastInput } from "./toastContext.ts";
+import { popOverlay, pushOverlay, TOAST_ACTION_MS, TOAST_MS, useToast, type ToastInput } from "./toastContext.ts";
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
@@ -211,6 +212,119 @@ describe("Toast", () => {
     expect(screen.queryByText("calm", { selector: ".toast__message" })).toBeNull();
     expect(screen.getByRole("alert").textContent).toContain("boom");
     expect(screen.getByRole("status").textContent).toContain("later");
+  });
+
+  describe("with a modal dialog", () => {
+    /** An open modal as `Modal` registers it: the toast region moves into it. */
+    const openModal = () => {
+      const dialog = document.createElement("dialog");
+      const inside = document.createElement("button");
+      inside.textContent = "In the dialog";
+      dialog.setAttribute("open", "");
+      dialog.append(inside);
+      document.body.append(dialog);
+      act(() => pushOverlay(dialog));
+      return { dialog, inside, close: () => act(() => popOverlay(dialog)) };
+    };
+    afterEach(() =>
+      document.querySelectorAll("dialog").forEach((el) => {
+        popOverlay(el);
+        el.remove();
+      }),
+    );
+
+    it("moving into and out of a dialog keeps the time that was left", () => {
+      setup({ message: "Carried" });
+      fire();
+      act(() => vi.advanceTimersByTime(3000));
+      const modal = openModal();
+      expect(modal.dialog.querySelector(".toast")).not.toBeNull();
+      act(() => vi.advanceTimersByTime(1500));
+      modal.close();
+      expect(document.querySelector("dialog .toast")).toBeNull();
+      expect(screen.queryByText("Carried")).not.toBeNull();
+      // 3000 + 1500 spent: 500 ms left, not a fresh 5000.
+      act(() => vi.advanceTimersByTime(400));
+      expect(screen.queryByText("Carried")).not.toBeNull();
+      act(() => vi.advanceTimersByTime(200));
+      expect(screen.queryByText("Carried")).toBeNull();
+    });
+
+    it("the clock keeps running while the toast is inside the dialog", () => {
+      setup({ message: "Held" });
+      fire();
+      act(() => vi.advanceTimersByTime(2000));
+      const modal = openModal();
+      act(() => vi.advanceTimersByTime(2900));
+      expect(screen.queryByText("Held")).not.toBeNull();
+      act(() => vi.advanceTimersByTime(200));
+      expect(screen.queryByText("Held")).toBeNull();
+      modal.close();
+    });
+
+    it("closing a focused toast whose raiser is behind the modal returns focus into the modal", () => {
+      setup({ message: "Behind" });
+      const raiser = screen.getByRole("button", { name: "Show" });
+      raiser.focus();
+      fire();
+      const modal = openModal();
+      const close = screen.getByRole("button", { name: "Dismiss" });
+      close.focus();
+      fireEvent.click(close);
+      expect(screen.queryByText("Behind")).toBeNull();
+      expect(document.activeElement).toBe(modal.inside);
+      modal.close();
+    });
+
+    it("a raiser inside the modal that refuses focus still leaves focus in the modal", () => {
+      const modal = openModal();
+      render(
+        <ToastProvider closeLabel="Dismiss">
+          {createPortal(<Caller input={{ message: "Refused" }} label="Raise" />, modal.dialog)}
+        </ToastProvider>,
+      );
+      const raiser = screen.getByRole("button", { name: "Raise" });
+      raiser.focus();
+      fireEvent.click(raiser);
+      const close = screen.getByRole("button", { name: "Dismiss" });
+      close.focus();
+      raiser.focus = () => {};
+      fireEvent.click(close);
+      expect(screen.queryByText("Refused")).toBeNull();
+      expect(document.activeElement).toBe(modal.inside);
+      modal.close();
+    });
+  });
+
+  it("a toast pushed out by newer ones while it has focus hands focus back to its raiser", () => {
+    render(
+      <ToastProvider closeLabel="Dismiss">
+        <Caller input={{ message: "a" }} label="a" />
+        <Caller input={{ message: "b" }} label="b" />
+        <Caller input={{ message: "c" }} label="c" />
+      </ToastProvider>,
+    );
+    const a = screen.getByRole("button", { name: "a" });
+    a.focus();
+    fireEvent.click(a);
+    fireEvent.click(screen.getByRole("button", { name: "b" }));
+    const [oldest] = Array.from(document.querySelectorAll<HTMLButtonElement>(".toast__close"));
+    oldest!.focus();
+    expect(document.activeElement).toBe(oldest);
+    fireEvent.click(screen.getByRole("button", { name: "c" }));
+    expect(screen.queryByText("a", { selector: ".toast__message" })).toBeNull();
+    expect(document.activeElement).toBe(a);
+  });
+
+  it("the same message replacing a toast that has focus hands focus back to its raiser", () => {
+    setup({ message: "Again" });
+    const raiser = screen.getByRole("button", { name: "Show" });
+    raiser.focus();
+    fire();
+    screen.getByRole("button", { name: "Dismiss" }).focus();
+    fire();
+    expect(document.querySelectorAll(".toast").length).toBe(1);
+    expect(document.activeElement).toBe(raiser);
   });
 
   it("useToast outside a provider says what is missing", () => {
