@@ -5,7 +5,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Button } from "./Button.tsx";
 import { Popover } from "./Popover.tsx";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 function Harness() {
   const [open, setOpen] = useState(false);
@@ -50,6 +53,46 @@ describe("Popover", () => {
     expect(document.activeElement).toBe(trigger());
   });
 
+  it("Tab from the last element and Shift+Tab from the panel close it and give the focus back to the trigger", () => {
+    render(<Harness />);
+    fireEvent.click(trigger());
+    const inside = screen.getByRole("button", { name: "Inside" });
+    // Tab inside the panel is the browser's: nothing closes while the focus can still move on.
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Tab" });
+    expect(screen.queryByRole("dialog")).not.toBeNull();
+    inside.focus();
+    fireEvent.keyDown(inside, { key: "Tab" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(trigger());
+
+    fireEvent.click(trigger());
+    expect(document.activeElement).toBe(screen.getByRole("dialog"));
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Tab", shiftKey: true });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(trigger());
+  });
+
+  it("takes the focus only once the panel is placed and visible, on the element marked for it", () => {
+    const seen: string[] = [];
+    const original = HTMLElement.prototype.focus;
+    vi.spyOn(HTMLElement.prototype, "focus").mockImplementation(function (this: HTMLElement, options) {
+      seen.push(`${this.getAttribute("aria-label")}:${this.closest<HTMLElement>(".floating")?.style.visibility}`);
+      original.call(this, options);
+    });
+    function Marked() {
+      const [open, setOpen] = useState(false);
+      return (
+        <Popover open={open} onOpenChange={setOpen} label="Marked" trigger={<Button>Go</Button>}>
+          <input aria-label="Field" data-autofocus="" />
+        </Popover>
+      );
+    }
+    render(<Marked />);
+    fireEvent.click(screen.getByRole("button", { name: "Go" }));
+    expect(document.activeElement).toBe(screen.getByLabelText("Field"));
+    expect(seen).toEqual(["Field:visible"]);
+  });
+
   it("a press outside closes it without moving focus", () => {
     render(<Harness />);
     fireEvent.click(trigger());
@@ -78,6 +121,7 @@ describe("Popover", () => {
     top = 60;
     fireEvent.scroll(document);
     expect(screen.queryByRole("dialog")).toBeNull();
+    // The resize check below needs the real rectangles; `afterEach` restores the spy for the tests after this one.
     rect.mockRestore();
     fireEvent.click(trigger());
     fireEvent(window, new Event("resize"));

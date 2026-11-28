@@ -7,6 +7,7 @@ import { Listbox, type ListboxOption } from "./Listbox.tsx";
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 const options: ListboxOption[] = [
@@ -49,7 +50,21 @@ describe("Listbox", () => {
     top = 120;
     fireEvent.scroll(window);
     expect(trigger().getAttribute("aria-expanded")).toBe("false");
-    rect.mockRestore();
+    expect(rect).toHaveBeenCalled();
+  });
+
+  it("a press gives the trigger the focus (Safari does not), and the list is drawn outside the form", () => {
+    render(
+      <form className="glass">
+        <Harness />
+      </form>,
+    );
+    expect(document.activeElement).not.toBe(trigger());
+    fireEvent.click(trigger());
+    expect(document.activeElement).toBe(trigger());
+    // A glass surface (`backdrop-filter`) would be the containing block of a fixed panel inside it.
+    const panel = screen.getByRole("listbox", { name: "Model" }).closest(".floating");
+    expect(panel?.parentElement).toBe(document.body);
   });
 
   it("shows the placeholder, then the chosen label", () => {

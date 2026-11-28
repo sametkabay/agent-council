@@ -479,6 +479,10 @@ html[data-motion="reduce"] .topbar__new[data-halo="true"] { animation: none; }
 
 @media (min-width: 640px) { .home-ready { padding-inline: var(--sp-6); } }
 
+/* The slot of the stage (StageSlot.tsx): it holds its height while the stage replaces its skeleton.
+   `flow-root` keeps the stage's bottom margin inside it, so the slot's height does not change when
+   the minimum height is set or lifted. */
+.stage-slot { display: flow-root; }
 .home-ready .cs { margin: 0 0 var(--sp-4); }
 .home-ready .composer { margin: 0 0 var(--sp-4); }
 .home-ready .panel { max-width: none; }

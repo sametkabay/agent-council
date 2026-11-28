@@ -1,11 +1,19 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { createPortal } from "react-dom";
 import { cx } from "./cx.ts";
 import { placePanel, type Placed, type Placement } from "./placement.ts";
+import { topOverlay } from "./toastContext.ts";
 
 /**
  * A panel fixed next to an anchor. It dismisses on a press outside, on resize and when the page
  * scrolls behind it, that is when a scroll moved the anchor away from the panel. `Esc` inside it
- * dismisses too. Shared by `Popover` and `Listbox`.
+ * dismisses too. Shared by `Popover`, `Listbox` and `Combobox`.
+ *
+ * The panel is rendered at the end of `<body>`, or inside the modal that is open. Where it was
+ * declared it would sit inside the `backdrop-filter` of a glass surface, and a `backdrop-filter`
+ * makes `position: fixed` descendants relative to that surface in WebKit: the panel then scrolled
+ * with the page and sat away from its anchor, and the first press at the end of the page closed
+ * it (AGE-96).
  */
 export function FloatingPanel({
   anchorRef,
@@ -13,6 +21,8 @@ export function FloatingPanel({
   placement = "bottom-start",
   matchWidth,
   onDismiss,
+  onPlaced,
+  onPanelKeyDown,
   className,
   panelRef: givenRef,
   children,
@@ -24,6 +34,10 @@ export function FloatingPanel({
   /** At least as wide as the anchor (a select list). */
   matchWidth?: boolean;
   onDismiss: (reason: "outside" | "escape") => void;
+  /** Called once the panel has its place and is visible, the first moment it can take focus. */
+  onPlaced?: () => void;
+  /** Keys other than `Esc`, which the panel handles itself. */
+  onPanelKeyDown?: (event: KeyboardEvent) => void;
   className?: string;
   panelRef?: RefObject<HTMLDivElement | null>;
   children: ReactNode;
@@ -55,6 +69,17 @@ export function FloatingPanel({
       minWidth,
     });
   }, [open, anchorRef, panelRef, placement, matchWidth]);
+
+  const placedRef = useRef(onPlaced);
+  useLayoutEffect(() => {
+    placedRef.current = onPlaced;
+  });
+  const isPlaced = placed !== null;
+  // The panel is `visibility: hidden` until it is placed, and a hidden element takes no focus.
+  // This runs in the commit that makes it visible.
+  useLayoutEffect(() => {
+    if (open && isPlaced) placedRef.current?.();
+  }, [open, isPlaced]);
 
   useLayoutEffect(() => {
     if (!open) return;
@@ -88,13 +113,16 @@ export function FloatingPanel({
   if (!open) return null;
 
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key !== "Escape") return;
+    if (event.key !== "Escape") {
+      onPanelKeyDown?.(event);
+      return;
+    }
     event.preventDefault();
     event.stopPropagation();
     onDismiss("escape");
   };
 
-  return (
+  return createPortal(
     <div
       ref={panelRef}
       className={cx("floating", className)}
@@ -110,6 +138,7 @@ export function FloatingPanel({
       {...aria}
     >
       {children}
-    </div>
+    </div>,
+    topOverlay() ?? globalThis.document.body,
   );
 }

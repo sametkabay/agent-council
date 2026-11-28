@@ -1,8 +1,9 @@
-import { Suspense, type ComponentProps } from "react";
+import type { ComponentProps } from "react";
 import { HallSkeleton } from "@/hall/HallSkeleton";
 import { LazyCouncilHall } from "@/hall/lazyScreens";
 import type { UseStage } from "@/hall/useStage";
 import { Composer } from "./Composer";
+import { StageSlot } from "./StageSlot";
 
 interface HomeReadyProps {
   stage: UseStage;
@@ -22,9 +23,9 @@ export function HomeReady(props: HomeReadyProps) {
   const { stage } = props;
   return (
     <div className="home-ready" data-entering={props.entering ? "true" : undefined}>
-      <Suspense fallback={<HallSkeleton count={stage.view.state.count} />}>
+      <StageSlot fallback={<HallSkeleton count={stage.view.state.count} />}>
         <LazyCouncilHall stage={stage} locale={props.composer.locale} seatNames={props.seatNames} refereeName={props.refereeName} refereePending={props.refereePending} />
-      </Suspense>
+      </StageSlot>
       <Composer {...props.composer} />
     </div>
   );
