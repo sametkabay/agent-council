@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Button } from "./Button.tsx";
 import { Popover } from "./Popover.tsx";
 
@@ -66,12 +66,19 @@ describe("Popover", () => {
   });
 
   it("closes when the page scrolls behind it or the window resizes, but not when its own content scrolls", () => {
+    let top = 100;
+    const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(() => new DOMRect(0, top, 80, 32));
     render(<Harness />);
     fireEvent.click(trigger());
     fireEvent.scroll(screen.getByRole("dialog"));
     expect(screen.queryByRole("dialog")).not.toBeNull();
+    // AGE-94: a scroll event that leaves the trigger where it was (a late event, scroll anchoring) keeps it open.
+    fireEvent.scroll(document);
+    expect(screen.queryByRole("dialog")).not.toBeNull();
+    top = 60;
     fireEvent.scroll(document);
     expect(screen.queryByRole("dialog")).toBeNull();
+    rect.mockRestore();
     fireEvent.click(trigger());
     fireEvent(window, new Event("resize"));
     expect(screen.queryByRole("dialog")).toBeNull();

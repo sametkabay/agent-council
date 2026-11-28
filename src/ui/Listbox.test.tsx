@@ -38,6 +38,20 @@ const active = () => trigger().getAttribute("aria-activedescendant");
 const label = (id: string | null) => document.getElementById(id ?? "")?.textContent;
 
 describe("Listbox", () => {
+  it("stays open when a scroll event arrives after the press but the trigger did not move (AGE-94)", () => {
+    let top = 200;
+    const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(() => new DOMRect(0, top, 160, 32));
+    render(<Harness />);
+    fireEvent.click(trigger());
+    fireEvent.scroll(window);
+    expect(trigger().getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("listbox", { name: "Model" })).toBeTruthy();
+    top = 120;
+    fireEvent.scroll(window);
+    expect(trigger().getAttribute("aria-expanded")).toBe("false");
+    rect.mockRestore();
+  });
+
   it("shows the placeholder, then the chosen label", () => {
     render(<Harness />);
     expect(trigger().textContent).toBe("Pick one");
