@@ -25,7 +25,7 @@ interface ReplayToolbarProps {
   menu?: ReactNode;
 }
 
-/** `role="toolbar"`: start, step, play, step, end, speed and the `seq n / total` position. */
+/** `role="toolbar"`: start, step, play, step, end, speed and the `Step n / total` position (steps, not event seq). */
 export function ReplayToolbar({ snapshot, controller, strip, t, narrow, menu }: ReplayToolbarProps): ReactElement {
   const { cursor, playing, speed, atLive, live, behind, position, total } = snapshot;
   const atEndOfReplay = !live && position >= total && total > 0;
@@ -33,7 +33,8 @@ export function ReplayToolbar({ snapshot, controller, strip, t, narrow, menu }: 
   const playLabel = playing ? t("rp_pause") : atEndOfReplay ? t("rp_restart") : t("rp_play");
   const endLabel = live && !atLive ? t("rp_backToLive") : live ? t("rp_backToLive") : t("rp_end");
   const text = (label: string) => (narrow ? <span className="ins-sr">{label}</span> : <span className="rp-label">{label}</span>);
-  const positionText = live && atLive ? t("rp_positionLive", { n: cursor.seq, total }) : t("rp_position", { n: cursor.seq, total });
+  // Same unit as `total` and the progress bar: applied steps out of steps. The event `seq` is not shown here.
+  const positionText = live && atLive ? t("rp_positionLive", { n: position, total }) : t("rp_position", { n: position, total });
   const progress = total === 0 ? 0 : Math.round((position / total) * 100);
   return (
     <div className="rp-toolbar" role="toolbar" aria-label={t("rp_toolbar")} data-narrow={narrow}>

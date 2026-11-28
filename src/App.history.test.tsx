@@ -99,12 +99,12 @@ describe("History drawer in the app", () => {
     expect(await screen.findByRole("button", { name: "Inspector" })).toBeTruthy();
   });
 
-  it("Replay opens a saved session in the replay at seq 0", async () => {
+  it("Replay opens a saved session in the replay at step 0", async () => {
     await openHistory();
     const group = within(drawer()).getByRole("group", { name: "Which database for the cache?" });
     fireEvent.click(within(group).getByRole("button", { name: "Replay" }));
     await waitFor(() => expect(screenName()).toBe("replay"));
-    await waitFor(() => expect(document.querySelector(".rp-position")?.textContent).toContain("seq 0 /"));
+    await waitFor(() => expect(document.querySelector(".rp-position")?.textContent).toContain("Step 0 /"));
     expect(drawer().open).toBe(false);
   });
 
