@@ -109,6 +109,10 @@ fieldset {
 
 button:disabled { opacity: 0.45; cursor: not-allowed; }
 
+/* The storage banner under the top bar (ui-ux-v2 §8.4): the same inset as the page content. */
+.storage-notice { padding: var(--sp-3) var(--sp-4) 0; }
+@media (min-width: 640px) { .storage-notice { padding-inline: var(--sp-6); } }
+
 .notice {
   border-left: 0.3rem solid var(--c-danger);
   padding: 0.5rem 0.8rem;

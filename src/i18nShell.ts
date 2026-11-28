@@ -29,6 +29,8 @@ export const shellEn = {
   motionReduce: "Reduce",
   genShortcuts: "Keyboard shortcuts",
   genShortcutsHelp: "Single-key shortcuts. Shortcuts with Ctrl or ⌘ always work.",
+
+  storageUnavailable: "This browser does not allow local storage. Models and history are lost when this tab closes.",
 } as const;
 
 export const shellTr: Record<keyof typeof shellEn, string> = {
@@ -58,4 +60,6 @@ export const shellTr: Record<keyof typeof shellEn, string> = {
   motionReduce: "Azalt",
   genShortcuts: "Klavye kısayolları",
   genShortcutsHelp: "Tek tuşlu kısayollar. Ctrl veya ⌘ ile olanlar her zaman çalışır.",
+
+  storageUnavailable: "Bu tarayıcı yerel kayda izin vermiyor. Modeller ve geçmiş bu sekme kapanınca kaybolur.",
 };
