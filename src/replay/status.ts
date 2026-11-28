@@ -6,7 +6,7 @@ export interface StripInfo {
   round: number;
   rounds: number;
   phase: EventPhase | "idle" | "done" | "failed";
-  /** Calls so far: `call.started` events in the log, plus live calls the log does not have yet. */
+  /** Distinct calls so far (a retry is the same call): those started in the log, plus live calls the log does not have yet. */
   calls: number;
   /** Live calls that are still running. Zero for a finished log. */
   running: number;
@@ -14,6 +14,18 @@ export interface StripInfo {
   totalCalls: number | null;
   /** Why the session stopped, when it did. */
   stopped: string | null;
+}
+
+/** Distinct calls that started: retries of one call id count once; an event without a call id counts as one. */
+function countCalls(events: readonly CouncilEvent[]): number {
+  const seen = new Set<string>();
+  let anonymous = 0;
+  for (const event of events) {
+    if (event.type !== "call.started") continue;
+    if (event.call === null) anonymous += 1;
+    else seen.add(event.call);
+  }
+  return seen.size + anonymous;
 }
 
 /**
@@ -47,8 +59,12 @@ export function stripInfo(
         phase = "referee";
         break;
       case "call.started":
-        calls += 1;
-        if (event.call !== null) logged.add(event.call);
+        // A retry writes a second `call.started` for the same call id; it is one call, as the inspector lists it.
+        if (event.call === null) calls += 1;
+        else if (!logged.has(event.call)) {
+          logged.add(event.call);
+          calls += 1;
+        }
         break;
       case "session.completed":
         phase = "done";
@@ -63,7 +79,7 @@ export function stripInfo(
   }
   // Live calls join the count only while the log lacks them; the phase end writes them to the log.
   const unlogged = open ? streams.filter((stream) => !logged.has(stream.call)) : [];
-  const totalCalls = open ? null : all.reduce((sum, event) => sum + (event.type === "call.started" ? 1 : 0), 0);
+  const totalCalls = open ? null : countCalls(all);
   return {
     round,
     rounds,
