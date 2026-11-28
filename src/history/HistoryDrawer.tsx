@@ -115,7 +115,16 @@ export function HistoryDrawer(props: HistoryDrawerProps) {
 
         {items === null ? <div className="hd__loading" aria-busy="true" /> : null}
         {items !== null && all.length === 0 ? (
-          <EmptyState icon={<History size={24} strokeWidth={1.75} />} title={t("hsEmpty")} description={t("hsEmptyHelp")} />
+          <EmptyState
+            icon={<History size={24} strokeWidth={1.75} />}
+            title={t("hsEmpty")}
+            description={t("hsEmptyHelp")}
+            action={
+              <Button size="sm" icon={<Play size={16} strokeWidth={1.75} />} onClick={props.onSample}>
+                {t("hsEmptySample")}
+              </Button>
+            }
+          />
         ) : null}
         {all.length > 0 && shown.length === 0 ? <p className="hd__none">{t("hsNoMatch", { query: query.trim() })}</p> : null}
 
