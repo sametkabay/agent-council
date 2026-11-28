@@ -26,6 +26,11 @@ export function describeImport(summary: ImportSummary, t: T): string {
   return parts.join(", ");
 }
 
+/** What an export did, in a sentence: "1 model exported", "3 models exported". */
+export function describeExport(count: number, t: T): string {
+  return t(count === 1 ? "mdlExportedOne" : "mdlExported", { n: count });
+}
+
 /** Reads a chosen file and imports it. A file past the size cap is refused without being read. */
 export async function importModelsFile(library: ModelLibrary, file: File): Promise<ImportSummary> {
   if (file.size > MODELS_IO_LIMITS.maxFileBytes) return { ok: false, code: "tooLarge" };

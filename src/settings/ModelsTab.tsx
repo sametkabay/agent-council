@@ -16,7 +16,7 @@ import { ModelForm, type SaveOutcome } from "./ModelForm.tsx";
 import { ModelRow } from "./ModelRow.tsx";
 import { ProviderGrid } from "./ProviderGrid.tsx";
 import { providerName } from "./providerName.ts";
-import { describeImport, downloadModelsFile, importModelsFile } from "./transfer.ts";
+import { describeExport, describeImport, downloadModelsFile, importModelsFile } from "./transfer.ts";
 import type { ModelLibrary } from "./useModelLibrary.ts";
 
 type T = (key: MessageKey, vars?: Record<string, string | number>) => string;
@@ -261,7 +261,7 @@ export function ModelsTab({
             onClick={() => {
               if (models.length === 0) return;
               downloadModelsFile(library);
-              toast({ tone: "success", message: t("mdlExported", { n: models.length }) });
+              toast({ tone: "success", message: describeExport(models.length, t) });
             }}
           >
             {t("mdlExport")}

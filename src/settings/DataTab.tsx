@@ -8,7 +8,7 @@ import { Button } from "@/ui/Button.tsx";
 import { useToast } from "@/ui/toastContext.ts";
 import type { Confirm } from "@/ui/useConfirm.tsx";
 import { FilePicker } from "./FilePicker.tsx";
-import { describeImport, downloadModelsFile, importModelsFile } from "./transfer.ts";
+import { describeExport, describeImport, downloadModelsFile, importModelsFile } from "./transfer.ts";
 import type { ModelLibrary } from "./useModelLibrary.ts";
 
 type T = (key: MessageKey, vars?: Record<string, string | number>) => string;
@@ -94,7 +94,7 @@ export function DataTab({
           onClick={() => {
             if (library.models.length === 0) return;
             downloadModelsFile(library);
-            toast({ tone: "success", message: t("mdlExported", { n: library.models.length }) });
+            toast({ tone: "success", message: describeExport(library.models.length, t) });
           }}
         >
           {t("mdlExport")}

@@ -569,7 +569,7 @@ describe("Data tab", () => {
     await addPreset("OpenAI", "gpt-x", KEY);
     click(inSettings().getByRole("tab", { name: "Data" }));
     click(inSettings().getByRole("button", { name: "Export" }));
-    expect(await screen.findByText("1 models exported. The file holds no keys.")).toBeTruthy();
+    expect(await screen.findByText("1 model exported. The file holds no keys.")).toBeTruthy();
     expect(blobs).toHaveLength(1);
     const text = await blobs[0]!.text();
     expect(text).toContain('"model": "gpt-x"');

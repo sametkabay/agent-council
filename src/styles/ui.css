@@ -697,6 +697,21 @@ html[data-theme="dark"] .segmented__thumb { background: var(--c-accent-soft); bo
 .toast--info .toast__icon { color: var(--c-info); }
 .toast__message { flex: 1; margin: 0; font-size: var(--fs-sm); line-height: var(--lh-sm); }
 
+/* With an action the text would get what is left beside the action and the close button: a 320 px
+   toast leaves it ~130 px, five lines for "Model added: gpt-x". So the action goes under the text, in
+   the text's column, and the text runs the full width between the icon and the close button. */
+.toast--with-action {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: var(--sp-3);
+  row-gap: var(--sp-1);
+}
+.toast--with-action .toast__message { padding-block: calc((var(--ctl-sm) - var(--lh-sm)) / 2); }
+.toast--with-action .toast__action { grid-column: 2; grid-row: 2; justify-self: start; margin-inline-start: calc(-1 * var(--sp-2)); }
+.toast--with-action .toast__close { grid-column: 3; grid-row: 1; }
+.toast--with-action .toast__icon { grid-column: 1; grid-row: 1; margin-top: calc((var(--ctl-sm) - 18px) / 2); }
+
 .toast__action,
 .toast__close {
   flex: none;

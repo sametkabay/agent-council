@@ -276,6 +276,74 @@ describe("Toast", () => {
       modal.close();
     });
 
+    /** A modal whose controls are given in order; each is a button with the extras the case needs. */
+    const modalWith = (controls: Array<{ label: string; setup?: (el: HTMLButtonElement) => void }>) => {
+      const modal = openModal();
+      modal.inside.remove();
+      const buttons = controls.map(({ label, setup }) => {
+        const el = document.createElement("button");
+        el.textContent = label;
+        setup?.(el);
+        modal.dialog.append(el);
+        return el;
+      });
+      return { ...modal, buttons };
+    };
+    /** Raises a toast from a control that is behind the modal, then closes it with focus in the toast. */
+    const closeFocusedToastBehind = () => {
+      setup({ message: "Gone" });
+      const raiser = screen.getByRole("button", { name: "Show" });
+      raiser.focus();
+      fire();
+    };
+    const closeFocused = () => {
+      const close = screen.getByRole("button", { name: "Dismiss" });
+      close.focus();
+      fireEvent.click(close);
+    };
+
+    it("with the raiser behind the modal, focus skips a disabled and a hidden control for the first that takes it", () => {
+      const modal = modalWith([
+        { label: "Off", setup: (el) => (el.disabled = true) },
+        { label: "Hidden", setup: (el) => (el.hidden = true) },
+        { label: "Aria hidden", setup: (el) => el.setAttribute("aria-hidden", "true") },
+        { label: "Usable" },
+        { label: "Later" },
+      ]);
+      closeFocusedToastBehind();
+      closeFocused();
+      expect(screen.queryByText("Gone")).toBeNull();
+      expect(document.activeElement).toBe(modal.buttons[3]);
+      modal.close();
+    });
+
+    it("the modal's [data-autofocus] control comes before the other candidates", () => {
+      const modal = modalWith([{ label: "First" }, { label: "Preferred", setup: (el) => el.setAttribute("data-autofocus", "") }]);
+      closeFocusedToastBehind();
+      closeFocused();
+      expect(document.activeElement).toBe(modal.buttons[1]);
+      modal.close();
+    });
+
+    it("a candidate that refuses focus is passed over: the next one that takes it gets focus", () => {
+      const refuse = (el: HTMLButtonElement) => (el.focus = () => {});
+      const modal = modalWith([{ label: "Refuses", setup: refuse }, { label: "Takes it" }]);
+      closeFocusedToastBehind();
+      closeFocused();
+      expect(document.activeElement).toBe(modal.buttons[1]);
+      modal.close();
+    });
+
+    it("when no candidate takes focus, it is released and does not stay in the closed toast", () => {
+      const refuse = (el: HTMLButtonElement) => (el.focus = () => {});
+      const modal = modalWith([{ label: "A", setup: refuse }, { label: "B", setup: refuse }]);
+      closeFocusedToastBehind();
+      closeFocused();
+      expect(screen.queryByText("Gone")).toBeNull();
+      expect(document.activeElement).toBe(document.body);
+      modal.close();
+    });
+
     it("a raiser inside the modal that refuses focus still leaves focus in the modal", () => {
       const modal = openModal();
       render(
@@ -314,6 +382,27 @@ describe("Toast", () => {
     fireEvent.click(screen.getByRole("button", { name: "c" }));
     expect(screen.queryByText("a", { selector: ".toast__message" })).toBeNull();
     expect(document.activeElement).toBe(a);
+  });
+
+  it("a toast raised while focus is in another toast inherits that toast's raiser", () => {
+    render(
+      <ToastProvider closeLabel="Dismiss">
+        <Caller input={{ message: "first" }} label="one" />
+        <Caller input={{ message: "second" }} label="two" />
+      </ToastProvider>,
+    );
+    const raiser = screen.getByRole("button", { name: "one" });
+    raiser.focus();
+    fireEvent.click(raiser);
+    // Focus is in the first toast when the second is raised (as when its own Undo raises the next).
+    const [firstClose] = Array.from(document.querySelectorAll<HTMLButtonElement>(".toast__close"));
+    firstClose!.focus();
+    fireEvent.click(screen.getByRole("button", { name: "two" }));
+    const [, secondClose] = Array.from(document.querySelectorAll<HTMLButtonElement>(".toast__close"));
+    secondClose!.focus();
+    fireEvent.click(secondClose!);
+    expect(screen.queryByText("second")).toBeNull();
+    expect(document.activeElement).toBe(raiser);
   });
 
   it("the same message replacing a toast that has focus hands focus back to its raiser", () => {

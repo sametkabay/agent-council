@@ -24,23 +24,34 @@ const ICONS = { info: Info, success: CircleCheck, danger: CircleAlert } as const
 
 const FOCUSABLE = "[data-autofocus], button, [href], input, select, textarea, [tabindex]:not([tabindex='-1'])";
 
+/** `focus()` fails without a word on an inert or hidden element, so the only proof is where focus ended up. */
+function takeFocus(el: HTMLElement): boolean {
+  el.focus();
+  return document.activeElement === el;
+}
+
+/** A candidate worth a try: not in the toasts, not disabled, not hidden or inert. */
+function canTry(el: HTMLElement): boolean {
+  return !el.closest(".toast-region") && !el.matches(":disabled") && !el.closest("[hidden], [inert], [aria-hidden='true']");
+}
+
 /**
  * Moves focus out of a toast that is going away: to the control that raised it. A control behind an
- * open modal is inert and cannot take focus (`focus()` fails without a word), so then focus goes
- * into the modal. With nowhere to go it is released to the page.
+ * open modal is inert and cannot take focus, so then focus goes into the modal: to its
+ * `[data-autofocus]` control first, then to the first control that really takes it. Only when none
+ * does is focus released to the page.
  */
 function leaveToast(returnTo: HTMLElement | null, from: HTMLElement): void {
   const modal = topOverlay();
   const usable = returnTo && returnTo !== document.body && returnTo.isConnected && !returnTo.closest(".toast-region");
   if (usable && (!modal || modal.contains(returnTo))) {
-    returnTo.focus();
-    if (document.activeElement === returnTo) return;
+    if (takeFocus(returnTo)) return;
   }
   if (modal) {
-    const target = Array.from(modal.querySelectorAll<HTMLElement>(FOCUSABLE)).find((el) => !el.closest(".toast-region"));
-    if (target) {
-      target.focus();
-      if (document.activeElement === target) return;
+    const candidates = Array.from(modal.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(canTry);
+    const preferred = candidates.filter((el) => el.hasAttribute("data-autofocus"));
+    for (const el of [...preferred, ...candidates.filter((other) => !preferred.includes(other))]) {
+      if (takeFocus(el)) return;
     }
   }
   from.blur();
@@ -85,7 +96,7 @@ function ToastView({ toast, clocks, closeLabel, onDismiss }: { toast: ToastItem;
     <div
       ref={root}
       data-toast-id={toast.id}
-      className={cx("toast", `toast--${toast.tone}`)}
+      className={cx("toast", `toast--${toast.tone}`, toast.action !== undefined && "toast--with-action")}
       onPointerEnter={(event: { pointerType: string }) => {
         if (event.pointerType === "touch") return;
         hovered.current = true;
@@ -151,15 +162,20 @@ export function ToastProvider({ children, closeLabel }: { children: ReactNode; c
     const id = next.current++;
     const tone = input.tone ?? "info";
     const active = document.activeElement;
-    const returnTo = active instanceof HTMLElement && active !== document.body && !active.closest(".toast-region") ? active : null;
+    // The toast that holds focus, if any (the Undo button of one toast can raise the next).
+    const holder = active instanceof HTMLElement ? active.closest<HTMLElement>("[data-toast-id]") : null;
+    const held = holder ? current.current.find((toast) => String(toast.id) === holder.dataset.toastId) : undefined;
+    // With focus in another toast there is no raiser to read off the page: the newcomer takes over
+    // that toast's, so closing it later still hands focus back to the control behind both.
+    const raiser = active instanceof HTMLElement && active !== document.body && !active.closest(".toast-region") ? active : null;
+    const returnTo = raiser ?? held?.returnTo ?? null;
     // The same message again replaces the one on screen (its clock starts over) instead of stacking.
     const rest = current.current.filter((toast) => !(toast.tone === tone && toast.message === input.message));
     const fresh: ToastItem = { ...input, id, tone, returnTo };
     left.current.set(id, input.action ? TOAST_ACTION_MS : TOAST_MS);
     const all = [...rest, fresh].slice(-MAX_TOASTS);
     // A toast that goes while it holds focus (pushed out, or replaced) must not drop focus on the page.
-    const holder = active instanceof HTMLElement ? active.closest<HTMLElement>("[data-toast-id]") : null;
-    const lost = holder ? current.current.find((toast) => String(toast.id) === holder.dataset.toastId && !all.includes(toast)) : undefined;
+    const lost = held && !all.includes(held) ? held : undefined;
     if (lost && active instanceof HTMLElement) leaveToast(lost.returnTo, active);
     update(all);
   }, [update]);
