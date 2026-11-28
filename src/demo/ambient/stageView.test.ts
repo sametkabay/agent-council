@@ -56,8 +56,19 @@ describe("cardLayers", () => {
     expect(cardLayers(done, "stack", "round2")).toEqual([{ segments: done, opacity: 1, plainAdds: true }]);
   });
 
-  it("on a desktop keeps the marked-up revision, and fades the struck words out on a layer of their own as round 2 begins", () => {
-    expect(cardLayers(revising, "wide", "revising")).toHaveLength(1);
+  it("on a desktop fades the marked-up revision in over the idea instead of typing into the line", () => {
+    const layers = cardLayers(revising, "wide", "revising");
+    expect(layers).toHaveLength(2);
+    expect(layers[0]!.segments.map((s) => s.text).join(" ")).toBe("Cut the menu to six items.");
+    expect(layers[1]!.segments.map((s) => `${s.kind}:${s.text}`)).toEqual(["same:Cut the menu to", "del:six", "add:eight", "same:items."]);
+    expect(layers[1]!.segments.every((s) => s.hidden === "")).toBe(true);
+    expect(layers[1]!.opacity).toBeCloseTo(2 / 5);
+    // Once typed, the marked-up text stands alone.
+    const typed = [seg("same", "Cut the menu to"), seg("del", "six"), seg("add", "eight"), seg("same", "items.")];
+    expect(cardLayers(typed, "wide", "revising")).toEqual([{ segments: typed, opacity: 1 }]);
+  });
+
+  it("on a desktop fades the struck words out on a layer of their own as round 2 begins", () => {
     const fading = [seg("same", "Cut the menu to"), seg("del", "six", "", 0.2), seg("add", "eight"), seg("same", "items.")];
     const layers = cardLayers(fading, "wide", "round2");
     expect(layers).toHaveLength(2);

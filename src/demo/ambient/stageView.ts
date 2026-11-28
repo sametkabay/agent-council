@@ -65,6 +65,7 @@ const full = (segment: AmbientSegment): AmbientSegment => ({ ...segment, text: s
  * How a card's text is drawn. One layer most of the time. Two stacked layers cross-fade where a
  * reflow would otherwise move the words a reader is on (a layout shift, B15):
  * - phone, while revising: the idea fades out and the revision fades in as its words are typed;
+ * - desktop, while revising: the marked-up text (struck and added words) fades in over the idea;
  * - desktop, as "Round 2" begins: the struck words leave by fading the marked-up text into the clean one.
  */
 export function cardLayers(segments: readonly AmbientSegment[], layout: AmbientLayout, phase: AmbientFrame["phase"]): CardLayer[] {
@@ -86,6 +87,20 @@ export function cardLayers(segments: readonly AmbientSegment[], layout: AmbientL
     ];
   }
 
+  const adds = segments.filter((segment) => segment.kind === "add");
+  if (phase === "revising" && adds.some((segment) => segment.hidden !== "")) {
+    // The added words do not type into the middle of a line (that pushes the rest along): the
+    // marked-up text fades in over the idea with its struck words, as fast as it would have typed.
+    const total = adds.reduce((sum, segment) => sum + segment.text.length + segment.hidden.length, 0);
+    const mix = total > 0 ? adds.reduce((sum, segment) => sum + segment.text.length, 0) / total : 1;
+    const before = segments.filter((segment) => segment.kind !== "add");
+    const after = segments.map(full);
+    if (mix <= 0) return [{ segments: before, opacity: 1 }];
+    return [
+      { segments: before, opacity: 1 - mix },
+      { segments: after, opacity: mix },
+    ];
+  }
   const dels = segments.filter((segment) => segment.kind === "del");
   if (phase !== "round2" || dels.length === 0) return [{ segments: [...segments], opacity: 1 }];
   // The struck words fade from their revision alpha (0.4) to nothing; the clean text takes their place.

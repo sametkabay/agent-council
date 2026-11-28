@@ -122,7 +122,7 @@ function Seat({
         ) : null}
         <span className="ambient__layers">
           {layers.map((layer, index) => (
-            <Layer key={index} layer={layer} cursor={card.cursor && index === layers.length - 1} />
+            <Layer key={index} layer={layer} cursor={card.cursor && layers.length === 1} />
           ))}
         </span>
       </SeatUnit>
