@@ -221,6 +221,35 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
     setExported(t("io_exported", { n: snapshot.includeTrace ? snapshot.all.length : snapshot.all.filter((event) => event.cls === "core").length }));
   };
 
+  // The narrow "⋯" menu is a <details>: it closes after any action in it, on Escape and on a
+  // press outside it, and hands focus back to its summary when the close came from inside.
+  const menuRef = useRef<HTMLDetailsElement | null>(null);
+  const closeMenu = useCallback((refocus: boolean) => {
+    const menu = menuRef.current;
+    if (!menu?.open) return;
+    menu.open = false;
+    if (refocus) menu.querySelector("summary")?.focus();
+  }, []);
+  const menuAction = (action: () => void) => () => {
+    action();
+    closeMenu(true);
+  };
+  const onMenuKeyDown = (event: KeyboardEvent) => {
+    if (event.key !== "Escape" || !menuRef.current?.open) return;
+    event.preventDefault();
+    event.stopPropagation();
+    closeMenu(true);
+  };
+  useEffect(() => {
+    if (!narrow) return;
+    const onPointerDown = (event: PointerEvent) => {
+      const menu = menuRef.current;
+      if (menu?.open && event.target instanceof Node && !menu.contains(event.target)) closeMenu(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [narrow, closeMenu]);
+
   const onDragOver = (event: DragEvent) => {
     if (!event.dataTransfer?.types.includes("Files")) return;
     event.preventDefault();
@@ -256,18 +285,18 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
   ];
 
   const menu = narrow ? (
-    <details className="rp-menu">
-      <summary aria-label={t("insp_shell_label")}>⋯</summary>
+    <details ref={menuRef} className="rp-menu" onKeyDown={onMenuKeyDown}>
+      <summary tabIndex={0} aria-label={t("insp_shell_label")}>⋯</summary>
       <div className="rp-menu-body">
-        <button type="button" onClick={() => controller.toStart()}>
+        <button type="button" onClick={menuAction(() => controller.toStart())}>
           {t("rp_start")}
         </button>
-        <button type="button" onClick={() => controller.toEnd()}>
+        <button type="button" onClick={menuAction(() => controller.toEnd())}>
           {snapshot.live ? t("rp_backToLive") : t("rp_end")}
         </button>
         <label className="rp-speed">
           <span>{t("rp_speed")}</span>
-          <select value={snapshot.speed} onChange={(event) => controller.setSpeed(event.target.value as ReplaySpeed)}>
+          <select value={snapshot.speed} onChange={(event) => menuAction(() => controller.setSpeed(event.target.value as ReplaySpeed))()}>
             {REPLAY_SPEEDS.map((option) => (
               <option key={option} value={option}>
                 {t(SPEED_KEYS[option])}
@@ -275,7 +304,7 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
             ))}
           </select>
         </label>
-        <button type="button" onClick={exportJson} disabled={snapshot.all.length === 0}>
+        <button type="button" onClick={menuAction(exportJson)} disabled={snapshot.all.length === 0}>
           {t("io_export")}
         </button>
       </div>
