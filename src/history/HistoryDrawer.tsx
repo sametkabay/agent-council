@@ -25,6 +25,8 @@ export interface HistoryDrawerProps {
   items: SessionListItem[] | null;
   /** A problem with a file just imported, shown inside the drawer because the page behind it is inert. */
   error: string | null;
+  /** Storage did not open: the drawer says so too, since on a phone it covers the page's own notice (ui-ux-v2 §8.4). */
+  storageUnavailable?: boolean;
   onDismissError: () => void;
   /** The session's result screen. */
   onOpen: (sid: string) => void;
@@ -103,6 +105,11 @@ export function HistoryDrawer(props: HistoryDrawerProps) {
       </div>
 
       <div className="hd__scroll">
+        {props.storageUnavailable ? (
+          <Banner tone="warning" role="status">
+            {t("storageUnavailable")}
+          </Banner>
+        ) : null}
         {props.error ? (
           <Banner
             tone="danger"

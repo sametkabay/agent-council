@@ -42,6 +42,7 @@ import {
   type SessionStore,
 } from "@/storage/db";
 import { createBrowserVault } from "@/vault/keyVault";
+import { Banner } from "@/ui/Banner";
 import { ToastProvider } from "@/ui/Toast";
 import { TopBar } from "@/ui/TopBar";
 import { useHashRoute } from "@/ui/useHashRoute";
@@ -165,8 +166,8 @@ export default function App() {
         if (live) setStore(store);
       })
       .catch(() => {
+        // Not a save error: the banner under the top bar says the session runs in memory (ui-ux-v2 §8.4).
         setStorageFailed(true);
-        setError(t("storageError"));
       });
     return () => {
       live = false;
@@ -474,6 +475,13 @@ export default function App() {
           onHistory={showHistory}
           onSettings={() => openSettings()}
         />
+        {storageFailed && screen === "setup" && !route.history ? (
+          <div className="storage-notice">
+            <Banner tone="warning" role="status">
+              {t("storageUnavailable")}
+            </Banner>
+          </div>
+        ) : null}
         <main {...(screen === "setup" ? { "data-home": homeMode } : {})}>
           {error ? (
             <p className="panel notice" role="alert">
@@ -560,6 +568,7 @@ export default function App() {
           items={history}
           now={historyNow}
           error={historyError}
+          storageUnavailable={storageFailed}
           onDismissError={() => setHistoryError(null)}
           onOpen={(sid) => {
             closeOverlay();

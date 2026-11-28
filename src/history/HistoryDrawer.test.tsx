@@ -50,6 +50,17 @@ function setup(over: Partial<HistoryDrawerProps> = {}, locale: Locale = "en") {
 const rows = () => screen.getAllByRole("listitem").filter((row) => row.classList.contains("hd__row"));
 
 describe("HistoryDrawer", () => {
+  it("says the sessions are kept in memory when storage is unavailable", () => {
+    setup({ storageUnavailable: true });
+    const notice = screen.getByText("This browser does not allow local storage. Models and history are lost when this tab closes.");
+    expect(notice.closest(".banner")?.getAttribute("role")).toBe("status");
+  });
+
+  it("shows no storage notice when storage is available", () => {
+    setup();
+    expect(screen.queryByText(/does not allow local storage/)).toBeNull();
+  });
+
   it("is a titled drawer with the search first, the import, the pinned sample, then the sessions by day", () => {
     setup();
     const drawer = document.querySelector("dialog.hd") as HTMLDialogElement;
