@@ -99,16 +99,25 @@ export function ModelsTab({
   // the user presses the row's test button. The mark is a frame round the row, gone after 2.5 s.
   const listRef = useRef<HTMLUListElement>(null);
   const [marked, setMarked] = useState<string | null>(null);
+  // The target is used once per Settings visit: going to an edit form and back does not scroll again.
+  const consumed = useRef<string | null>(null);
   useEffect(() => {
-    if (!focusModelId || view !== "list" || !library.ready) return;
+    if (!focusModelId) consumed.current = null;
+  }, [focusModelId]);
+  useEffect(() => {
+    if (!focusModelId || view !== "list" || !library.ready || consumed.current === focusModelId) return;
     const row = [...(listRef.current?.querySelectorAll<HTMLElement>("[data-model-id]") ?? [])].find((item) => item.dataset.modelId === focusModelId);
     if (!row) return;
+    consumed.current = focusModelId;
     row.scrollIntoView({ block: "center", behavior: isReducedMotion() ? "auto" : "smooth" });
     row.querySelector<HTMLElement>("[data-test-button]")?.focus({ preventScroll: true });
     setMarked(focusModelId);
+  }, [focusModelId, view, library.ready]);
+  useEffect(() => {
+    if (!marked) return;
     const timer = setTimeout(() => setMarked(null), 2500);
     return () => clearTimeout(timer);
-  }, [focusModelId, view, library.ready]);
+  }, [marked]);
 
   const trackDirty = useCallback(
     (value: boolean) => {
@@ -308,7 +317,7 @@ export function ModelsTab({
               entry={entry}
               keyState={keyState(entry, vault)}
               testing={library.testing.has(entry.id)}
-              marked={marked === entry.id}
+              marked={view === "list" && marked === entry.id}
               locale={locale}
               t={t}
               now={now}

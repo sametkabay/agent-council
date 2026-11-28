@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createMockModel } from "@/core/mockModel";
 import { runCouncil } from "@/core/engine";
-import type { ModelClient } from "@/core/types";
+import type { CouncilEvent, ModelClient } from "@/core/types";
 import { buildResultView, failedSeatOf } from "./resultView.ts";
 
 describe("buildResultView", () => {
@@ -42,6 +42,36 @@ describe("buildResultView", () => {
       expect(view.status).toBe("failed");
       expect(view.failedSeat).toBe(1);
       expect(failedSeatOf(error.events)).toBe(1);
+    });
+
+    it("names the seat the session failure message names when two seats fail together", async () => {
+      const broken: ModelClient = {
+        async complete(request) {
+          if ((request.seat === 1 || request.seat === 2) && request.phase === "answer") throw new Error(`down ${request.seat}`);
+          return createMockModel(3).complete(request);
+        },
+      };
+      const error = await runCouncil(council, broken).catch((failure: unknown) => failure as { events: never[] });
+      const events = error.events as CouncilEvent[];
+      expect(events.filter((event) => event.type === "call.failed").map((event) => event.seat)).toEqual([1, 2]);
+      const failed = events.find((event) => event.type === "session.failed");
+      expect(failed?.data.message).toContain("down 1");
+      expect(failedSeatOf(events)).toBe(1);
+      expect(buildResultView(events).failedSeat).toBe(1);
+    });
+
+    it("falls back to the lowest seat of the last failing phase when the message names no call", async () => {
+      const broken: ModelClient = {
+        async complete(request) {
+          if (request.seat !== 2 && request.phase === "answer") throw new Error("down");
+          return createMockModel(3).complete(request);
+        },
+      };
+      const error = await runCouncil(council, broken).catch((failure: unknown) => failure as { events: never[] });
+      const events = (error.events as CouncilEvent[]).map((event) =>
+        event.type === "session.failed" ? { ...event, data: { ...event.data, message: "something else" } } : event,
+      );
+      expect(failedSeatOf(events)).toBe(0);
     });
 
     it("does not blame a call that failed and then succeeded on a retry", async () => {

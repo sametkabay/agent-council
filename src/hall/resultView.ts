@@ -34,18 +34,26 @@ function thresholdOf(events: readonly CouncilEvent[]): number {
 }
 
 /**
- * The seat whose model call gave up last: the one that took the session down. A call that failed and
- * then succeeded on a retry is not to blame. Referee and non-call failures give null.
+ * The seat whose model call took the session down. The engine rethrows the lowest seat's failure of a
+ * phase, and `session.failed` names that call ("<call> failed: ..."), so that call wins. Without a
+ * match, the lowest seat among the unrecovered failures of the last failing phase. A call that failed
+ * and then succeeded on a retry is not to blame. Referee and non-call failures give null.
  */
 export function failedSeatOf(events: readonly CouncilEvent[]): number | null {
-  const recovered = new Set<string>();
-  for (let index = events.length - 1; index >= 0; index -= 1) {
-    const event = events[index];
-    if (!event?.call) continue;
-    if (event.type === "call.completed") recovered.add(event.call);
-    else if (event.type === "call.failed" && typeof event.seat === "number" && !recovered.has(event.call)) return event.seat;
+  const completed = new Set<string>();
+  for (const event of events) if (event.type === "call.completed" && event.call) completed.add(event.call);
+  const failures = events.filter(
+    (event) => event.type === "call.failed" && typeof event.seat === "number" && event.call && !completed.has(event.call),
+  );
+  if (failures.length === 0) return null;
+  const message = [...events].reverse().find((event) => event.type === "session.failed")?.data.message;
+  if (typeof message === "string") {
+    const named = failures.find((event) => message.startsWith(`${event.call} failed:`));
+    if (named) return named.seat as number;
   }
-  return null;
+  const last = failures[failures.length - 1] as CouncilEvent;
+  const group = failures.filter((event) => event.round === last.round && event.phase === last.phase);
+  return Math.min(...group.map((event) => event.seat as number));
 }
 
 /** The result screen's data, built from `core` events alone (live and from history alike). */
