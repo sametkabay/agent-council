@@ -8,8 +8,11 @@ export interface ToastInput {
   action?: { label: string; onAction: () => void };
 }
 
+/** No toast stays unattended longer than this; an action keeps it a little longer so it can be reached. */
 export const TOAST_MS = 5000;
 export const TOAST_ACTION_MS = 6000;
+/** Visible at once. A newer toast drops the oldest; the same message again replaces the one on screen. */
+export const MAX_TOASTS = 2;
 
 export const ToastContext = createContext<((toast: ToastInput) => void) | null>(null);
 
