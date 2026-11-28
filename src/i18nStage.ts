@@ -14,6 +14,12 @@ export const stageEn = {
   status_stopped: "Stopped",
   status_readProgress: "{k} of {m} read",
   hallState_retry: "Retrying · {n}",
+  stage_kindAnswer: "Answer · Round {n}",
+  stage_kindRevised: "Draft → Revised",
+  stage_kindRevisedShort: "Revised",
+  stage_round: "Round {n} / {m}",
+  stage_paused: "Paused",
+  stage_jumpToEnd: "Jump to end",
 } as const;
 
 export const stageTr: Record<keyof typeof stageEn, string> = {
@@ -27,4 +33,10 @@ export const stageTr: Record<keyof typeof stageEn, string> = {
   status_stopped: "Durduruldu",
   status_readProgress: "{k}/{m} okudu",
   hallState_retry: "Yeniden deneniyor · {n}",
+  stage_kindAnswer: "Cevap · Tur {n}",
+  stage_kindRevised: "Taslak → Revize",
+  stage_kindRevisedShort: "Revize",
+  stage_round: "Tur {n} / {m}",
+  stage_paused: "Duraklatıldı",
+  stage_jumpToEnd: "Sona git",
 };

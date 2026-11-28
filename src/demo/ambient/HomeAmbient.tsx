@@ -93,7 +93,7 @@ export function HomeAmbient({
       data-reduced={reduced ? "true" : undefined}
     >
       <div className="home-ambient__aurora" aria-hidden="true" />
-      <AmbientStage frame={frame} layout={wide ? "wide" : "stack"} label={t("homeStageLabel")} paused={paused} locale={locale} />
+      <AmbientStage frame={frame} layout={wide ? "wide" : "stack"} label={t("homeStageLabel")} paused={paused} locale={locale} t={t} />
       {once ? (
         <Button className="home-ambient__close" variant="secondary" size="sm" icon={<X size={16} strokeWidth={1.75} />} onClick={onDone}>
           {t("homeCloseDemo")}
@@ -101,8 +101,10 @@ export function HomeAmbient({
       ) : (
         <div className="home-ambient__foot">
           <div className="home-ambient__welcome glass" data-testid="home-welcome">
-            <h2 className="home-ambient__title">{t("homeWelcomeTitle")}</h2>
-            <p className="home-ambient__body">{t("homeWelcomeBody")}</p>
+            <div className="home-ambient__copy">
+              <h2 className="home-ambient__title">{t("homeWelcomeTitle")}</h2>
+              <p className="home-ambient__body">{t("homeWelcomeBody")}</p>
+            </div>
             <div className="home-ambient__actions">
               <Button variant="primary" icon={<Plus size={18} strokeWidth={1.75} />} onClick={onAddModel}>
                 {t("homeAddModel")}
@@ -121,16 +123,18 @@ export function HomeAmbient({
           </div>
         </div>
       )}
-      <IconButton
-        className="home-ambient__pause"
-        tone="soft"
-        label={t("homePause")}
-        aria-pressed={paused}
-        icon={paused ? <Play size={18} strokeWidth={1.75} /> : <Pause size={18} strokeWidth={1.75} />}
-        tooltipAlign="end"
-        data-testid="ambient-pause"
-        onClick={toggle}
-      />
+      {/* The spot is positioned, not the button: the button sits inside its tooltip wrapper. */}
+      <div className="home-ambient__pause">
+        <IconButton
+          tone="soft"
+          label={t("homePause")}
+          aria-pressed={paused}
+          icon={paused ? <Play size={18} strokeWidth={1.75} /> : <Pause size={18} strokeWidth={1.75} />}
+          tooltipAlign="end"
+          data-testid="ambient-pause"
+          onClick={toggle}
+        />
+      </div>
     </section>
   );
 }

@@ -43,11 +43,13 @@ describe("TopBar", () => {
 });
 
 describe("TopBar without a model", () => {
-  it("keeps New session reachable but soft, says why, and still opens the way to Models", () => {
+  it("makes New session secondary (one primary action on the demo), and it still opens the way to Models", () => {
     const handlers = { onHome: vi.fn(), onNew: vi.fn(), onHistory: vi.fn(), onSettings: vi.fn() };
     render(<TopBar t={t} busy={false} needsModel {...handlers} />);
     const button = screen.getByRole("button", { name: "New session" });
-    expect(button.getAttribute("aria-disabled")).toBe("true");
+    expect(button.className).toContain("btn--secondary");
+    expect(button.className).not.toContain("btn--primary");
+    expect(button.getAttribute("aria-disabled")).toBeNull();
     expect((button as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(button);
     expect(handlers.onNew).toHaveBeenCalledTimes(1);

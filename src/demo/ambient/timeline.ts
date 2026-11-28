@@ -38,9 +38,9 @@ export const BEAT = {
   hold: 2600,
   /** The adds' underline fades over this once typing is done. */
   addMark: 800,
-  /** Reduced layout: each slide stays this long, and fades in over `slideFade`. */
+  /** Reduced layout: each slide stays this long. Its words fade in over `slideFade`; the cards never fade (B30). */
   slide: 3500,
-  slideFade: 200,
+  slideFade: 140,
 } as const;
 
 /** A struck-out word fades to this opacity during the revision. */

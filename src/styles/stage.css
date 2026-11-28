@@ -1,0 +1,400 @@
+/*
+ * The shared stage parts (ui-ux-v3 §3, WP2): `SeatUnit`, `IdeaCard`, `TableCenter`, the status chip
+ * and the paper token. The demo uses them now; the live session, replay and result follow (WP3–WP6).
+ * Everything moves with `transform` and `opacity`, and every box has a fixed height, so nothing here
+ * is a layout shift. Colour never carries meaning alone: a glyph, an icon or a word is always beside it.
+ */
+
+/* ---- Seat tones: a seat's colour, line and tint, for its card, avatar, chip and token ------- */
+
+.seat-tone--0 { --seat-color: var(--c-agent-1); --seat-line: var(--c-agent-1-line); --seat-soft: var(--c-agent-1-soft); }
+.seat-tone--1 { --seat-color: var(--c-agent-2); --seat-line: var(--c-agent-2-line); --seat-soft: var(--c-agent-2-soft); }
+.seat-tone--2 { --seat-color: var(--c-agent-3); --seat-line: var(--c-agent-3-line); --seat-soft: var(--c-agent-3-soft); }
+.seat-tone--3 { --seat-color: var(--c-agent-4); --seat-line: var(--c-agent-4-line); --seat-soft: var(--c-agent-4-soft); }
+.seat-tone--4 { --seat-color: var(--c-agent-5); --seat-line: var(--c-agent-5-line); --seat-soft: var(--c-agent-5-soft); }
+.seat-tone--5 { --seat-color: var(--c-agent-6); --seat-line: var(--c-agent-6-line); --seat-soft: var(--c-agent-6-soft); }
+
+/* ---- SeatUnit: avatar + card as one piece (§3.1) ------------------------------------------- */
+
+.seat-unit {
+  position: relative;
+  min-width: 0;
+  /* How far the avatar hangs out of the card's corner. */
+  --avatar-out: 16px;
+}
+
+.seat-unit__head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  height: 28px;
+}
+
+.seat-unit__avatar {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--seat-avatar);
+  height: var(--seat-avatar);
+  border: 2px solid var(--seat-line);
+  border-radius: 50%;
+  background: var(--c-surface);
+  box-shadow: var(--shadow-1);
+}
+
+/* On the ring the avatar sits on the card's top-left corner, its edge half inside the card. */
+.seat-unit[data-layout="ring"] .seat-unit__avatar {
+  position: absolute;
+  left: calc(-1 * var(--avatar-out));
+  top: calc(-1 * var(--avatar-out) - 3px);
+  z-index: 1;
+}
+
+.seat-unit[data-layout="ring"] .seat-unit__head { padding-left: calc(var(--seat-avatar) - var(--avatar-out)); }
+
+/* On a phone the header is a row of its own above the card (§5.3). */
+.seat-unit[data-layout="stack"] { display: grid; gap: var(--sp-1); }
+.seat-unit[data-layout="stack"] .seat-unit__head { height: var(--seat-avatar); }
+
+/* The thinking and reading ring: a slow cone of the seat's own colour around the avatar. */
+.seat-unit__ring {
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  background: conic-gradient(transparent 0 50%, var(--seat-color) 100%);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+  opacity: 0;
+  transition: opacity var(--dur-slow) var(--ease-out);
+}
+
+.seat-unit__avatar[data-ring="true"] .seat-unit__ring {
+  opacity: 1;
+  animation: seat-ring 1.6s linear infinite;
+}
+
+@keyframes seat-ring { to { transform: rotate(360deg); } }
+
+.seat-unit__alert {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--c-surface);
+  border-radius: 50%;
+  background: var(--c-danger);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.seat-unit__avatar[data-failed="true"] { border-color: var(--c-danger); }
+
+.seat-unit__who {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: baseline;
+  gap: var(--sp-2);
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.seat-unit__name {
+  color: var(--c-text);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  line-height: var(--lh-sm);
+}
+
+.seat-unit__model {
+  overflow: hidden;
+  color: var(--c-text-muted);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  text-overflow: clip;
+}
+
+.seat-unit__status { display: inline-flex; flex: none; }
+
+/* Where a paper token lands: the middle of the card's top edge. */
+.seat-unit__dock {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.seat-unit[data-layout="stack"] .seat-unit__dock { top: calc(var(--seat-avatar) + var(--sp-1)); }
+
+/* ---- Status chip (§3.4) --------------------------------------------------------------------- */
+
+.status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  height: 24px;
+  padding: 0 var(--sp-2);
+  border-radius: var(--r-full);
+  background: var(--c-surface-2);
+  color: var(--c-text-muted);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.status-chip__icon { flex: none; }
+.status-chip__from { display: inline-flex; align-items: center; gap: 3px; }
+
+.status-chip[data-status="waiting"] { color: var(--c-text-subtle); }
+.status-chip[data-status="thinking"],
+.status-chip[data-status="thinkingLong"] { background: var(--c-accent-soft); color: var(--c-accent-text); }
+.status-chip[data-status="writing"] { background: var(--seat-soft, var(--c-surface-2)); color: var(--c-text); }
+.status-chip[data-status="writing"] .status-chip__icon { color: var(--seat-color, currentColor); }
+.status-chip[data-status="done"] { background: var(--c-success-soft); color: var(--c-success); }
+.status-chip[data-status="failed"] { background: var(--c-danger-soft); color: var(--c-danger); }
+
+.status-chip[data-status="thinking"] .status-chip__icon { animation: seat-ring 1.2s linear infinite; }
+
+/* ---- IdeaCard (§3.1) ------------------------------------------------------------------------ */
+
+.idea-card {
+  /* Line height of the body; the body is exactly `--lines` of it tall. */
+  --lh: var(--lh-card);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+  padding: var(--sp-3) var(--sp-4) var(--sp-3);
+  border: 1px solid var(--c-border);
+  border-top: 3px solid var(--seat-line, var(--c-border-strong));
+  border-radius: var(--r-lg);
+  background: var(--c-surface);
+  box-shadow:
+    var(--shadow-card),
+    0 0 calc(var(--halo, 0) * 32px) color-mix(in srgb, var(--seat-color, transparent) calc(var(--halo, 0) * 42%), transparent);
+  transition: box-shadow var(--dur-base) var(--ease-out);
+}
+
+.idea-card[data-active="true"] { box-shadow: var(--shadow-card-active); }
+.idea-card[data-failed="true"] { border-color: var(--c-danger); }
+.idea-card[data-empty="true"] { border-top-color: var(--c-border); background: var(--c-surface-2); box-shadow: none; }
+
+.idea-card__kind-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  height: 22px;
+}
+
+.idea-card__kind {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 var(--sp-2);
+  border-radius: var(--r-full);
+  background: var(--seat-soft, var(--c-surface-2));
+  color: var(--c-text);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.idea-card__aside { display: inline-flex; align-items: center; gap: var(--sp-1); }
+
+.idea-card__body-wrap { position: relative; }
+
+.idea-card__body {
+  position: relative;
+  height: calc(var(--lines, 7) * var(--lh));
+  overflow: hidden;
+  color: var(--c-text);
+  font-size: var(--fs-card);
+  line-height: var(--lh);
+  overflow-wrap: anywhere;
+}
+
+.idea-card__body[data-scrollable="true"] { overflow-y: auto; overscroll-behavior: contain; }
+
+/* A line is hidden above: the top edge fades instead of cutting the line (§1.2). */
+.idea-card__body[data-masked="true"] {
+  -webkit-mask-image: var(--c-mask-fade);
+  mask-image: var(--c-mask-fade);
+}
+
+.idea-card__jump {
+  position: absolute;
+  right: 0;
+  bottom: var(--sp-1);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  height: 28px;
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--r-full);
+  background: var(--c-popover);
+  color: var(--c-text);
+  font-size: var(--fs-xs);
+  box-shadow: var(--shadow-2);
+  cursor: pointer;
+}
+
+.idea-card__jump:focus-visible { outline: none; box-shadow: var(--ring); }
+
+.idea-card__foot { display: flex; justify-content: flex-end; }
+
+/* ---- TableCenter (§3.2) --------------------------------------------------------------------- */
+
+.table-center { pointer-events: none; }
+
+.table-center[data-layout="table"] {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 62%;
+  height: 46%;
+  translate: -50% -50%;
+  border: var(--table-rim);
+  border-radius: 50%;
+  background: var(--table-surface);
+  box-shadow: var(--table-rim-light);
+}
+
+.table-center__content { display: grid; justify-items: center; gap: 2px; }
+
+.table-center__phase {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: 0;
+  color: var(--c-text);
+  font-size: var(--fs-stage);
+  font-weight: 600;
+  line-height: var(--lh-stage);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  animation: table-center-in var(--dur-base) var(--ease-out) both;
+}
+
+.table-center__icon { flex: none; color: var(--c-accent-text); }
+
+/* A new phase rises 6 px as it fades in. Reduced motion zeroes `--shift`: it only fades, in 140 ms. */
+@keyframes table-center-in {
+  from { opacity: 0; transform: translateY(calc(var(--shift) * 0.75)); }
+  to { opacity: 1; transform: none; }
+}
+
+.table-center__meta {
+  display: inline-flex;
+  gap: var(--sp-2);
+  margin: 0;
+  color: var(--c-text-muted);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/* On a phone: a strip above the list, phase and round on one line (§5.3). */
+.table-center[data-layout="strip"] {
+  display: flex;
+  align-items: center;
+  height: 44px;
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-md);
+  background: var(--c-surface);
+}
+
+.table-center[data-layout="strip"] .table-center__content { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; }
+.table-center[data-layout="strip"] .table-center__meta { white-space: nowrap; }
+
+/* ---- Paper token (§2.5) --------------------------------------------------------------------- */
+
+.paper-token {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 36px;
+  height: 24px;
+  padding: 0 5px;
+  border: 1.5px solid var(--seat-line);
+  border-radius: 6px;
+  background: var(--c-surface);
+  box-shadow: var(--shadow-2);
+  pointer-events: none;
+  will-change: transform;
+}
+
+.paper-token__lines {
+  flex: 1 1 auto;
+  height: 9px;
+  background: repeating-linear-gradient(to bottom, var(--c-border-strong) 0 1.5px, transparent 1.5px 4px);
+}
+
+/* ---- The ring of seats around the table (§3.3) ---------------------------------------------- */
+
+.stage-ring {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(160px, 0.45fr) minmax(0, 1fr);
+  align-content: center;
+  column-gap: var(--sp-6);
+  row-gap: var(--sp-10);
+  width: 100%;
+  max-width: var(--content-max);
+  margin: 0 auto;
+}
+
+.stage-ring > * { width: min(var(--seat-w, 420px), 100%); min-width: 0; }
+.stage-ring > :nth-child(1) { grid-area: s0; }
+.stage-ring > :nth-child(2) { grid-area: s1; }
+.stage-ring > :nth-child(3) { grid-area: s2; }
+.stage-ring > :nth-child(4) { grid-area: s3; }
+.stage-ring > :nth-child(5) { grid-area: s4; }
+.stage-ring > :nth-child(6) { grid-area: s5; }
+
+/* Seat 1 is top left and the seats go round clockwise. Side seats lean in to the table. */
+.stage-ring[data-seats="2"] { grid-template-areas: "s0 . s1"; }
+.stage-ring[data-seats="3"] { grid-template-areas: "s0 . s1" "s2 s2 s2"; }
+.stage-ring[data-seats="4"] { grid-template-areas: "s0 . s1" "s3 . s2"; }
+.stage-ring[data-seats="5"] { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-areas: "s0 s1 s2" "s4 . s3"; }
+.stage-ring[data-seats="6"] { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-areas: "s0 s1 s2" "s5 s4 s3"; }
+
+.stage-ring[data-seats="2"] > :nth-child(1),
+.stage-ring[data-seats="3"] > :nth-child(1),
+.stage-ring[data-seats="4"] > :nth-child(1),
+.stage-ring[data-seats="4"] > :nth-child(4) { justify-self: end; }
+.stage-ring[data-seats="3"] > :nth-child(3) { justify-self: center; }
+
+/* A phone: the seats are a list (§5.3). */
+.stage-ring[data-layout="stack"] { display: flex; flex-direction: column; gap: var(--sp-2); }
+.stage-ring[data-layout="stack"] > * { width: 100%; }
+
+/* ---- Reduced motion: no loops, no spin. Opacity still fades. ------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .seat-unit__avatar[data-ring="true"] .seat-unit__ring,
+  .status-chip[data-status="thinking"] .status-chip__icon { animation: none; }
+}
+
+html[data-motion="reduce"] .seat-unit__avatar[data-ring="true"] .seat-unit__ring,
+html[data-motion="reduce"] .status-chip[data-status="thinking"] .status-chip__icon { animation: none; }
