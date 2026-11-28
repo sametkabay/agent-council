@@ -270,6 +270,8 @@ mark.hit { background: var(--c-warning-soft); color: var(--c-text); text-decorat
   background: var(--c-surface); border: 1px solid var(--c-border); border-radius: 8px; color: var(--c-text);
 }
 .ins-copy { display: inline-flex; align-items: center; gap: 0.5rem; }
+.ins-copy > .ins-btn { display: inline-flex; align-items: center; gap: 0.35rem; }
+.ins-copy > .ins-btn > svg { flex: none; }
 
 /* Tabs and chips */
 .ins-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; margin: 0.5rem 0; }

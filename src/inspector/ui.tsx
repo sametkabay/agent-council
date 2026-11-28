@@ -1,7 +1,9 @@
+import { Check, Copy } from "lucide-react";
 import { useRef, useState, type KeyboardEvent, type ReactElement, type ReactNode } from "react";
 import type { MessageKey } from "@/i18n";
 import { glyphChar } from "@/hall/glyphChars";
 import { GlyphIcon } from "@/hall/glyphs";
+import { useFlash } from "@/ui/useFlash";
 import type { CallStatus } from "./calls";
 import { PHASE_KEYS, seatShort, type Translate } from "./format";
 import { markText } from "./marked";
@@ -173,24 +175,31 @@ export function TextBlock({
   );
 }
 
-/** Copies text and says so in a polite status line. The text is already redacted. */
+/**
+ * Copies text. On success the icon turns into a check for 1.2 s and the status line says "Copied",
+ * then the line clears (ui-ux-v2 §8.3). A failure stays as text. The text is already redacted.
+ */
 export function CopyButton({ text, t, label }: { text: string; t: Translate; label?: string }): ReactElement {
-  const [state, setState] = useState<"idle" | "done" | "failed">("idle");
+  const [copied, flashCopied] = useFlash();
+  const [failed, setFailed] = useState(false);
   const copy = async () => {
     try {
       await globalThis.navigator.clipboard.writeText(text);
-      setState("done");
+      setFailed(false);
+      flashCopied();
     } catch {
-      setState("failed");
+      setFailed(true);
     }
   };
+  const done = copied && !failed;
   return (
     <span className="ins-copy">
       <button type="button" className="ins-btn" onClick={copy}>
+        {done ? <Check size={16} strokeWidth={1.75} aria-hidden="true" focusable="false" /> : <Copy size={16} strokeWidth={1.75} aria-hidden="true" focusable="false" />}
         {label ?? t("insp_copy")}
       </button>
       <span role="status" className="ins-note">
-        {state === "done" ? t("insp_copied") : state === "failed" ? t("insp_copyFailed") : ""}
+        {failed ? t("insp_copyFailed") : done ? t("insp_copied") : ""}
       </span>
     </span>
   );

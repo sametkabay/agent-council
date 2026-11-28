@@ -1,8 +1,9 @@
 import { useState, type CSSProperties } from "react";
-import { Download, Microscope, Plus } from "lucide-react";
+import { Check, Download, Microscope, Plus } from "lucide-react";
 import { translate, type Locale, type MessageKey } from "@/i18n";
 import type { LazySummary, SessionRecord } from "@/storage/db";
 import { Button } from "@/ui/Button";
+import { useFlash } from "@/ui/useFlash";
 import { agentColor, glyphChar } from "./glyphChars";
 import { GlyphIcon } from "./glyphs";
 import { seatName } from "./hallText";
@@ -165,6 +166,8 @@ function Other({ locale, answer, canSummarize, lazy, onSummarize, names }: Other
 export function ResultScreen({ locale, view, record, onSummarize, onNew, onInspect, onExport, seatNames }: ResultScreenProps) {
   const t = (key: MessageKey) => translate(locale, key);
   const canSummarize = record.config.referee.profileId !== null;
+  /** The export button shows a check for 1.2 s after a click (ui-ux-v2 §8.3). */
+  const [exportedFlash, flashExport] = useFlash();
   return (
     <div className="result">
       <section className="panel">
@@ -208,7 +211,7 @@ export function ResultScreen({ locale, view, record, onSummarize, onNew, onInspe
           </Button>
         ) : null}
         {onExport ? (
-          <Button variant="ghost" icon={<Download size={16} />} onClick={onExport}>
+          <Button variant="ghost" icon={exportedFlash ? <Check size={16} /> : <Download size={16} />} onClick={() => { onExport(); flashExport(); }}>
             {t("resultExport")}
           </Button>
         ) : null}

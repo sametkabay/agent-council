@@ -1,4 +1,4 @@
-import { Download, History, Play, Search, Trash2 } from "lucide-react";
+import { Check, Download, History, Play, Search, Trash2 } from "lucide-react";
 import { useState } from "react";
 import type { Locale, MessageKey } from "@/i18n";
 import { ImportButton } from "@/replay/ImportButton";
@@ -8,6 +8,7 @@ import { Banner } from "@/ui/Banner";
 import { Button, IconButton } from "@/ui/Button";
 import { Drawer } from "@/ui/Drawer";
 import { EmptyState } from "@/ui/EmptyState";
+import { useFlash } from "@/ui/useFlash";
 import { useToast } from "@/ui/toastContext";
 import { filterSessions, groupSessions, relativeTime, type HistoryGroupId } from "./groups";
 
@@ -36,6 +37,22 @@ export interface HistoryDrawerProps {
   onImport: (file: File) => void;
   /** The moment the drawer was opened: the groups and the relative times are measured from it. */
   now: number;
+}
+
+/** One saved session's export. Its icon turns into a check for 1.2 s after the click (ui-ux-v2 §8.3). */
+function ExportRowButton({ label, onExport }: { label: string; onExport: () => void }) {
+  const [done, flash] = useFlash();
+  return (
+    <IconButton
+      size="sm"
+      label={label}
+      icon={done ? <Check size={16} strokeWidth={1.75} /> : <Download size={16} strokeWidth={1.75} />}
+      onClick={() => {
+        onExport();
+        flash();
+      }}
+    />
+  );
 }
 
 /**
@@ -148,7 +165,7 @@ export function HistoryDrawer(props: HistoryDrawerProps) {
                   </button>
                   <div className="hd__actions" role="group" aria-label={item.question}>
                     <IconButton size="sm" label={t("hsReplay")} icon={<Play size={16} strokeWidth={1.75} />} onClick={() => props.onReplay(item.sid)} />
-                    <IconButton size="sm" label={t("hsExport")} icon={<Download size={16} strokeWidth={1.75} />} onClick={() => props.onExport(item.sid)} />
+                    <ExportRowButton label={t("hsExport")} onExport={() => props.onExport(item.sid)} />
                     <IconButton size="sm" label={t("hsDelete")} icon={<Trash2 size={16} strokeWidth={1.75} />} onClick={() => void remove(item)} />
                   </div>
                 </li>

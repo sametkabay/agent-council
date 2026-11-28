@@ -212,6 +212,27 @@ describe("ReplayView", () => {
     expect(screen.getByText(/Exported: \d+ events/).textContent).toContain("redacted");
   });
 
+  it("turns the export icon into a check and clears the export line after 1.2 s", () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("URL", { ...URL, createObjectURL: () => "blob:x", revokeObjectURL: () => {} });
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    render(<Harness />);
+    key(shell(), { key: "End" });
+    const button = within(document.querySelector(".rv-top")!).getByRole("button", { name: "Export JSON" });
+    const iconClass = () => button.querySelector("svg")?.getAttribute("class") ?? "";
+
+    fireEvent.click(button);
+    expect(iconClass()).toContain("lucide-check");
+    expect(document.querySelector(".rv-exported")?.textContent).toContain("Exported:");
+
+    act(() => vi.advanceTimersByTime(1199));
+    expect(iconClass()).toContain("lucide-check");
+    act(() => vi.advanceTimersByTime(1));
+    expect(iconClass()).toContain("lucide-download");
+    expect(document.querySelector(".rv-exported")?.textContent).toBe("");
+    vi.useRealTimers();
+  });
+
   it("lists the shortcuts and the scope they work in", () => {
     render(<Harness />);
     expect(screen.getByText("Keyboard shortcuts")).toBeTruthy();
