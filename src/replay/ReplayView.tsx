@@ -104,7 +104,10 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
   const toggleButton = useRef<HTMLButtonElement | null>(null);
   const inspectorOpen = inspectorPick ?? wide;
 
-  const strip = useMemo(() => stripInfo(snapshot.applied, snapshot.all, snapshot.live), [snapshot.applied, snapshot.all, snapshot.live]);
+  const strip = useMemo(
+    () => stripInfo(snapshot.applied, snapshot.all, snapshot.live, snapshot.streams),
+    [snapshot.applied, snapshot.all, snapshot.live, snapshot.streams],
+  );
   const board = useMemo(() => standing(snapshot.applied), [snapshot.applied]);
   const numbers = numberFormat(locale);
   const shown: ShellTab = mobile ? tab : tab === "hall" ? "inspector" : tab;
@@ -266,7 +269,9 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
   const sourceName = source === null ? "" : source.kind === "demo" ? t("rp_sourceDemo") : source.kind === "history" ? t("rp_sourceHistory") : t("rp_sourceFile", { name: source.name ?? "" });
   const stripText =
     strip.totalCalls === null
-      ? t("rp_stripLive", { round: strip.round, rounds: strip.rounds, phase: phaseLabel(strip.phase, t), calls: strip.calls })
+      ? strip.running > 0
+        ? t("rp_stripRunning", { round: strip.round, rounds: strip.rounds, phase: phaseLabel(strip.phase, t), calls: strip.calls, running: strip.running })
+        : t("rp_stripLive", { round: strip.round, rounds: strip.rounds, phase: phaseLabel(strip.phase, t), calls: strip.calls })
       : t("rp_strip", { round: strip.round, rounds: strip.rounds, phase: phaseLabel(strip.phase, t), calls: strip.calls, total: strip.totalCalls });
 
   const shellTabs: TabSpec<ShellTab>[] = [
