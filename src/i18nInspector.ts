@@ -263,6 +263,8 @@ export const inspectorEn = {
   io_readFailed: "The file could not be read.",
   resultInspect: "Inspect the process",
   resultExport: "Export JSON",
+  failedDetails: "Details",
+  failedTestModel: "Test model",
 } as const;
 
 export type InspectorKey = keyof typeof inspectorEn;
@@ -514,4 +516,6 @@ export const inspectorTr: Record<InspectorKey, string> = {
   io_readFailed: "Dosya okunamadı.",
   resultInspect: "Süreci incele",
   resultExport: "JSON dışa aktar",
+  failedDetails: "Ayrıntılar",
+  failedTestModel: "Modeli test et",
 };

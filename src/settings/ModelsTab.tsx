@@ -4,6 +4,7 @@ import type { ProviderId } from "@/core/config";
 import type { Locale, MessageKey } from "@/i18n";
 import { keyState, sharedKeyCount, type SaveModelInput } from "@/models/library";
 import { MODEL_LIMIT, type ModelEntry } from "@/models/types";
+import { isReducedMotion } from "@/ui/reducedMotion.ts";
 import { Banner } from "@/ui/Banner.tsx";
 import { Button } from "@/ui/Button.tsx";
 import { EmptyState } from "@/ui/EmptyState.tsx";
@@ -53,6 +54,7 @@ export function ModelsTab({
   ask,
   notice = null,
   onCreateSession,
+  focusModelId = null,
 }: {
   t: T;
   locale: Locale;
@@ -66,6 +68,8 @@ export function ModelsTab({
   notice?: string | null;
   /** The toast after the very first model offers to go to the composer. */
   onCreateSession?: () => void;
+  /** A model to scroll to and mark when the list shows (the failed result's "Test model"). */
+  focusModelId?: string | null;
 }) {
   const toast = useToast();
   const { models, vault } = library;
@@ -90,6 +94,21 @@ export function ModelsTab({
   useEffect(() => {
     if (library.ready && sub && sub !== "new" && !editing) onNavigate(null);
   }, [library.ready, sub, editing, onNavigate]);
+
+  // "Test model" from a failed result lands on the row of the model that failed. Nothing is tested here:
+  // the user presses the row's test button. The mark is a frame round the row, gone after 2.5 s.
+  const listRef = useRef<HTMLUListElement>(null);
+  const [marked, setMarked] = useState<string | null>(null);
+  useEffect(() => {
+    if (!focusModelId || view !== "list" || !library.ready) return;
+    const row = [...(listRef.current?.querySelectorAll<HTMLElement>("[data-model-id]") ?? [])].find((item) => item.dataset.modelId === focusModelId);
+    if (!row) return;
+    row.scrollIntoView({ block: "center", behavior: isReducedMotion() ? "auto" : "smooth" });
+    row.querySelector<HTMLElement>("[data-test-button]")?.focus({ preventScroll: true });
+    setMarked(focusModelId);
+    const timer = setTimeout(() => setMarked(null), 2500);
+    return () => clearTimeout(timer);
+  }, [focusModelId, view, library.ready]);
 
   const trackDirty = useCallback(
     (value: boolean) => {
@@ -282,13 +301,14 @@ export function ModelsTab({
           }
         />
       ) : (
-        <ul className="model-list" aria-label={t("mdlListLabel")}>
+        <ul className="model-list" aria-label={t("mdlListLabel")} ref={listRef}>
           {models.map((entry) => (
             <ModelRow
               key={entry.id}
               entry={entry}
               keyState={keyState(entry, vault)}
               testing={library.testing.has(entry.id)}
+              marked={marked === entry.id}
               locale={locale}
               t={t}
               now={now}

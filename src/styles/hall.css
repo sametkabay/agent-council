@@ -474,3 +474,8 @@ button.cs-avatar:focus-visible { outline: 3px solid var(--c-focus); outline-offs
 .cs-card-think svg { transition: rotate var(--dur-base) var(--ease-out); }
 .cs-card-think[aria-expanded="true"] svg { rotate: 180deg; }
 .cs[data-reduced="true"] .cs-card-think svg { transition: none; }
+
+/* The failed-session banner (ui-ux-v2 §8.4): the actions drop under the text on a phone. */
+.result-failed .banner { flex-wrap: wrap; }
+.result-failed .banner__body { flex: 1 1 14rem; }
+.result-failed__actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }

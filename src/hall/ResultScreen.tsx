@@ -1,7 +1,8 @@
 import { useState, type CSSProperties } from "react";
-import { Check, Download, Microscope, Plus } from "lucide-react";
+import { Check, Download, Zap, Microscope, Plus } from "lucide-react";
 import { translate, type Locale, type MessageKey } from "@/i18n";
 import type { LazySummary, SessionRecord } from "@/storage/db";
+import { Banner } from "@/ui/Banner";
 import { Button } from "@/ui/Button";
 import { useFlash } from "@/ui/useFlash";
 import { agentColor, glyphChar } from "./glyphChars";
@@ -20,6 +21,8 @@ interface ResultScreenProps {
   /** Opens the session in the inspector and replay. */
   onInspect?: () => void;
   onExport?: () => void;
+  /** Failed session: opens Settings → Models on the model that failed. Left out, the button is hidden. */
+  onTestModel?: () => void;
   /** Model name per seat, for the winner card and the list. Empty names fall back to "Seat n". */
   seatNames?: readonly string[];
 }
@@ -163,7 +166,7 @@ function Other({ locale, answer, canSummarize, lazy, onSummarize, names }: Other
   );
 }
 
-export function ResultScreen({ locale, view, record, onSummarize, onNew, onInspect, onExport, seatNames }: ResultScreenProps) {
+export function ResultScreen({ locale, view, record, onSummarize, onNew, onInspect, onExport, onTestModel, seatNames }: ResultScreenProps) {
   const t = (key: MessageKey) => translate(locale, key);
   const canSummarize = record.config.referee.profileId !== null;
   /** The export button shows a check for 1.2 s after a click (ui-ux-v2 §8.3). */
@@ -178,10 +181,31 @@ export function ResultScreen({ locale, view, record, onSummarize, onNew, onInspe
       {view.winner ? <Winner locale={locale} view={view} winner={view.winner} names={seatNames} /> : null}
 
       {view.status === "failed" ? (
-        <section className="panel notice" role="alert">
-          <h2>{t("failedTitle")}</h2>
-          <p>{view.failure?.message}</p>
-        </section>
+        <div className="result-failed">
+          <Banner
+            tone="danger"
+            role="alert"
+            title={t("failedTitle")}
+            action={
+              onInspect || onTestModel ? (
+                <div className="result-failed__actions">
+                  {onInspect ? (
+                    <Button size="sm" icon={<Microscope size={16} />} onClick={onInspect}>
+                      {t("failedDetails")}
+                    </Button>
+                  ) : null}
+                  {onTestModel ? (
+                    <Button size="sm" icon={<Zap size={16} />} onClick={onTestModel}>
+                      {t("failedTestModel")}
+                    </Button>
+                  ) : null}
+                </div>
+              ) : undefined
+            }
+          >
+            {view.failure?.message}
+          </Banner>
+        </div>
       ) : null}
 
       {view.others.length > 0 ? (

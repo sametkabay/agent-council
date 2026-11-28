@@ -17,6 +17,8 @@ export interface AnswerView {
 export interface ResultView {
   status: ReplayState["status"];
   failure: ReplayState["failure"];
+  /** The seat whose model call gave up last, when the session failed on a call. `null` when no call is to blame. */
+  failedSeat: number | null;
   question: string;
   threshold: number;
   winner: AnswerView | null;
@@ -29,6 +31,21 @@ function thresholdOf(events: readonly CouncilEvent[]): number {
   const created = events.find((event) => event.type === "session.created");
   const config = (created?.data.config ?? {}) as { summarizeOverChars?: unknown };
   return typeof config.summarizeOverChars === "number" ? config.summarizeOverChars : LIMITS.summarizeOverChars;
+}
+
+/**
+ * The seat whose model call gave up last: the one that took the session down. A call that failed and
+ * then succeeded on a retry is not to blame. Referee and non-call failures give null.
+ */
+export function failedSeatOf(events: readonly CouncilEvent[]): number | null {
+  const recovered = new Set<string>();
+  for (let index = events.length - 1; index >= 0; index -= 1) {
+    const event = events[index];
+    if (!event?.call) continue;
+    if (event.type === "call.completed") recovered.add(event.call);
+    else if (event.type === "call.failed" && typeof event.seat === "number" && !recovered.has(event.call)) return event.seat;
+  }
+  return null;
 }
 
 /** The result screen's data, built from `core` events alone (live and from history alike). */
@@ -52,6 +69,7 @@ export function buildResultView(events: readonly CouncilEvent[]): ResultView {
   return {
     status: state.status,
     failure: state.failure,
+    failedSeat: state.status === "failed" ? failedSeatOf(events) : null,
     question: state.question,
     threshold,
     winner,
