@@ -35,13 +35,28 @@ for (const scheme of ["light", "dark"] as const) {
       expect(alphaOf(style.background)).toBe(1);
       expect(style.filter).toBe("none");
 
-      // Scroll the page as far as it goes: the strip must stop at the bottom edge of the bar, never under it.
-      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      // Play the replay to its last step so the page is at its full height, not the short seq 0 view.
+      const stepForward = page.getByRole("button", { name: "Step forward", exact: true });
+      for (let i = 0; i < 200 && (await stepForward.isEnabled()); i++) await stepForward.click();
+      await expect(stepForward).toBeDisabled();
+
+      // Measure the strip where it sits with no scroll. Its document Y is the scroll at which it would reach the bar.
+      await page.evaluate(() => window.scrollTo(0, 0));
+      const naturalTop = (await tabs.boundingBox())?.y;
+      expect(naturalTop).toBeDefined();
+      if (naturalTop === undefined) return;
+
+      // Scroll down. The strip must stop at the bottom edge of the bar, never under it.
+      await page.evaluate(() => window.scrollTo(0, 700));
       const barBox = await bar.boundingBox();
       const tabsBox = await tabs.boundingBox();
       expect(barBox && tabsBox).toBeTruthy();
       if (!barBox || !tabsBox) return;
-      expect(tabsBox.y).toBeGreaterThanOrEqual(barBox.y + barBox.height - 0.5);
+      const barBottom = barBox.y + barBox.height;
+      // Guard: without sticky, the strip would sit under the bar at this scroll. Otherwise the test proves nothing.
+      const scrollY = await page.evaluate(() => window.scrollY);
+      expect(naturalTop, "the strip must be under the bar when unstuck").toBeLessThan(scrollY + barBottom);
+      expect(Math.abs(tabsBox.y - barBottom)).toBeLessThanOrEqual(1);
       const zs = await page.evaluate(() => {
         const z = (selector: string) => Number(getComputedStyle(document.querySelector(selector) as Element).zIndex);
         return { bar: z("header.topbar"), tabs: z(".rv-tabs") };
