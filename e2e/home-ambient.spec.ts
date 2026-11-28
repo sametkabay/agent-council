@@ -46,12 +46,15 @@ test.describe("E1 · first open, empty store", () => {
     await expect(page.getByTestId("home-welcome")).toContainText("Ask a question, let the council debate.");
   });
 
-  test("the New session button waits for a model, and says so", async ({ page }) => {
+  test("one primary action: New session is secondary until there is a model, and leads to Models", async ({ page }) => {
     await page.goto("/");
     const button = page.getByRole("button", { name: "New session" });
-    await expect(button).toHaveAttribute("aria-disabled", "true");
-    // Playwright counts aria-disabled as disabled; a person can still click it, and it explains itself.
-    await button.click({ force: true });
+    await expect(button).toHaveClass(/btn--secondary/);
+    // The welcome card's "Add a model" is the only primary button on the screen (ui-ux-v3 §4.1, B14).
+    const primaries = page.locator(".btn--primary:visible");
+    await expect(primaries).toHaveCount(1);
+    await expect(primaries).toHaveText("Add a model");
+    await button.click();
     const dialog = await settingsOpen(page);
     await expect(page).toHaveURL(/#settings\/models\/new$/);
     await expect(dialog.getByText("At least one model is needed for a session.")).toBeVisible();
@@ -70,6 +73,27 @@ test.describe("E1 · first open, empty store", () => {
     await expect(page.getByTestId("home-ambient")).toBeVisible();
     await page.waitForTimeout(4000);
     expect(await page.evaluate(() => (window as unknown as { __cls: number }).__cls)).toBeLessThan(0.1);
+  });
+});
+
+test.describe("E1b · the phone's first screen (ui-ux-v3 §4.1, B15)", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("Add a model, How does it work? and Pause are on the first screen, and a card is always with its owner", async ({ page }) => {
+    await openWithClock(page);
+    for (const control of [page.getByRole("button", { name: "Add a model" }), page.getByRole("button", { name: "How does it work?" }), page.getByTestId("ambient-pause")]) {
+      await expect(control).toBeInViewport({ ratio: 1 });
+    }
+    await expect(stage(page)).toHaveAttribute("data-layout", "stack");
+    // Through a whole pass, the page never grows: every card body has a fixed height.
+    const height = await page.evaluate(() => document.documentElement.scrollHeight);
+    for (let elapsed = 0; elapsed < 40_000; elapsed += 1000) {
+      await page.clock.runFor(1000);
+      expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(height);
+      for (const seat of [0, 1, 2]) await expect(page.getByTestId(`ambient-seat-${seat}`).getByTestId(`ambient-card-${seat}`)).toHaveCount(1);
+      // The phone shows no struck words, ever.
+      await expect(page.locator(".ambient__seg--del")).toHaveCount(0);
+    }
   });
 });
 
@@ -105,19 +129,19 @@ test.describe("E2 · pause and reduced motion", () => {
     await expect(stage(page)).toHaveAttribute("data-slide", "true");
     await expect(page.getByTestId("home-ambient")).toHaveAttribute("data-reduced", "true");
     // No ring turns around a seat, and no typing cursor blinks.
-    await expect(page.locator('.ambient__avatar[data-ring="true"]')).toHaveCount(0);
+    await expect(page.locator('.seat-unit__avatar[data-ring="true"]')).toHaveCount(0);
     await expect(page.locator(".ambient__cursor")).toHaveCount(0);
 
     const seen = new Set<string>();
-    const positions = new Set<string>();
     for (let elapsed = 0; elapsed < 30_000; elapsed += 500) {
       await page.clock.runFor(500);
       seen.add(`${await phase(page)}|${await page.getByTestId("ambient-caption").textContent()}`);
-      positions.add(await page.locator(".ambient__pos").first().evaluate((el) => (el as HTMLElement).style.transform));
+      // No paper flies; the reader's chip says whose card it reads.
+      await expect(page.locator(".paper-token")).toHaveCount(0);
     }
-    // The slides change; a card only ever sits at one of the four seats (a flight would pass through many positions).
     expect(seen.size).toBeGreaterThanOrEqual(4);
-    expect(positions.size).toBeLessThanOrEqual(4);
+    // Every card stays fully drawn between slides (B30): only the words fade, for 140 ms at most.
+    for (const card of await page.locator(".idea-card").all()) expect(await card.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
   });
 });
 

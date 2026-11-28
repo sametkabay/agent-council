@@ -27,7 +27,7 @@ export function TopBar({
   onSettings: () => void;
   /** A session is running: History and New session wait. */
   busy: boolean;
-  /** No model yet (the ambient home): "New session" stays reachable, but soft, and leads to Models. */
+  /** No model yet (the ambient home): "New session" is a secondary button that leads to Models. */
   needsModel?: boolean;
   /** The first model was just saved: "New session" glows once. */
   halo?: boolean;
@@ -54,9 +54,10 @@ export function TopBar({
             </Button>
           </Tooltip>
         ) : needsModel ? (
-          // `aria-disabled`, not `disabled`: a disabled button cannot take focus or say why.
+          // Secondary, not primary: on the ambient home the welcome card's "Add a model" is the one
+          // primary action (ui-ux-v3 §4.1, B14). It still works: it leads to Models and says why.
           <Tooltip label={t("navNewNeedsModel")} align="end">
-            <Button className="topbar__new" variant="primary" icon={<Plus size={18} strokeWidth={1.75} />} aria-disabled="true" onClick={onNew}>
+            <Button className="topbar__new" variant="secondary" icon={<Plus size={18} strokeWidth={1.75} />} data-needs-model="true" onClick={onNew}>
               {t("navNew")}
             </Button>
           </Tooltip>

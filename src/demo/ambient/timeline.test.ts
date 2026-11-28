@@ -194,7 +194,7 @@ describe("ambientFrame · cards, notes and revisions", () => {
     let at = 0;
     while (ambientFrame(first, "en", at, 4).phase !== "round2") at += 10;
     const settled = ambientFrame(first, "en", at + BEAT.pill - 10, 4);
-    expect(settled.caption).toBe("Round 2");
+    expect(settled.caption).toBe("Round 2 begins");
     for (const [index, seat] of settled.seats.entries()) {
       expect(seat.text).toBe(first.seats[index]!.revision.en.split(/\s+/).join(" "));
       expect(seat.segments.some((segment) => segment.kind === "del")).toBe(false);
@@ -261,8 +261,9 @@ describe("ambientFrame · reduced layout", () => {
     }
   });
 
-  it("holds each slide for 3.5 s and fades it in over 200 ms", () => {
+  it("holds each slide for 3.5 s and fades its words in over 140 ms at most (B30)", () => {
     expect(reduced(0).opacity).toBe(0);
+    expect(BEAT.slideFade).toBeLessThanOrEqual(140);
     expect(reduced(BEAT.slideFade).opacity).toBe(1);
     expect(reduced(BEAT.slide - 1).opacity).toBe(1);
     expect(reduced(BEAT.slide).opacity).toBe(0);

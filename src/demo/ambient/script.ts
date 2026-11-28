@@ -252,20 +252,20 @@ export type AmbientPhase = "thinking" | "writing" | "reading" | "noting" | "revi
 export const AMBIENT_CAPTIONS: Record<Locale, Record<AmbientPhase, string>> = {
   en: {
     thinking: "Thinking",
-    writing: "Writing ideas",
-    reading: "Reading each other",
+    writing: "Writing",
+    reading: "Reading",
     noting: "Leaving notes",
     revising: "Revising",
-    round2: "Round 2",
+    round2: "Round 2 begins",
     converging: "Converging",
   },
   tr: {
     thinking: "Düşünüyor",
-    writing: "Fikirlerini yazıyor",
-    reading: "Birbirini okuyor",
+    writing: "Yazıyor",
+    reading: "Okuyor",
     noting: "Not bırakıyor",
     revising: "Revize ediyor",
-    round2: "2. tur",
+    round2: "2. tur başlıyor",
     converging: "Uzlaşıyor",
   },
 };

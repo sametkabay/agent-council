@@ -124,7 +124,7 @@ describe("HomeAmbient", () => {
     for (let spent = 0; spent < 26_000; spent += 500) {
       run(500);
       seen.add(phase());
-      expect(document.querySelector('.ambient__avatar[data-ring="true"]')).toBeNull();
+      expect(document.querySelector('.seat-unit__avatar[data-ring="true"]')).toBeNull();
       expect(document.querySelector(".ambient__cursor")).toBeNull();
     }
     expect(seen.size).toBeGreaterThanOrEqual(4);
