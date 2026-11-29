@@ -20,6 +20,7 @@ import { useMediaQuery, useTranslate } from "@/inspector/hooks";
 import { Tabs, type TabSpec } from "@/inspector/ui";
 import { Banner } from "@/ui/Banner";
 import { Button, IconButton } from "@/ui/Button";
+import { agentName } from "@/stage/agentNames";
 import { useConfirm } from "@/ui/useConfirm";
 import { useFlash } from "@/ui/useFlash";
 import type { CouncilEvent } from "@/core/types";
@@ -484,7 +485,7 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
                   {board.map((row, index) => (
                     <li key={row.seat}>
                       <span>{index + 1}</span> <GlyphIcon seat={row.seat} size={14} />
-                      <span className="ins-sr"> {glyphChar(row.seat)}</span> {seatNames[row.seat]?.trim() || t("seat", { n: row.seat + 1 })}{" "}
+                      <span className="ins-sr"> {glyphChar(row.seat)}</span> {agentName(locale, row.seat)}{" "}
                       <strong>{numbers.format(row.median)}</strong>
                     </li>
                   ))}
