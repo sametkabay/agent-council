@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 
 export type TableCenterLayout = "table" | "strip";
 
@@ -13,6 +13,7 @@ export function TableCenter({
   icon: Icon,
   round,
   elapsed,
+  foot,
   layout,
   testId,
 }: {
@@ -22,6 +23,8 @@ export function TableCenter({
   round?: string;
   /** "0:41", live only. The demo has no clock. */
   elapsed?: string;
+  /** A last small line under the meta: the referee's name in a session. */
+  foot?: ReactNode;
   layout: TableCenterLayout;
   testId?: string;
 }): ReactElement {
@@ -39,6 +42,7 @@ export function TableCenter({
             {elapsed === undefined ? null : <span className="table-center__time">{elapsed}</span>}
           </p>
         )}
+        {foot === undefined ? null : <p className="table-center__foot">{foot}</p>}
       </div>
     </div>
   );

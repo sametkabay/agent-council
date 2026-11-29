@@ -17,7 +17,8 @@ const BASE_URL = process.env.LITELLM_URL ?? "http://localhost:4000/v1";
 const MODELS = (process.env.LITELLM_MODELS ?? "evren/gemma-4-31b,evren/qwen3.8-flash-next,evren/deepseek-v4.1-flash").split(",");
 
 const test = base;
-test.use({ trace: "off", video: "off", screenshot: "off", viewport: { width: 1440, height: 900 }, locale: "en-US" });
+// A step that cannot act fails in 15 s with its locator, instead of waiting out the whole session.
+test.use({ trace: "off", video: "off", screenshot: "off", viewport: { width: 1440, height: 900 }, locale: "en-US", actionTimeout: 15_000 });
 test.skip(KEY === "", "set LITELLM_KEY to run the real-model session");
 
 const scrub = (text: string) => (KEY === "" ? text : text.split(KEY).join("<key>"));
@@ -105,6 +106,11 @@ test("a real session: times, per-seat transitions, live text, layout and themes"
     await expect(settings).toBeHidden();
     await expectHeaderFlush(page, "composer");
 
+    // The composer opens with three seats; the six-seat pass raises the count first.
+    const more = page.getByRole("button", { name: "More agents", exact: true });
+    while ((await page.locator("#seat-chip-0").count()) > 0 && (await page.locator(`#seat-chip-${MODELS.length - 1}`).count()) === 0) {
+      await more.click();
+    }
     await page.locator("#setup-question").fill("Should a city close its main street to cars on weekends? Answer in about 60 words.");
     // The shared steps wait for each list to be open before they pick from it (AGE-94).
     for (const [n, model] of MODELS.entries()) {
@@ -131,7 +137,29 @@ test("a real session: times, per-seat transitions, live text, layout and themes"
     let pageScrolled = false;
     let header = false;
     let proved = false;
+    // The frames of ui-ux-v3 §9 WP3: about 1 s, 12 s and 50 s into the run, and one while the scores are drawn.
+    // The inspector is closed (the default) until the 13 s frame opens it.
+    const frames = [
+      { at: 1_000, name: "frame-01s", open: false },
+      { at: 12_000, name: "frame-12s", open: false },
+      { at: 13_000, name: "frame-13s-inspector-open", open: true },
+      { at: 50_000, name: "frame-50s-inspector-open", open: false },
+    ];
+    let scoringShot = false;
     const started = Date.now();
+    const takeFrames = async () => {
+      const frame = frames[0];
+      if (frame && Date.now() - started >= frame.at) {
+        frames.shift();
+        if (frame.open) await page.getByRole("button", { name: "Inspector", exact: true }).click();
+        await page.screenshot({ path: info.outputPath(`${frame.name}.png`) });
+      }
+      const phase = (await page.locator(".table-center__phase").first().textContent({ timeout: 300 }).catch(() => "")) ?? "";
+      if (!scoringShot && phase.includes("Scoring")) {
+        scoringShot = true;
+        await page.screenshot({ path: info.outputPath("frame-scoring.png") });
+      }
+    };
     const liveCall = page.getByRole("region", { name: "Live call" }).first();
     while (doneAt.size < MODELS.length && Date.now() - started < 5 * 60_000) {
       // A session that ended before every seat answered is a failure, not a wait.
@@ -146,6 +174,7 @@ test("a real session: times, per-seat transitions, live text, layout and themes"
         header = true;
         await expectHeaderFlush(page, "running");
       }
+      await takeFrames();
       if (await liveCall.isVisible().catch(() => false)) {
         const reply = (await liveCall.getByRole("region", { name: "Reply so far" }).textContent({ timeout: 500 }).catch(() => "")) ?? "";
         if (reply !== "") liveReply.add(reply.length);
@@ -160,12 +189,12 @@ test("a real session: times, per-seat transitions, live text, layout and themes"
           doneAt.set(n, Date.now() - started);
           continue;
         }
-        const card = stage(n).locator(".cs-card");
-        const cardState = await card.getAttribute("data-state", { timeout: 500 }).catch(() => null);
-        if (cardState) cardStates.set(n, (cardStates.get(n) ?? new Set<string>()).add(cardState));
-        const toggle = card.locator(".cs-card-think");
+        const card = stage(n).locator(".idea-card");
+        const chipState = await stage(n).locator(".status-chip").getAttribute("data-status", { timeout: 500 }).catch(() => null);
+        if (chipState) cardStates.set(n, (cardStates.get(n) ?? new Set<string>()).add(chipState));
+        const toggle = card.locator(".live-think");
         if ((await toggle.count()) > 0) thoughts.add(n);
-        const live = card.locator('.cs-card-text[data-live="true"]');
+        const live = card.locator('.live-text[data-live="true"]');
         if ((await live.count()) > 0) {
           const text = (await live.first().textContent({ timeout: 1000 }).catch(() => "")) ?? "";
           if (text !== "") lengths.set(n, (lengths.get(n) ?? new Set<number>()).add(text.length));
@@ -196,7 +225,8 @@ test("a real session: times, per-seat transitions, live text, layout and themes"
       const path = statuses.get(n) ?? [];
       expect(path[path.length - 1], `seat ${n} ends done`).toBe("done");
       if (path.includes("writing")) expect(path.indexOf("writing"), `seat ${n} writes before it is done`).toBeLessThan(path.indexOf("done"));
-      expect([...(cardStates.get(n) ?? [])], `seat ${n}'s card was thinking while its call ran`).toContain("thinking");
+      // A fast model may go from "thinking" to "writing" between two looks; either shows the seat working on its own.
+      expect([...(cardStates.get(n) ?? [])].some((state) => ["thinking", "thinkingLong", "writing"].includes(state)), `seat ${n}'s chip showed it working while its call ran`).toBe(true);
     }
     // The page did not move or scroll while the session ran.
     expect([...scrollYs], "the page never scrolled while the session ran").toEqual([0]);
@@ -207,6 +237,12 @@ test("a real session: times, per-seat transitions, live text, layout and themes"
     expect(Math.min(...times), "a seat's first answer takes real time").toBeGreaterThan(0);
     expect(Math.max(...times) - Math.min(...times), "the seats finish at different times").toBeGreaterThan(300);
     await page.screenshot({ path: info.outputPath("hall-after-answers.png") });
+    // Keep taking the frames on the running session until it ends: the 50 s one and the one while the scores are drawn.
+    const finishBy = Date.now() + 12 * 60_000;
+    while (Date.now() < finishBy && !(await page.locator(".result").isVisible().catch(() => false))) {
+      await takeFrames();
+      await page.waitForTimeout(250);
+    }
 
     await expect(page.locator(".result")).toBeVisible({ timeout: 12 * 60_000 });
     await page.screenshot({ path: info.outputPath("result.png") });

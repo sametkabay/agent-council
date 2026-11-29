@@ -21,6 +21,13 @@ export function useFollowTail(follow: boolean): {
   const lastSet = useRef<number | null>(null);
   const wasFollowing = useRef(follow);
 
+  // A detach from the last stream must not come back with the next one: when following stops, the next stream starts attached.
+  const [prevFollow, setPrevFollow] = useState(follow);
+  if (prevFollow !== follow) {
+    setPrevFollow(follow);
+    if (!follow) setDetached(false);
+  }
+
   const mark = (el: HTMLDivElement) => {
     el.dataset.masked = el.scrollTop > 1 ? "true" : "false";
   };

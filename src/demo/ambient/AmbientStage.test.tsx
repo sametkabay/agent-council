@@ -1,13 +1,16 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { translate, type MessageKey } from "@/i18n";
 import { AmbientStage } from "./AmbientStage.tsx";
 import type { AmbientLayout } from "./geometry";
 import { AMBIENT_SCENARIOS } from "./script";
 import { ambientFrame, BEAT, type AmbientFrame } from "./timeline";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 const scenario = AMBIENT_SCENARIOS[0]!;
 const t = (key: MessageKey, vars?: Record<string, string | number>) => translate("en", key, vars);
@@ -88,5 +91,24 @@ describe("AmbientStage seats and paper", () => {
     const { container } = draw(frame);
     expect(container.querySelectorAll(".paper-token")).toHaveLength(0);
     for (const card of container.querySelectorAll<HTMLElement>(".idea-card")) expect(card.style.opacity).toBe("");
+  });
+});
+
+describe("AmbientStage docks", () => {
+  it("watches every card as well as the scene, so a dock follows a card that changes size alone", () => {
+    const observed: Element[] = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe(target: Element) {
+          observed.push(target);
+        }
+        disconnect() {}
+        unobserve() {}
+      },
+    );
+    draw(ambientFrame(scenario, "en", 12_000, 4));
+    expect(observed.filter((el) => el.classList.contains("ambient__scene"))).toHaveLength(1);
+    expect(observed.filter((el) => el.classList.contains("seat-unit"))).toHaveLength(4);
   });
 });

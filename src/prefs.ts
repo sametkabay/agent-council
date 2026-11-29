@@ -13,6 +13,8 @@ export interface Prefs {
   motion: MotionPref;
   /** Single-key shortcuts. Shortcuts with a modifier key always work (WCAG 2.1.4). */
   shortcuts: boolean;
+  /** The inspector beside a live session: closed until the user opens it, then remembered (ui-ux-v3 §4.3). */
+  inspectorOpen: boolean;
 }
 
 export const PREFS_KEY = "agent-council:prefs";
@@ -30,13 +32,14 @@ export interface PrefsRoot {
 
 export const DARK_QUERY = "(prefers-color-scheme: dark)";
 
-/** Language, theme, motion and shortcuts only. No keys, no questions. */
+/** Language, theme, motion, shortcuts and the inspector's last pick only. No keys, no questions. */
 export function loadPrefs(storage: PrefStorage | undefined, navigatorLanguage: string): Prefs {
   const fallback: Prefs = {
     locale: navigatorLanguage.toLowerCase().startsWith("tr") ? "tr" : "en",
     theme: "system",
     motion: "system",
     shortcuts: true,
+    inspectorOpen: false,
   };
   try {
     // Older records hold only `locale` and `theme` ("light" | "dark"); they read as they are.
@@ -46,6 +49,7 @@ export function loadPrefs(storage: PrefStorage | undefined, navigatorLanguage: s
       theme: raw?.theme === "light" || raw?.theme === "dark" || raw?.theme === "system" ? raw.theme : fallback.theme,
       motion: raw?.motion === "reduce" || raw?.motion === "system" ? raw.motion : fallback.motion,
       shortcuts: typeof raw?.shortcuts === "boolean" ? raw.shortcuts : fallback.shortcuts,
+      inspectorOpen: typeof raw?.inspectorOpen === "boolean" ? raw.inspectorOpen : fallback.inspectorOpen,
     };
   } catch {
     return fallback;

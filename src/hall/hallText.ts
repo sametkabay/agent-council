@@ -1,6 +1,7 @@
 import type { Locale, MessageKey } from "@/i18n";
 import { glyphChar } from "./glyphChars";
-import { statusText } from "@/stage/status";
+import { formatSeconds, seatStatusKey } from "@/stage/liveView";
+import { statusText, thinkingSeconds } from "@/stage/status";
 import type { Note, SeatState } from "./stage";
 
 export type Translate = (key: MessageKey, vars?: Record<string, string | number>) => string;
@@ -14,30 +15,27 @@ export function seatName(names: readonly string[], seat: number, t: Translate): 
   return given ? given : t("seat", { n: seat + 1 });
 }
 
-/** The seat chip's word (ui-ux-v3 §3.4). The card's kind ("Cevap", "Eleştiri") is shown on the card, not here. */
-export function seatStateText(seat: SeatState, t: Translate): string {
-  if (seat.failed) return statusText("failed", t);
-  if (seat.retry !== null && seat.status === "writing") return t("hallState_retry", { n: seat.retry });
-  switch (seat.status) {
-    case "idle":
-      return statusText("waiting", t);
-    case "writing":
-      return statusText("writing", t);
-    case "reading":
-      return statusText("reading", t);
-    case "failed":
-      return statusText("failed", t);
-    default:
-      // A finished critique has read the others; until its revision starts it still reads as "Okuyor" (B11).
-      if (seat.kind === "critique" && seat.read) return statusText("reading", t);
-      return statusText("done", t);
+/**
+ * The seat chip's word (ui-ux-v3 §3.4). The card's kind ("Cevap", "Eleştiri") is shown on the card, not
+ * here. A finished call says how long it took, measured: "Bitti · 7,0 sn", or "Bitti · —" when the log
+ * has no time (never "0"). `waitedMs` is how long a call has waited for its first token.
+ */
+export function seatStateText(seat: SeatState, t: Translate, locale: Locale, waitedMs = 0): string {
+  const key = seatStatusKey(seat, waitedMs);
+  if (key === "thinking" || key === "writing") {
+    if (seat.retry !== null) return t("hallState_retry", { n: seat.retry });
   }
+  if (key === "done") {
+    const seconds = formatSeconds(seat.ms, locale);
+    return seconds === null ? t("status_doneNoTime") : t("status_doneIn", { s: seconds });
+  }
+  if (key === "thinkingLong") return statusText(key, t, { s: thinkingSeconds(waitedMs) });
+  return statusText(key, t);
 }
 
 /** The reading progress behind a "Okuyor" chip, for its tooltip: "2/2 okudu". Empty when there is none. */
 export function seatReadDetail(seat: SeatState, t: Translate): string {
-  if (!seat.read || seat.read.m === 0) return "";
-  if (seat.status !== "reading" && !(seat.kind === "critique" && seat.status === "done")) return "";
+  if (!seat.read || seat.read.m === 0 || seat.status !== "reading") return "";
   return t("status_readProgress", { k: seat.read.k, m: seat.read.m });
 }
 

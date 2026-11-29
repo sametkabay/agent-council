@@ -49,17 +49,14 @@
 }
 
 /*
- * Desktop run and replay: the shell is one viewport tall and the page does not scroll. The stage
- * (left) is fixed in place; the log panel (right) scrolls on its own, down the `min-height: 0`
- * chain. A stage taller than a short window scrolls inside its own column rather than being cut.
- * Below 1280 px (drawer) and on a phone the page keeps its natural flow.
+ * Desktop run and replay: the shell is one viewport tall and the page does not scroll. The left
+ * column stacks the run bar or toolbar, the steps and the bars around the stage; only the stage
+ * scrolls, and only when a short window cannot hold it. The log panel (right) scrolls on its own,
+ * down the `min-height: 0` chain. Below 1280 px (drawer) and on a phone the page keeps its natural flow.
  */
 @media (min-width: 1280px) {
   .app[data-screen="running"],
   .app[data-screen="replay"] {
-    /* Height taken by everything on the stage column except the table (a replay also has its banner).
-       The text part is in rem so a larger root font keeps the table from overflowing; px + rem add up to the old value at 16 px. */
-    --stage-chrome: 380px;
     display: flex;
     flex-direction: column;
     height: 100vh;
@@ -68,9 +65,6 @@
     /* The containing block of the visually hidden helpers inside, so the clip catches them too. */
     position: relative;
   }
-  .app[data-screen="replay"] { --stage-chrome: calc(176px + 21.5rem); }
-  /* Touch targets make the replay toolbar taller on a coarse pointer. */
-  @media (pointer: coarse) { .app[data-screen="replay"] { --stage-chrome: calc(177px + 23rem); } }
   /* The bar keeps its full height; only <main> gives way. */
   .app[data-screen="running"] > .topbar,
   .app[data-screen="replay"] > .topbar { flex: none; }
@@ -101,17 +95,27 @@
   .app[data-screen="running"] .rv-main,
   .app[data-screen="replay"] .rv-main {
     min-height: 0;
-    /* Rows keep their content height: the stage scrolls rather than squeezing its parts. */
-    grid-auto-rows: max-content;
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-3);
+    overflow: hidden;
+  }
+  .app[data-screen="running"] .rv-main > *,
+  .app[data-screen="replay"] .rv-main > * { flex: none; }
+  .app[data-screen="running"] .rv-main > .ps,
+  .app[data-screen="replay"] .rv-main > .ps { margin: 0; }
+  .app[data-screen="running"] .rv-main > .cs,
+  .app[data-screen="replay"] .rv-main > .cs {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
   }
-  /* The table gives up width, not the page height: it is as tall as the room above the toolbar allows. */
-  .app[data-screen="running"] .cs[data-layout="wide"] .cs-scene,
-  .app[data-screen="replay"] .cs[data-layout="wide"] .cs-scene {
-    max-width: max(24rem, calc((100dvh - var(--stage-chrome)) * var(--cs-ratio)));
-    margin-inline: auto;
-  }
+  /* Centred while it fits; from the top once it does not (auto margins do not centre an overflow). */
+  .app[data-screen="running"] .rv-main > .cs > .cs-scene,
+  .app[data-screen="replay"] .rv-main > .cs > .cs-scene { margin-block: auto; width: 100%; }
   .app[data-screen="running"] .rv-side,
   .app[data-screen="replay"] .rv-side {
     position: static;
@@ -139,7 +143,8 @@
     animation: rv-drawer-in var(--dur-slow) var(--ease-emph) both;
   }
   /* The stage can sit under the drawer; the transport controls must not. */
-  .rv-grid[data-inspector="open"] .rp-toolbar { margin-right: calc(min(420px, 100vw) + var(--sp-2)); }
+  .rv-grid[data-inspector="open"] .rp-toolbar,
+  .rv-grid[data-inspector="open"] .statusbar { margin-right: calc(min(420px, 100vw) + var(--sp-2)); }
 }
 @keyframes rv-drawer-in { from { opacity: 0; transform: translateX(calc(var(--shift) * 4)); } to { opacity: 1; transform: none; } }
 

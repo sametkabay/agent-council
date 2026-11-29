@@ -1,7 +1,7 @@
 import type { Locale } from "@/i18n";
+import { useStageMode } from "@/stage/stageMode";
 import { CouncilStage } from "./CouncilStage";
 import type { UseStage } from "./useStage";
-import { useHallLayout } from "./useStage";
 
 interface CouncilHallProps {
   stage: UseStage;
@@ -13,23 +13,34 @@ interface CouncilHallProps {
   pace?: number;
   /** A seat was clicked: show its calls in the inspector. */
   onSeat?: (seat: number) => void;
+  /** A live session: the clock at the table and the "Still thinking" count. */
+  live?: boolean;
+  elapsedMs?: number;
+  /** The inspector is open beside the stage: narrower cards. */
+  compact?: boolean;
+  /** The composer's preview: empty seats, one line each. */
+  preview?: boolean;
 }
 
 /** The stage for the app: picks the layout for the viewport and wires the beat queue to the scene. */
-export function CouncilHall({ stage, locale, seatNames, refereeName, refereePending, pace, onSeat }: CouncilHallProps) {
-  const layout = useHallLayout();
+export function CouncilHall({ stage, locale, seatNames, refereeName, refereePending, pace, onSeat, live, elapsedMs, compact, preview }: CouncilHallProps) {
+  const mode = useStageMode();
   return (
     <CouncilStage
       state={stage.view.state}
       speed={stage.view.speed}
       reduced={stage.reduced}
       locale={locale}
-      layout={layout}
+      mode={mode}
       seatNames={seatNames}
       refereeName={refereeName}
       {...(refereePending ? { refereePending } : {})}
       {...(pace === undefined ? {} : { pace })}
       {...(onSeat ? { onSeat } : {})}
+      {...(live ? { live } : {})}
+      {...(elapsedMs === undefined ? {} : { elapsedMs })}
+      {...(compact ? { compact } : {})}
+      {...(preview ? { preview } : {})}
     />
   );
 }

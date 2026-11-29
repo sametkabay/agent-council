@@ -1,0 +1,107 @@
+import type { Locale } from "@/i18n";
+import type { SeatState, StageState } from "@/hall/stage";
+import { THINK_LONG_MS } from "@/ui/motion";
+import type { StatusKey } from "./status";
+
+/**
+ * What the live stage says, worked out from `StageState` and nothing else (ui-ux-v3 §3.4, §4.3).
+ * Kept apart from the components so each rule has a test: the chip's word, the card's kind, the
+ * table's phase, the card's height in lines.
+ */
+
+/** A first token has come: reasoning, an answer or anything streamed for the call in flight. */
+export function hasTokens(seat: SeatState): boolean {
+  return seat.typed !== null || seat.thought !== "" || seat.stream.raw !== "";
+}
+
+/**
+ * The seat's word in the status vocabulary. `waitedMs` is how long the call has been waiting for a
+ * first token; past `THINK_LONG_MS` it turns "Still thinking". A seat is "writing" once answer text
+ * is streaming into its card, and "thinking" before that, even when the model streams its reasoning.
+ */
+export function seatStatusKey(seat: SeatState, waitedMs = 0): StatusKey {
+  if (seat.failed || seat.status === "failed") return "failed";
+  switch (seat.status) {
+    case "idle":
+      return "waiting";
+    case "reading":
+      return "reading";
+    case "writing":
+      if (seat.stream.raw !== "") return "writing";
+      return waitedMs >= THINK_LONG_MS && !hasTokens(seat) ? "thinkingLong" : "thinking";
+    default:
+      return "done";
+  }
+}
+
+/** "7,0" / "7.0": one decimal, the language's own separator. `null` when there is no measured time (never "0"). */
+export function formatSeconds(ms: number | null, locale: Locale): string | null {
+  if (ms === null || !Number.isFinite(ms) || ms <= 0) return null;
+  return new Intl.NumberFormat(locale === "tr" ? "tr-TR" : "en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(ms / 1000);
+}
+
+export type CardKindKey = { key: "answer" | "revising" | "revised"; round: number };
+
+/**
+ * What the card holds: the first answer ("Cevap · Tur 1"), a revision being written ("Revizyon · Tur 2"),
+ * or a finished one ("Taslak → Revize"). A critique is not a card: its seat still holds its paper.
+ */
+export function cardKind(seat: SeatState, state: StageState): CardKindKey {
+  if (state.phase === "revise" && seat.status === "writing") return { key: "revising", round: state.round };
+  if (seat.version > 1) return { key: "revised", round: state.round };
+  return { key: "answer", round: 1 };
+}
+
+export type TablePhase = "ready" | "starting" | "thinking" | "writing" | "reading" | "noting" | "revising" | "scoring" | "summarizing" | "result" | "failed";
+
+/**
+ * The word in the middle of the table. In an answer: "Thinking" until a first answer token is on a
+ * card, then "Writing". In a critique: "Reading" until a seat is leaving its notes.
+ */
+export function tablePhase(state: StageState, live: boolean): TablePhase {
+  if (state.status === "failed" || state.phase === "failed") return "failed";
+  if (state.status === "completed" || state.phase === "done") return "result";
+  switch (state.phase) {
+    case "idle":
+      return state.status === "idle" && !live ? "ready" : "starting";
+    case "answer":
+      return state.seats.some((seat) => seat.stream.raw !== "" || seat.status === "done") ? "writing" : "thinking";
+    case "revise":
+      return "revising";
+    case "critique":
+      return state.seats.some((seat) => seat.stream.raw !== "" || seat.status === "done") ? "noting" : "reading";
+    case "score":
+      return "scoring";
+    case "referee":
+      return "summarizing";
+    default:
+      return "starting";
+  }
+}
+
+export interface CardLayoutInput {
+  count: number;
+  /** The inspector is open beside the stage: narrower cards. */
+  compact: boolean;
+  /** The phone list. */
+  stack: boolean;
+  /** The composer's quiet preview: one line, no card chrome. */
+  preview: boolean;
+}
+
+/**
+ * The body's fixed height in lines (§3.3). It never changes while the session runs, so the cards
+ * never grow: 7 lines for up to four seats, 5 for five and six, one fewer for four seats or fewer
+ * beside the inspector, 6 on a phone. The preview is one line.
+ */
+export function cardLines({ count, compact, stack, preview }: CardLayoutInput): number {
+  if (preview) return 1;
+  if (stack) return 6;
+  if (count >= 5) return 5;
+  return compact ? 6 : 7;
+}
+
+/** How many seats have finished their part of the phase (a failed seat is finished too, it will not move). */
+export function finishedSeats(state: StageState): number {
+  return state.seats.filter((seat) => seat.status === "done" || seat.status === "failed" || seat.failed).length;
+}

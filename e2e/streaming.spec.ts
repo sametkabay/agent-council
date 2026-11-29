@@ -80,36 +80,38 @@ test.describe("AGE-72 · streaming reply and thought", () => {
       await dialog.getByRole("button", { name: "Save and start" }).click();
     }
 
-    const seatCard = (n: number) => page.locator(`.cs-seat[data-seat="${n}"] .cs-card`);
+    const seatCard = (n: number) => page.locator(`.cs-seat[data-seat="${n}"] .idea-card`);
+    const seatChip = (n: number) => page.locator(`.cs-seat[data-seat="${n}"] .status-chip`);
     // Nothing has streamed yet: the card is waiting, with no text and no thought.
     await expect(seatCard(0)).toBeVisible({ timeout: 20_000 });
-    await expect(seatCard(0).locator(".cs-card-text")).toHaveCount(0);
-    await expect(seatCard(0).locator(".cs-card-think")).toHaveCount(0);
+    await expect(seatCard(0).locator(".live-text")).toHaveCount(0);
+    await expect(seatCard(0).locator(".live-think")).toHaveCount(0);
 
     // The thought arrives first. It is offered, folded, and the reply stays empty.
     await release(page, 1);
-    const toggle = seatCard(0).getByRole("button", { name: "Thinking" });
+    const toggle = seatCard(0).getByRole("button", { name: "Thinking", exact: true });
     await expect(toggle).toBeVisible({ timeout: 20_000 });
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
-    await expect(seatCard(0).locator(".cs-card-text")).toHaveCount(0);
+    await expect(seatCard(0).locator(".live-text")).toHaveCount(0);
     if (!isMobile) {
-      // The inspector follows the running call: the thought grows in its own section.
+      // The inspector is closed until it is asked for; then it follows the running call: the thought grows in its own section.
+      await page.getByRole("button", { name: "Inspector", exact: true }).click();
       const live = page.getByRole("region", { name: "Live call" }).first();
       await expect(live).toBeVisible();
       await expect(live.getByRole("region", { name: "Thinking" })).toContainText("Weighing both sides.");
       await expect(live.getByText("Waiting for the first token")).toBeVisible();
     }
     await toggle.click();
-    await expect(seatCard(0).locator(".cs-card-thought")).toContainText("Weighing both sides.");
+    await expect(seatCard(0).locator(".live-text--thought")).toContainText("Weighing both sides.");
     await toggle.click();
 
     // The first part of the reply: the card shows it, and only it.
     await release(page, 2);
-    const text = seatCard(0).locator(".cs-card-text");
+    const text = seatCard(0).locator(".live-text");
     await expect(text).toHaveText("Close the street on weekends", { timeout: 20_000 });
     const partial = (await text.textContent()) ?? "";
     await expect(text).toHaveAttribute("data-live", "true");
-    await expect(seatCard(0)).toHaveAttribute("data-state", "thinking");
+    await expect(seatChip(0)).toHaveAttribute("data-status", "writing");
     if (!isMobile) {
       const live = page.getByRole("region", { name: "Live call" }).first();
       await expect(live.getByRole("region", { name: "Reply so far" })).toContainText("Close the street on weekends");
@@ -119,7 +121,7 @@ test.describe("AGE-72 · streaming reply and thought", () => {
     await release(page, 3);
     await expect(text).toHaveText("Close the street on weekends and review it", { timeout: 20_000 });
     expect(((await text.textContent()) ?? "").length).toBeGreaterThan(partial.length);
-    await expect(seatCard(0)).toHaveAttribute("data-state", "thinking");
+    await expect(seatChip(0)).toHaveAttribute("data-status", "writing");
 
     // The end of the stream: the session goes on to its result.
     await release(page, 4);

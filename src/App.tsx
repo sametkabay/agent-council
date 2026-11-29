@@ -543,7 +543,9 @@ export default function App() {
                 seatNames={screen === "replay" ? replayNames.seats : seatNames}
                 refereeName={screen === "replay" ? replayNames.referee : refereeName}
                 source={screen === "replay" ? source : null}
-                {...(screen === "replay" ? { onExit: () => setView("setup") } : {})}
+                {...(screen === "replay" ? { onExit: () => setView("setup") } : { question: question.trim() })}
+                inspectorPref={prefs.inspectorOpen}
+                onInspectorPref={(open) => updatePrefs({ inspectorOpen: open })}
                 onImportFile={importFile}
                 importError={null}
                 secrets={() => vault.secrets()}

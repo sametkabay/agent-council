@@ -78,6 +78,8 @@ export function IdeaCard({
           className="idea-card__body"
           data-scrollable={scrollable ? "true" : undefined}
           data-follow={follow ? "true" : undefined}
+          // A body that scrolls is reachable by keyboard, or its hidden lines could not be read without a pointer.
+          tabIndex={scrollable ? 0 : undefined}
           onScroll={tail.onScroll}
         >
           {children}

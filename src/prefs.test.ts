@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { applyPrefs, loadPrefs, PREFS_KEY, resolveTheme, savePrefs, type Prefs, type PrefsRoot } from "./prefs.ts";
 import { memoryStorage } from "./testing/memoryStorage.ts";
 
-const defaults = (locale: "en" | "tr"): Prefs => ({ locale, theme: "system", motion: "system", shortcuts: true });
+const defaults = (locale: "en" | "tr"): Prefs => ({ locale, theme: "system", motion: "system", shortcuts: true, inspectorOpen: false });
 
 describe("prefs", () => {
   it("defaults to the browser language, the system theme, system motion and shortcuts on", () => {
@@ -12,10 +12,10 @@ describe("prefs", () => {
 
   it("round-trips every field and ignores junk", () => {
     const storage = memoryStorage();
-    const saved: Prefs = { locale: "tr", theme: "light", motion: "reduce", shortcuts: false };
+    const saved: Prefs = { locale: "tr", theme: "light", motion: "reduce", shortcuts: false, inspectorOpen: true };
     savePrefs(storage, saved);
     expect(loadPrefs(storage, "en")).toEqual(saved);
-    storage.setItem(PREFS_KEY, '{"locale":"xx","theme":5,"motion":"fast","shortcuts":"yes"}');
+    storage.setItem(PREFS_KEY, '{"locale":"xx","theme":5,"motion":"fast","shortcuts":"yes","inspectorOpen":"open"}');
     expect(loadPrefs(storage, "en")).toEqual(defaults("en"));
     storage.setItem(PREFS_KEY, "not json");
     expect(loadPrefs(storage, "tr")).toEqual(defaults("tr"));
@@ -34,15 +34,15 @@ describe("prefs", () => {
   it("reads a record from before motion and shortcuts existed and keeps its choices", () => {
     const storage = memoryStorage();
     storage.setItem(PREFS_KEY, '{"locale":"tr","theme":"light"}');
-    expect(loadPrefs(storage, "en")).toEqual({ locale: "tr", theme: "light", motion: "system", shortcuts: true });
+    expect(loadPrefs(storage, "en")).toEqual({ locale: "tr", theme: "light", motion: "system", shortcuts: true, inspectorOpen: false });
     storage.setItem(PREFS_KEY, '{"locale":"en","theme":"dark"}');
-    expect(loadPrefs(storage, "tr")).toEqual({ locale: "en", theme: "dark", motion: "system", shortcuts: true });
+    expect(loadPrefs(storage, "tr")).toEqual({ locale: "en", theme: "dark", motion: "system", shortcuts: true, inspectorOpen: false });
   });
 
   it("keeps a valid field when another one is junk", () => {
     const storage = memoryStorage();
     storage.setItem(PREFS_KEY, '{"locale":"tr","theme":"nope","motion":"reduce","shortcuts":false}');
-    expect(loadPrefs(storage, "en")).toEqual({ locale: "tr", theme: "system", motion: "reduce", shortcuts: false });
+    expect(loadPrefs(storage, "en")).toEqual({ locale: "tr", theme: "system", motion: "reduce", shortcuts: false, inspectorOpen: false });
   });
 
   it("a storage that throws never breaks saving", () => {
@@ -66,7 +66,7 @@ describe("applyPrefs", () => {
 
   it("writes the resolved theme, the pick, the motion pref and the language", () => {
     const el = root();
-    const resolved = applyPrefs(el, { locale: "tr", theme: "system", motion: "reduce", shortcuts: true }, true);
+    const resolved = applyPrefs(el, { locale: "tr", theme: "system", motion: "reduce", shortcuts: true, inspectorOpen: false }, true);
     expect(resolved).toBe("dark");
     expect(el.dataset).toEqual({ theme: "dark", themePref: "system", motion: "reduce" });
     expect(el.lang).toBe("tr");
