@@ -73,6 +73,37 @@ function fieldFor(issue: SetupIssue, draft: SetupDraft, models: readonly ModelEn
 }
 
 /**
+ * The lines of the summary (ui-ux-v3 §4.2). Seats with no model are one line, "3 seats have no model
+ * yet", that leads to the first of them; the question, the referee and each key keep their own line.
+ */
+function summaryLines(
+  issues: readonly SetupIssue[],
+  draft: SetupDraft,
+  models: readonly ModelEntry[],
+  locale: Locale,
+  t: (key: MessageKey, vars?: Record<string, string | number>) => string,
+  onEnterKey: (issue: KeyIssue) => void,
+): FieldError[] {
+  const empty = issues.filter((issue): issue is Extract<SetupIssue, { code: "seat_empty" }> => issue.code === "seat_empty");
+  const lines: FieldError[] = [];
+  let emptyDone = false;
+  for (const issue of issues) {
+    if (issue.code === "seat_empty" && empty.length > 1) {
+      if (emptyDone) continue;
+      emptyDone = true;
+      lines.push({ fieldId: `seat-chip-${empty[0]!.seat}`, message: t("cmpIssueSeats", { n: empty.length }) });
+      continue;
+    }
+    lines.push({
+      fieldId: fieldFor(issue, draft, models),
+      message: describeIssue(locale, issue),
+      ...(issue.code === "key_missing" ? { action: { label: t("cmpEnterKey"), onClick: () => onEnterKey(issue) } } : {}),
+    });
+  }
+  return lines;
+}
+
+/**
  * The new-session form (ui-ux-v2 §5), the home screen of the ready mode. A question, N seats that
  * take a model from the library and nothing else, rounds, and the referee, who has no default.
  * Problems show up only once a start was tried: first as a summary that leads to each field.
@@ -121,13 +152,7 @@ export function Composer(props: ComposerProps) {
     );
   }
 
-  const errors: FieldError[] = tried
-    ? issues.map((issue) => ({
-        fieldId: fieldFor(issue, draft, models),
-        message: describeIssue(locale, issue),
-        ...(issue.code === "key_missing" ? { action: { label: t("cmpEnterKey"), onClick: () => props.onEnterKey(issue) } } : {}),
-      }))
-    : [];
+  const errors: FieldError[] = tried ? summaryLines(issues, draft, models, locale, t, props.onEnterKey) : [];
 
   const seats = draft.seatModelIds.slice(0, draft.agentCount);
   const refereeModel = models.find((model) => model.id === draft.referee);
@@ -139,6 +164,8 @@ export function Composer(props: ComposerProps) {
   const single = models.length === 1 ? models[0] : undefined;
   const hasEmpty = seats.some((id) => id === null);
   const anySeat = draft.seatModelIds.some((id) => id !== null);
+  const canSame = models.length > 1 && draft.seatModelIds[0] !== null;
+  const canSpread = models.length > 1;
 
   return (
     <form
@@ -178,8 +205,11 @@ export function Composer(props: ComposerProps) {
       </div>
 
       <div className="composer__seats">
-        <div className="composer__field">
-          <span className="composer__label">{t("cmpAgents")}</span>
+        <div className="composer__seats-head">
+          <span className="composer__label" id="composer-agents-label">
+            {t("cmpAgents")}
+            {restored.seats && anySeat ? <Badge>{t("cmpLast")}</Badge> : null}
+          </span>
           <Stepper
             value={draft.agentCount}
             min={LIMITS.minAgents}
@@ -189,6 +219,19 @@ export function Composer(props: ComposerProps) {
             increaseLabel={t("cmpAgentsMore")}
             onChange={(count) => onDraft(withAgentCount(draft, count))}
           />
+          {canSame || canSpread || anySeat ? (
+            <div className="composer__more">
+              <SeatMenu
+                t={t}
+                canSame={canSame}
+                canSpread={canSpread}
+                canClear={anySeat}
+                onSame={() => onDraft(assignSameModel(draft))}
+                onSpread={() => onDraft(distributeModels(draft, models))}
+                onClear={() => onDraft(clearSeats(draft))}
+              />
+            </div>
+          ) : null}
         </div>
         <ul className="composer__chips" aria-label={t("cmpSeats")}>
           {seats.map((id, seat) => (
@@ -205,17 +248,6 @@ export function Composer(props: ComposerProps) {
             </li>
           ))}
         </ul>
-        <div className="composer__more">
-          <SeatMenu
-            t={t}
-            canSame={models.length > 1 && draft.seatModelIds[0] !== null}
-            canSpread={models.length > 1}
-            canClear={anySeat}
-            onSame={() => onDraft(assignSameModel(draft))}
-            onSpread={() => onDraft(distributeModels(draft, models))}
-            onClear={() => onDraft(clearSeats(draft))}
-          />
-        </div>
       </div>
 
       {single && hasEmpty ? (
@@ -226,11 +258,6 @@ export function Composer(props: ComposerProps) {
         </p>
       ) : null}
       {repeatedModel(draft) ? <p className="composer__note">{t("cmpRepeat")}</p> : null}
-      {restored.seats && anySeat ? (
-        <p className="composer__note">
-          <Badge>{t("cmpLast")}</Badge>
-        </p>
-      ) : null}
 
       <div className="composer__settings">
         <div className="composer__field">

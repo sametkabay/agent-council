@@ -49,6 +49,13 @@ function setup(over: Partial<HistoryDrawerProps> = {}, locale: Locale = "en") {
 
 const rows = () => screen.getAllByRole("listitem").filter((row) => row.classList.contains("hd__row"));
 
+
+/** Opens the "⋯" of the row asked about and chooses one of its actions. */
+function rowMenu(question: string, action: string) {
+  fireEvent.click(within(screen.getByRole("group", { name: question })).getByRole("button", { name: "More actions" }));
+  fireEvent.click(screen.getByRole("button", { name: action }));
+}
+
 describe("HistoryDrawer", () => {
   it("says the sessions are kept in memory when storage is unavailable", () => {
     setup({ storageUnavailable: true });
@@ -156,15 +163,43 @@ describe("HistoryDrawer", () => {
     expect(document.querySelector(".hd__loading")?.getAttribute("aria-busy")).toBe("true");
   });
 
-  it("the question opens the result; the row actions replay and export, and are named by their row", () => {
+  it("the question opens the result; the row actions replay and export, and are named by their row", async () => {
     const props = setup();
     fireEvent.click(screen.getByRole("button", { name: /Which database for the cache\?/ }));
     expect(props.onOpen).toHaveBeenCalledWith("a");
     const group = screen.getByRole("group", { name: "Rewrite it in Rust?" });
     fireEvent.click(within(group).getByRole("button", { name: "Replay" }));
     expect(props.onReplay).toHaveBeenCalledWith("b");
-    fireEvent.click(within(group).getByRole("button", { name: "Export" }));
+    rowMenu("Rewrite it in Rust?", "Export");
     expect(props.onExport).toHaveBeenCalledWith("b");
+    expect(await screen.findByText("Record downloaded (.json)")).toBeTruthy();
+  });
+
+  it("each row says what its actions do: Open and Replay are labelled, Export and Delete wait behind ⋯ (B26)", () => {
+    const props = setup();
+    const group = screen.getByRole("group", { name: "Rewrite it in Rust?" });
+    expect(within(group).getAllByRole("button").map((button) => button.textContent || button.getAttribute("aria-label"))).toEqual(["Open", "Replay", "More actions"]);
+    fireEvent.click(within(group).getByRole("button", { name: "Open" }));
+    expect(props.onOpen).toHaveBeenCalledWith("b");
+    expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
+    fireEvent.click(within(group).getByRole("button", { name: "More actions" }));
+    expect(screen.getByRole("button", { name: "Export" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Delete" })).toBeTruthy();
+    expect(within(screen.getByRole("dialog", { name: "More actions" })).queryByRole("button", { name: "Replay" })).toBeNull();
+  });
+
+  it("on a phone the row opens the result and ⋯ holds Replay, Export and Delete", () => {
+    const media = globalThis.matchMedia;
+    globalThis.matchMedia = ((query: string) => ({ matches: query.includes("max-width: 639px"), media: query, addEventListener: () => undefined, removeEventListener: () => undefined })) as unknown as typeof globalThis.matchMedia;
+    try {
+      const props = setup();
+      const group = screen.getByRole("group", { name: "Rewrite it in Rust?" });
+      expect(within(group).getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(["More actions"]);
+      rowMenu("Rewrite it in Rust?", "Replay");
+      expect(props.onReplay).toHaveBeenCalledWith("b");
+    } finally {
+      globalThis.matchMedia = media;
+    }
   });
 
   it("the sample record opens the demo replay", () => {
@@ -183,7 +218,7 @@ describe("HistoryDrawer", () => {
   it("delete says so in a toast with Undo, and Undo brings it back", async () => {
     const restore = vi.fn(async () => undefined);
     const props = setup({ onDelete: vi.fn(async () => restore) });
-    fireEvent.click(within(screen.getByRole("group", { name: "Rewrite it in Rust?" })).getByRole("button", { name: "Delete" }));
+    rowMenu("Rewrite it in Rust?", "Delete");
     expect(props.onDelete).toHaveBeenCalledWith("b");
     expect(await screen.findByText("Session deleted")).toBeTruthy();
     fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
@@ -196,7 +231,7 @@ describe("HistoryDrawer", () => {
       throw new Error("quota");
     });
     setup({ onDelete: vi.fn(async () => restore) });
-    fireEvent.click(within(screen.getByRole("group", { name: "Rewrite it in Rust?" })).getByRole("button", { name: "Delete" }));
+    rowMenu("Rewrite it in Rust?", "Delete");
     fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
     expect(await screen.findByText("The session could not be restored.")).toBeTruthy();
     expect(screen.queryByText("Session restored")).toBeNull();
@@ -204,7 +239,7 @@ describe("HistoryDrawer", () => {
 
   it("a delete that cannot be undone offers no Undo", async () => {
     setup();
-    fireEvent.click(within(screen.getByRole("group", { name: "Rewrite it in Rust?" })).getByRole("button", { name: "Delete" }));
+    rowMenu("Rewrite it in Rust?", "Delete");
     expect(await screen.findByText("Session deleted")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
   });

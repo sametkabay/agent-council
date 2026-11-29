@@ -1,14 +1,15 @@
-import { Check, Download, History, Play, Search, Trash2 } from "lucide-react";
+import { Download, History, Play, Search, Trash2 } from "lucide-react";
 import { useState } from "react";
 import type { Locale, MessageKey } from "@/i18n";
 import { ImportButton } from "@/replay/ImportButton";
 import type { SessionListItem } from "@/storage/db";
 import { Badge } from "@/ui/Badge";
 import { Banner } from "@/ui/Banner";
-import { Button, IconButton } from "@/ui/Button";
+import { ActionMenu } from "@/ui/ActionMenu";
+import { Button } from "@/ui/Button";
 import { Drawer } from "@/ui/Drawer";
 import { EmptyState } from "@/ui/EmptyState";
-import { useFlash } from "@/ui/useFlash";
+import { useMediaQuery } from "@/ui/useMediaQuery";
 import { useToast } from "@/ui/toastContext";
 import { filterSessions, groupSessions, relativeTime, type HistoryGroupId } from "./groups";
 
@@ -43,30 +44,16 @@ export interface HistoryDrawerProps {
   now: number;
 }
 
-/** One saved session's export. Its icon turns into a check for 1.2 s after the click (ui-ux-v2 §8.3). */
-function ExportRowButton({ label, onExport }: { label: string; onExport: () => void }) {
-  const [done, flash] = useFlash();
-  return (
-    <IconButton
-      size="sm"
-      label={label}
-      icon={done ? <Check size={16} strokeWidth={1.75} /> : <Download size={16} strokeWidth={1.75} />}
-      onClick={() => {
-        onExport();
-        flash();
-      }}
-    />
-  );
-}
-
 /**
  * The saved sessions as a right-hand drawer (ui-ux-v2 §2.7): search, import, the pinned sample
- * record, then the sessions grouped by day. Each row opens the result, the replay, an export or a
- * delete with Undo.
+ * record, then the sessions grouped by day. Each row says what it does (ui-ux-v3 §4.8, B26): on a
+ * wide screen "Open" (the result) and "Replay" as labelled buttons, and "⋯" for Export and Delete
+ * (with Undo); on a phone the row itself opens the result and "⋯" holds the rest.
  */
 export function HistoryDrawer(props: HistoryDrawerProps) {
   const { t, locale, open, items, now } = props;
   const toast = useToast();
+  const narrow = useMediaQuery("(max-width: 639px)");
   const [query, setQuery] = useState("");
   // A closed drawer forgets its search.
   const [wasOpen, setWasOpen] = useState(open);
@@ -169,9 +156,31 @@ export function HistoryDrawer(props: HistoryDrawerProps) {
                     </span>
                   </button>
                   <div className="hd__actions" role="group" aria-label={item.question}>
-                    <IconButton size="sm" label={t("hsReplay")} icon={<Play size={16} strokeWidth={1.75} />} onClick={() => props.onReplay(item.sid)} />
-                    <ExportRowButton label={t("hsExport")} onExport={() => props.onExport(item.sid)} />
-                    <IconButton size="sm" label={t("hsDelete")} icon={<Trash2 size={16} strokeWidth={1.75} />} onClick={() => void remove(item)} />
+                    {narrow ? null : (
+                      <>
+                        <Button size="sm" variant="ghost" onClick={() => props.onOpen(item.sid)}>
+                          {t("hsOpen")}
+                        </Button>
+                        <Button size="sm" variant="ghost" icon={<Play size={16} strokeWidth={1.75} />} onClick={() => props.onReplay(item.sid)}>
+                          {t("hsReplay")}
+                        </Button>
+                      </>
+                    )}
+                    <ActionMenu
+                      label={t("hsMore")}
+                      items={[
+                        ...(narrow ? [{ label: t("hsReplay"), icon: <Play size={16} strokeWidth={1.75} />, onSelect: () => props.onReplay(item.sid) }] : []),
+                        {
+                          label: t("hsExport"),
+                          icon: <Download size={16} strokeWidth={1.75} />,
+                          onSelect: () => {
+                            props.onExport(item.sid);
+                            toast({ tone: "success", message: t("hsExported") });
+                          },
+                        },
+                        { label: t("hsDelete"), icon: <Trash2 size={16} strokeWidth={1.75} />, danger: true, onSelect: () => void remove(item) },
+                      ]}
+                    />
                   </div>
                 </li>
               ))}

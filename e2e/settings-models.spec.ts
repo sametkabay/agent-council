@@ -63,7 +63,9 @@ test.describe("E4 · add a preset model", () => {
     await expect(rows(page)).toHaveCount(1);
     await expect(rows(page).first()).toContainText("In this tab");
 
-    await rows(page).first().getByRole("button", { name: "Delete gpt-x" }).click();
+    // Delete sits behind the row's "⋯" (ui-ux-v3 §4.9).
+    await rows(page).first().getByRole("button", { name: "More actions for gpt-x" }).click();
+    await page.getByRole("button", { name: "Delete gpt-x" }).click();
     await expect(rows(page)).toHaveCount(0);
     await page.getByRole("button", { name: "Undo" }).click();
     await expect(rows(page)).toHaveCount(1);

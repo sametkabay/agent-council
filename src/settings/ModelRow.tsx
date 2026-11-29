@@ -1,12 +1,15 @@
 import { CircleAlert, CircleCheck, Copy, KeyRound, Pencil, Trash2, Zap } from "lucide-react";
+import { shortenModelName } from "@/stage/modelName";
 import type { Locale, MessageKey } from "@/i18n";
 import type { KeyState } from "@/models/library";
 import { connectionMessage, connectionShort } from "@/models/messages";
 import { effectiveBaseUrl, type ModelEntry } from "@/models/types";
 import { PROVIDERS } from "@/providers-http";
 import { Badge } from "@/ui/Badge.tsx";
-import { IconButton } from "@/ui/Button.tsx";
+import { ActionMenu } from "@/ui/ActionMenu.tsx";
+import { Button } from "@/ui/Button.tsx";
 import { cx } from "@/ui/cx.ts";
+import { useMediaQuery } from "@/ui/useMediaQuery.ts";
 import { ProviderBadge } from "./ProviderGrid.tsx";
 import { providerName } from "./providerName.ts";
 
@@ -79,7 +82,12 @@ function TestStatus({ entry, testing, locale, t, now }: { entry: ModelEntry; tes
   );
 }
 
-/** One model of the library: who it is, how its key stands, how its last test went, and what can be done to it. */
+/**
+ * One model of the library (ui-ux-v3 §4.9, B25), read in two lines: the name, shortened in the middle
+ * when it is long, then `provider · host` with the model id once, in mono, where it differs from the
+ * name. Under them the key and the last test. "Test" is the one visible action; Edit, Duplicate and
+ * Delete sit behind "⋯".
+ */
 export function ModelRow({
   entry,
   keyState,
@@ -111,29 +119,58 @@ export function ModelRow({
   canDuplicate: boolean;
 }) {
   const host = hostOf(entry);
+  const narrow = useMediaQuery("(max-width: 639px)");
+  const title = shortenModelName(entry.label, narrow ? 28 : 46);
+  // The id is written once: in the title when the name is the id, else here.
+  const showId = entry.model !== entry.label || title !== entry.label;
   return (
     <li className={cx("model-row", marked && "model-row--marked")} data-model-id={entry.id}>
       <ProviderBadge provider={entry.provider} />
       <div className="model-row__main">
-        <p className="model-row__title">{entry.label}</p>
-        <p className="model-row__meta" lang="en" translate="no">
-          {providerName(entry.provider, t)} · {entry.model}
-          {host ? ` · ${host}` : ""}
+        <p className="model-row__title" title={title === entry.label ? undefined : entry.label}>
+          {title}
         </p>
-        <KeyChip state={keyState} t={t} onFix={onFixKey} />
+        <p className="model-row__meta">
+          <span>{providerName(entry.provider, t)}</span>
+          {host ? <span lang="en" translate="no">{host}</span> : null}
+          {showId ? (
+            <code className="model-row__id" lang="en" translate="no">
+              {entry.model}
+            </code>
+          ) : null}
+        </p>
+        <div className="model-row__chips">
+          <KeyChip state={keyState} t={t} onFix={onFixKey} />
+          <TestStatus entry={entry} testing={testing} locale={locale} t={t} now={now} />
+        </div>
       </div>
-      <TestStatus entry={entry} testing={testing} locale={locale} t={t} now={now} />
       <div className="model-row__actions">
-        <IconButton size="sm" data-test-button="" label={t("mdlActionTest", { name: entry.label })} icon={<Zap className={testing ? "spin" : undefined} size={18} strokeWidth={1.75} />} aria-disabled={testing || undefined} onClick={() => (testing ? undefined : onTest())} />
-        <IconButton size="sm" label={t("mdlActionEdit", { name: entry.label })} icon={<Pencil size={18} strokeWidth={1.75} />} onClick={onEdit} />
-        <IconButton
+        <Button
           size="sm"
-          label={canDuplicate ? t("mdlActionDuplicate", { name: entry.label }) : t("mdlLimitReason")}
-          icon={<Copy size={18} strokeWidth={1.75} />}
-          aria-disabled={canDuplicate ? undefined : true}
-          onClick={() => (canDuplicate ? onDuplicate() : undefined)}
+          variant="secondary"
+          data-test-button=""
+          icon={<Zap size={16} strokeWidth={1.75} />}
+          loading={testing}
+          aria-label={t("mdlActionTest", { name: entry.label })}
+          onClick={onTest}
+        >
+          {t("mdlTestShort")}
+        </Button>
+        <ActionMenu
+          label={t("mdlMore", { name: entry.label })}
+          items={[
+            { label: t("mdlEdit"), ariaLabel: t("mdlActionEdit", { name: entry.label }), icon: <Pencil size={16} strokeWidth={1.75} />, onSelect: onEdit },
+            {
+              label: t("mdlDuplicate"),
+              ariaLabel: t("mdlActionDuplicate", { name: entry.label }),
+              icon: <Copy size={16} strokeWidth={1.75} />,
+              disabled: !canDuplicate,
+              hint: t("mdlLimitReason"),
+              onSelect: onDuplicate,
+            },
+            { label: t("mdlDelete"), ariaLabel: t("mdlActionDelete", { name: entry.label }), icon: <Trash2 size={16} strokeWidth={1.75} />, danger: true, onSelect: onDelete },
+          ]}
         />
-        <IconButton size="sm" label={t("mdlActionDelete", { name: entry.label })} icon={<Trash2 size={18} strokeWidth={1.75} />} onClick={onDelete} />
       </div>
     </li>
   );

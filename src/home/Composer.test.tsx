@@ -132,9 +132,7 @@ describe("errors wait for the first try", () => {
     const lines = within(box).getAllByRole("link").map((link) => link.textContent);
     expect(lines).toEqual([
       "Write the question.",
-      "Choose a model for seat 1.",
-      "Choose a model for seat 2.",
-      "Choose a model for seat 3.",
+      "3 seats have no model yet. Choose one for each.",
       "Choose a referee model, or “No referee”.",
     ]);
     expect(document.getElementById("setup-question")?.getAttribute("aria-invalid")).toBe("true");
@@ -144,12 +142,24 @@ describe("errors wait for the first try", () => {
     setup();
     fireEvent.click(start());
     const box = summary() as HTMLElement;
-    fireEvent.click(within(box).getByRole("link", { name: "Choose a model for seat 2." }));
-    expect(document.activeElement).toBe(chip(1));
+    // The empty seats are one line, and it leads to the first of them (ui-ux-v3 §4.2).
+    fireEvent.click(within(box).getByRole("link", { name: "3 seats have no model yet. Choose one for each." }));
+    expect(document.activeElement).toBe(chip(0));
     fireEvent.click(within(box).getByRole("link", { name: "Write the question." }));
     expect(document.activeElement?.id).toBe("setup-question");
     fireEvent.click(within(box).getByRole("link", { name: /referee/ }));
     expect(document.activeElement?.id).toBe("setup-referee");
+  });
+
+  it("one empty seat keeps its own line; two or more are counted on one line that leads to the first", () => {
+    setup();
+    pick(0, "Claude y");
+    fireEvent.click(start());
+    expect(within(summary() as HTMLElement).getByRole("link", { name: "2 seats have no model yet. Choose one for each." })).toBeTruthy();
+    pick(1, "Claude y");
+    const box = summary() as HTMLElement;
+    fireEvent.click(within(box).getByRole("link", { name: "Choose a model for seat 3." }));
+    expect(document.activeElement).toBe(chip(2));
   });
 
   it("fixing a field takes its line off the list; fixing everything empties it", () => {

@@ -79,7 +79,7 @@
 .model-row {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  grid-template-areas: "badge main" "status status" "actions actions";
+  grid-template-areas: "badge main" "actions actions";
   gap: var(--sp-2) var(--sp-3);
   align-items: start;
   padding: var(--sp-3) var(--sp-4);
@@ -89,23 +89,26 @@
 .model-row--marked { outline: 2px solid var(--c-accent); outline-offset: -2px; }
 .model-row + .model-row { border-top: 1px solid var(--c-border); }
 .model-row > .prov-badge { grid-area: badge; }
-.model-row__main { grid-area: main; display: grid; gap: var(--sp-1); min-width: 0; justify-items: start; }
-.model-row__title { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
-.model-row__meta { margin: 0; font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--c-text-muted); overflow-wrap: anywhere; font-family: var(--font-mono); }
-.model-row__status { grid-area: status; margin: 0; display: grid; gap: var(--sp-1); justify-items: start; }
+.model-row__main { grid-area: main; display: grid; gap: 2px; min-width: 0; }
+/* Line 1: the name on one line (shortened in the middle in ModelRow.tsx, an ellipsis as the last resort). */
+.model-row__title { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+/* Line 2: provider · host · model id, muted; only the id is mono (B25). */
+.model-row__meta { display: flex; flex-wrap: wrap; align-items: baseline; margin: 0; font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--c-text-muted); }
+.model-row__meta > span + span::before { content: "·"; margin: 0 var(--sp-1); color: var(--c-text-subtle); }
+/* The id, when it is not the name, on a line of its own: it never starts a wrapped line with a stray "·". */
+.model-row__id { flex: 1 0 100%; min-width: 0; font-family: var(--font-mono); font-size: var(--fs-xs); overflow-wrap: anywhere; }
+.model-row__chips { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--sp-1) var(--sp-2); margin-top: var(--sp-1); }
+.model-row__status { margin: 0; display: grid; gap: var(--sp-1); justify-items: start; }
 .model-row__status--stale { opacity: 0.7; }
 .model-row__error { margin: 0; font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--c-danger); }
 .model-row__note { margin: 0; font-size: var(--fs-xs); line-height: var(--lh-xs); color: var(--c-text-muted); }
-.model-row__actions { grid-area: actions; display: flex; gap: var(--sp-1); justify-content: flex-end; }
-.model-row [aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
+.model-row__actions { grid-area: actions; display: flex; align-items: center; gap: var(--sp-1); justify-content: flex-end; }
 
 @media (min-width: 640px) {
   .model-row {
-    grid-template-columns: auto minmax(0, 1fr) minmax(0, 14rem) auto;
-    grid-template-areas: "badge main status actions";
-    align-items: center;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "badge main actions";
   }
-  .model-row__actions { justify-content: flex-start; }
 }
 
 .model-chip {
@@ -133,8 +136,10 @@
 /* ---- Model form -------------------------------------------------------------------------- */
 
 .model-form { display: grid; gap: var(--sp-4); }
-.model-form__head { display: flex; align-items: center; gap: var(--sp-3); }
-.model-form__head-text { display: grid; gap: var(--sp-1); justify-items: start; min-width: 0; }
+/* "← Provider" sits on the title's line (ui-ux-v3 §4.9, B24); on a phone the title wraps beside its badge. */
+.model-form__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); }
+.model-form__back { flex: none; margin-left: calc(var(--sp-2) * -1); }
+.model-form__head-text { display: flex; align-items: center; gap: var(--sp-3); flex: 1 1 16rem; min-width: 0; }
 .model-form__title { margin: 0; font-size: var(--fs-h3); line-height: var(--lh-h3); font-weight: 600; overflow-wrap: anywhere; }
 .model-form__section { display: grid; gap: var(--sp-2); }
 .model-form__section-title { margin: 0; font-size: var(--fs-body); font-weight: 600; }
@@ -171,25 +176,30 @@
   .model-headers__row > :nth-child(3) { grid-column: auto; grid-row: auto; align-self: end; }
 }
 
-.model-form__result .banner { margin: 0; }
-.model-form__result-line { display: inline-flex; align-items: center; gap: var(--sp-2); }
-
-/* The action bar sticks to the bottom of the scrolling panel so Save is never out of reach. */
+/* The action bar sticks to the bottom of the scrolling panel so Save is never out of reach. It is one
+   row, 64 px (72 px on a phone); the last test, or what a test costs, is a thin strip above it (B24). */
 .model-form__actions {
   position: sticky;
   bottom: calc(var(--sp-4) * -1);
   display: grid;
-  gap: var(--sp-3);
   margin: 0 calc(var(--sp-4) * -1) calc(var(--sp-4) * -1);
-  padding: var(--sp-3) var(--sp-4);
   border-top: 1px solid var(--c-border);
   background: var(--c-surface);
 }
 
-.model-form__test { display: grid; gap: var(--sp-1); justify-items: start; }
+.model-form__strip { min-height: 28px; padding: var(--sp-1) var(--sp-4) 0; font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--c-text-muted); }
+.model-form__strip-line { display: inline-flex; align-items: center; gap: var(--sp-2); }
+.model-form__strip-line svg { flex: none; }
+.model-form__strip-line--ok { color: var(--c-success); font-weight: 550; }
+.model-form__strip-line--danger { color: var(--c-danger); font-weight: 550; }
+
+.model-form__bar { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); min-height: 72px; padding: 0 var(--sp-4); }
+@media (min-width: 640px) { .model-form__bar { min-height: 64px; } }
 .model-form__buttons { display: flex; justify-content: flex-end; gap: var(--sp-2); }
-@media (min-width: 640px) {
-  .model-form__actions { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.model-form__short { display: none; }
+@media (max-width: 639px) {
+  .model-form__long { display: none; }
+  .model-form__short { display: inline; }
 }
 
 /* ---- Data and About ---------------------------------------------------------------------- */
