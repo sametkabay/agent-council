@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { sampleEvents } from "@/testing/sampleEvents";
 import { InspectorPanel } from "./InspectorPanel";
@@ -104,6 +104,30 @@ describe("InspectorPanel", () => {
   });
 });
 
+describe("InspectorPanel call list", () => {
+  it("scrolls the list, not the page, so the followed call is in view", () => {
+    // jsdom has no layout: 48 px rows in a 96 px window.
+    const index = (node: HTMLElement) => [...node.parentElement!.children].indexOf(node);
+    vi.spyOn(HTMLElement.prototype, "offsetTop", "get").mockImplementation(function (this: HTMLElement) {
+      return this.matches("li") ? index(this) * 48 : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this.matches("li") ? 48 : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this.matches("ul") ? 96 : 0;
+    });
+    show(50);
+    const list = screen.getByRole("listbox", { name: "Calls" });
+    const rows = screen.getAllByRole("option");
+    const at = rows.findIndex((row) => row.getAttribute("aria-selected") === "true");
+    expect(at).toBeGreaterThan(1);
+    // The followed row ends at the foot of the window.
+    expect(list.scrollTop).toBe((at + 1) * 48 - 96);
+    vi.restoreAllMocks();
+  });
+});
+
 describe("InspectorPanel seat filter", () => {
   const panel = (seatFilter: { seat: number; nonce: number } | null, seq = 50) => (
     <InspectorPanel events={upTo(seq)} seatNames={["Ada", "Bo", "Cy"]} locale="en" started onFilterLog={() => {}} seatFilter={seatFilter} />
@@ -124,5 +148,40 @@ describe("InspectorPanel seat filter", () => {
     fireEvent.click(within(screen.getByRole("radiogroup", { name: "Seat" })).getByRole("radio", { name: /All/ }));
     rerender(panel({ seat: 0, nonce: 2 }));
     for (const option of screen.getAllByRole("option")) expect(option.textContent).toContain("S1");
+  });
+
+  it("scrolls to the open call once a hidden list is shown (phone tab, closed drawer)", () => {
+    const index = (node: HTMLElement) => [...node.parentElement!.children].indexOf(node);
+    let shown = false;
+    const callbacks: Array<() => void> = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: () => void) {
+          callbacks.push(callback);
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    vi.spyOn(HTMLElement.prototype, "offsetTop", "get").mockImplementation(function (this: HTMLElement) {
+      return this.matches("li") && shown ? index(this) * 48 : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this.matches("li") && shown ? 48 : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this.matches("ul") && shown ? 96 : 0;
+    });
+    show(50);
+    const list = screen.getByRole("listbox", { name: "Calls" });
+    // Hidden: every measure is 0 and the list stays where it is.
+    expect(list.scrollTop).toBe(0);
+    shown = true;
+    act(() => callbacks.forEach((callback) => callback()));
+    const at = screen.getAllByRole("option").findIndex((row) => row.getAttribute("aria-selected") === "true");
+    expect(at).toBeGreaterThan(1);
+    expect(list.scrollTop).toBe((at + 1) * 48 - 96);
+    vi.restoreAllMocks();
   });
 });

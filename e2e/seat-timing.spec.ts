@@ -2,7 +2,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import { addModel, FAKE_KEY, mockProvider } from "./helpers.ts";
-import { chooseReferee, chooseSeat, form, pressReplay, question, startButton } from "./session.ts";
+import { chooseReferee, chooseSeat, form, pressReplay, showInspectorTab, question, startButton } from "./session.ts";
 
 const FAST_MS = 300;
 const SLOW_MS = 2500;
@@ -71,6 +71,7 @@ test.describe("AGE-71 · per-seat timing and status", () => {
     await page.getByRole("button", { name: "Inspect the process" }).click();
     await expect(page.getByRole("tab", { name: "Inspector" })).toBeVisible();
     await pressReplay(page, "To end");
+    await showInspectorTab(page);
 
     const calls = page.getByRole("listbox", { name: "Calls" }).getByRole("option");
     await expect(calls.first()).toBeVisible();

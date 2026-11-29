@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { useEffect, type ReactElement } from "react";
+import { useEffect, useState, type ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useStage } from "@/hall/useStage";
 import type { CouncilEvent } from "@/core/types";
 import { installDialogPolyfill } from "@/testing/domHelpers";
 import { makeEvent, sampleEvents } from "@/testing/sampleEvents";
+import { replayOpening } from "./opening";
 import { ReplayView, type ReplaySource } from "./ReplayView";
 import { useReplay } from "./useReplay";
 
@@ -176,11 +177,12 @@ describe("ReplayView", () => {
     expect(screen.getByRole("button", { name: "Play" })).toBeTruthy();
   });
 
-  it("the position is one coordinate: the status strip and the log follow it", () => {
+  it("the position is one coordinate: the table's phase and the log follow it, and no second status line repeats it", () => {
     render(<Harness />);
-    expect(document.querySelector(".rp-strip")?.textContent).toContain("0/");
+    expect(document.querySelector(".rp-strip")).toBeNull();
+    expect(position()).toBe(`Step 0 / ${total}`);
     key(shell(), { key: "End" });
-    expect(document.querySelector(".rp-strip")?.textContent).toContain("Done");
+    expect(position()).toBe(`Step ${total} / ${total}`);
     expect(screen.getByRole("list", { name: "Standing" })).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: /Log/ }));
     const current = document.querySelector("[aria-current='step']");
@@ -216,7 +218,7 @@ describe("ReplayView", () => {
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     render(<Harness />);
     key(shell(), { key: "End" });
-    fireEvent.click(within(document.querySelector(".rv-top")!).getByRole("button", { name: "Export JSON" }));
+    fireEvent.click(within(document.querySelector(".rp-banner__tools")!).getByRole("button", { name: "Export JSON" }));
     expect(created).toEqual(["blob"]);
     expect(screen.getByText(/Exported: \d+ events/).textContent).toContain("redacted");
   });
@@ -227,7 +229,7 @@ describe("ReplayView", () => {
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     render(<Harness />);
     key(shell(), { key: "End" });
-    const button = within(document.querySelector(".rv-top")!).getByRole("button", { name: "Export JSON" });
+    const button = within(document.querySelector(".rp-banner__tools")!).getByRole("button", { name: "Export JSON" });
     const iconClass = () => button.querySelector("svg")?.getAttribute("class") ?? "";
 
     fireEvent.click(button);
@@ -250,14 +252,15 @@ describe("ReplayView", () => {
 });
 
 describe("ReplayView on the new stage", () => {
-  it("draws the progress steps above the stage, and the run footer with the status text below it", () => {
+  it("draws the progress steps above the stage and says the status once: no \"Round 1/2 · Answer · 2/13 calls\" line under it (§4.7)", () => {
     render(<Harness />);
     expect(screen.getByRole("list", { name: "Progress of the council" })).toBeTruthy();
-    const footer = document.querySelector(".rf") as HTMLElement;
-    expect(footer.querySelector(".rp-strip")?.textContent).toContain("0/");
-    // A replay has no clock and no skip button.
-    expect(footer.querySelector(".rf-elapsed")).toBeNull();
-    expect(within(footer).queryByRole("button", { name: "Skip animation" })).toBeNull();
+    expect(document.querySelector(".rf")).toBeNull();
+    expect(document.querySelector(".rp-strip")).toBeNull();
+    expect(screen.queryByText(/\d+ calls/)).toBeNull();
+    // Nor does the transport bar repeat the round and the phase after the step.
+    expect(screen.getByRole("toolbar", { name: "Replay" }).textContent).not.toMatch(/Round|Answer|Critique/);
+    expect(screen.queryByRole("button", { name: "Skip animation" })).toBeNull();
   });
 
   it("a replay plays at the design pace, a live run a little slower", () => {
@@ -268,7 +271,7 @@ describe("ReplayView on the new stage", () => {
     expect(screen.getByTestId("hall").getAttribute("data-pace")).toBe("1.25");
   });
 
-  it("a replay has no clock in its footer and no live status bar", () => {
+  it("a replay has no clock and no live status bar", () => {
     render(<Harness />);
     expect(document.querySelector(".rf-elapsed")).toBeNull();
     expect(document.querySelector(".statusbar")).toBeNull();
@@ -722,5 +725,156 @@ describe("ReplayView: keys pressed inside a dialog", () => {
 
     key(shell(), { key: "ArrowRight" });
     expect(position()).toContain("Step 1 /");
+  });
+});
+
+/** As the app does it: the log is loaded at its opening before the view is on screen. */
+function OpenedHarness({ events, source }: { events: CouncilEvent[]; source: ReplaySource }): ReactElement {
+  const stage = useStage(3, 2);
+  const { controller, snapshot } = useReplay(stage, 3, 2);
+  useState(() => {
+    controller.load(events, { at: replayOpening(events, source.kind) });
+    return true;
+  });
+  return (
+    <ReplayView
+      controller={controller}
+      snapshot={snapshot}
+      stage={stage}
+      locale="en"
+      seatNames={["Ada", "Bo", "Cy"]}
+      refereeName={null}
+      source={source}
+      onExit={() => {}}
+      onImportFile={() => {}}
+      importError={null}
+      secrets={() => []}
+    />
+  );
+}
+
+const FINISHED: ReplaySource = { kind: "history" };
+const SAMPLE: ReplaySource = { kind: "demo", note: "recorded fixture" };
+
+describe("ReplayView: where it opens (ui-ux-v3 §4.7)", () => {
+  it("a finished session opens paused on its last step, with the final standing, and Play says Restart", () => {
+    render(<OpenedHarness events={SAMPLE_EVENTS} source={FINISHED} />);
+    expect(position()).toBe(`Step ${total} / ${total}`);
+    expect(screen.getByRole("list", { name: "Standing" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Restart" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "To start" }).hasAttribute("disabled")).toBe(false);
+    expect(screen.getByRole("button", { name: "Step forward" }).hasAttribute("disabled")).toBe(true);
+  });
+
+  it("a failed session opens on the call that failed", () => {
+    const base = sampleEvents().slice(0, 12);
+    const failedCall = makeEvent(13, "call.failed", { round: 1, phase: "answer", seat: 1, call: "answer.1.1", att: 1, lvl: "error", data: { message: "HTTP 401" } });
+    const failedSession = makeEvent(14, "session.failed", { lvl: "error", data: { message: "answer.1.1 failed: HTTP 401" } });
+    render(<OpenedHarness events={[...base, failedCall, failedSession]} source={FINISHED} />);
+    expect(position()).toBe("Step 13 / 14");
+  });
+
+  it("the sample record opens at its start and plays by itself; leaving the view pauses it", () => {
+    vi.useFakeTimers();
+    const view = render(<OpenedHarness events={SAMPLE_EVENTS} source={SAMPLE} />);
+    expect(screen.getByRole("button", { name: "Pause" })).toBeTruthy();
+    expect(position()).toBe(`Step 1 / ${total}`);
+    act(() => {
+      vi.advanceTimersByTime(450);
+    });
+    expect(position()).toBe(`Step 2 / ${total}`);
+    expect(vi.getTimerCount()).toBeGreaterThan(0);
+    view.unmount();
+    // Nothing keeps stepping a replay nobody is looking at.
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("a saved session does not play by itself", () => {
+    vi.useFakeTimers();
+    render(<OpenedHarness events={SAMPLE_EVENTS} source={{ kind: "file", name: "run.json" }} />);
+    act(() => {
+      vi.advanceTimersByTime(3000);
+    });
+    expect(position()).toBe(`Step ${total} / ${total}`);
+  });
+
+  it("the banner reads Sample record, not Demo recording", () => {
+    render(<OpenedHarness events={SAMPLE_EVENTS} source={SAMPLE} />);
+    expect(screen.getByRole("note").textContent).toContain("Replay · Sample record · no provider calls");
+  });
+});
+
+describe("ReplayView: the banner", () => {
+  it("carries the inspector toggle and the export beside Exit, so the stage keeps its height", () => {
+    render(<OpenedHarness events={SAMPLE_EVENTS} source={SAMPLE} />);
+    const tools = document.querySelector<HTMLElement>(".rp-banner__tools")!;
+    expect(within(tools).getByRole("button", { name: "Inspector" })).toBeTruthy();
+    expect(within(tools).getByRole("button", { name: "Export JSON" })).toBeTruthy();
+    expect(document.querySelector(".rv-top")).toBeNull();
+  });
+
+  it("on a phone it is one line: no tools, and the 'no provider calls' and sample-data pieces are screen-reader only", () => {
+    matching = (query) => query === "(max-width: 767px)" || query === "(max-width: 639px)";
+    render(<OpenedHarness events={SAMPLE_EVENTS} source={{ kind: "demo", note: "cursor-agent composer-2.5" }} />);
+    const banner = document.querySelector<HTMLElement>(".rp-banner")!;
+    expect(banner.querySelector(".rp-banner__tools")).toBeNull();
+    expect(banner.querySelector(".rp-banner__calls")?.textContent).toContain("no provider calls");
+    expect(banner.querySelector(".rp-banner__note")?.textContent).toContain("composer-2.5");
+    expect(within(banner).getByRole("button", { name: "Exit" })).toBeTruthy();
+  });
+
+  it("the ranking and the shortcuts share one footer row", () => {
+    render(<OpenedHarness events={SAMPLE_EVENTS} source={SAMPLE} />);
+    const foot = document.querySelector<HTMLElement>(".rv-foot")!;
+    expect(foot.querySelector(".rp-help")).toBeTruthy();
+  });
+});
+
+describe("ReplayView: the transport bar (ui-ux-v3 §4.7)", () => {
+  const toolbar = () => screen.getByRole("toolbar", { name: "Replay" });
+  const iconOf = (button: HTMLElement) => button.querySelector("svg")?.getAttribute("class") ?? "";
+
+  it("has five buttons with an icon of their own, so Play and Next step never look alike", () => {
+    render(<Harness />);
+    const names = ["To start", "Step back", "Play", "Step forward", "To end"];
+    const icons = names.map((name) => iconOf(within(toolbar()).getByRole("button", { name })));
+    expect(icons.map((icon) => icon.match(/lucide-[a-z-]+/)?.[0])).toEqual(["lucide-skip-back", "lucide-step-back", "lucide-play", "lucide-step-forward", "lucide-skip-forward"]);
+    expect(new Set(icons).size).toBe(5);
+  });
+
+  it("Play turns into Pause in the same button, with the same classes: the bar does not move", () => {
+    render(<Harness />);
+    const play = within(toolbar()).getByRole("button", { name: "Play" });
+    const before = play.className;
+    expect(before).toContain("rp-play");
+    fireEvent.click(play);
+    const pause = within(toolbar()).getByRole("button", { name: "Pause" });
+    expect(pause).toBe(play);
+    expect(pause.className).toBe(before);
+    expect(iconOf(pause)).toContain("lucide-pause");
+    // The position and the speed are in the same row after it, and the toolbar has no wrapping row of its own.
+    expect(toolbar().querySelector(".rp-position")?.textContent).toMatch(/^Step \d+ \/ \d+$/);
+    expect(toolbar().querySelector(".rp-speed")).not.toBeNull();
+  });
+
+  it("on a phone it is three buttons (Previous, Play, Next) and a ⋯ menu with Start, End and Speed", () => {
+    matching = (query) => query === "(max-width: 767px)" || query === "(max-width: 639px)";
+    render(<Harness />);
+    const buttons = within(toolbar()).getAllByRole("button");
+    expect(buttons.map((button) => button.textContent)).toEqual(["Step back", "Play", "Step forward", "To start", "To end", "Export JSON"]);
+    expect(toolbar().querySelectorAll(".rp-transport button")).toHaveLength(3);
+    expect(toolbar().querySelector(":scope > .rp-speed")).toBeNull();
+    const menu = toolbar().querySelector("details.rp-menu") as HTMLElement;
+    expect(within(menu).getByRole("button", { name: "To start", hidden: true })).toBeTruthy();
+    expect(within(menu).getByRole("combobox", { hidden: true })).toBeTruthy();
+    expect(toolbar().querySelectorAll(".rp-label")).toHaveLength(0);
+  });
+
+  it("a replay opens on the Hall tab on a phone", () => {
+    matching = (query) => query === "(max-width: 767px)" || query === "(max-width: 639px)";
+    render(<Harness />);
+    expect(screen.getByRole("tab", { name: "Hall" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("tab", { name: "Inspector" }).getAttribute("aria-selected")).toBe("false");
+    expect(document.querySelector(".rv")?.getAttribute("data-tab")).toBe("hall");
   });
 });

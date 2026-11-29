@@ -10,7 +10,7 @@
 // every message that leaves the test is scrubbed. Screenshots show the hall and the inspector, never
 // the settings form.
 import { test as base, expect, type Page } from "@playwright/test";
-import { chooseReferee, open, pressReplay } from "./session.ts";
+import { chooseReferee, open, pressReplay, showInspectorTab } from "./session.ts";
 
 const KEY = process.env.LITELLM_KEY?.trim() ?? "";
 const BASE_URL = process.env.LITELLM_URL ?? "http://localhost:4000/v1";
@@ -471,6 +471,7 @@ test("a real session: times, per-seat transitions, live text, layout and themes"
     await page.getByRole("button", { name: "Inspect the process" }).click();
     await expect(page.getByRole("tab", { name: "Inspector" })).toBeVisible();
     await pressReplay(page, "To end");
+    await showInspectorTab(page);
     const calls = page
       .getByRole("listbox", { name: "Calls" })
       .getByRole("option");

@@ -102,3 +102,9 @@ export async function pressReplay(page: Page, name: string | RegExp): Promise<vo
   if ((await button.count()) === 0) await page.locator(".rp-menu summary").click();
   await page.getByRole("button", { name }).filter({ visible: true }).first().click();
 }
+
+/** A replay opens on the Hall tab on a phone; the call list is on the Inspector tab. */
+export async function showInspectorTab(page: Page): Promise<void> {
+  if ((page.viewportSize()?.width ?? 1280) >= 768) return;
+  await page.getByRole("tab", { name: "Inspector" }).click();
+}

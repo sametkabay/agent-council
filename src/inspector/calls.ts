@@ -1,5 +1,5 @@
 import type { CouncilEvent, EventPhase } from "@/core/types";
-import { latencyOf, listCalls, type CallListItem } from "./callView";
+import { clockMs, latencyOf, listCalls, type CallListItem } from "./callView";
 import type { Seat } from "./logFilter";
 
 export type CallStatus = "queued" | "running" | "done" | "failed" | "retry" | "cancelled" | "skipped";
@@ -71,9 +71,7 @@ export function callRows(events: readonly CouncilEvent[]): CallRow[] {
           ? null
           : latency !== null
             ? latency
-            : start !== undefined && end !== undefined
-              ? Math.max(0, end - start)
-              : null,
+            : clockMs(start, end),
     };
   });
 }

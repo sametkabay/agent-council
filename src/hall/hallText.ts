@@ -17,8 +17,8 @@ export function seatName(names: readonly string[], seat: number, t: Translate): 
 
 /**
  * The seat chip's word (ui-ux-v3 §3.4). The card's kind ("Cevap", "Eleştiri") is shown on the card, not
- * here. A finished call says how long it took, measured: "Bitti · 7,0 sn", or "Bitti · —" when the log
- * has no time (never "0"). `waitedMs` is how long a call has waited for its first token.
+ * here. A finished call says how long it took, measured: "Bitti · 7,0 sn", or just "Bitti" when the log
+ * has no time (never "0", never a dash: the dash belongs to the duration columns). `waitedMs` is how long a call has waited for its first token.
  */
 export function seatStateText(seat: SeatState, t: Translate, locale: Locale, waitedMs = 0, stopped = false): string {
   const key = seatStatusKey(seat, waitedMs, stopped);

@@ -25,6 +25,7 @@ import { KeyPromptDialog } from "@/models/KeyPromptDialog";
 import { loadDemoRecording, recordedNames } from "@/replay/demoPlayer";
 import { buildExport, downloadText, exportFileName, metaFromEvents, readImportFile } from "@/replay/io";
 import { namesFromConfig } from "@/replay/names";
+import { replayOpening } from "@/replay/opening";
 import type { ReplaySource } from "@/replay/ReplayView";
 import { useReplay } from "@/replay/useReplay";
 import { redactText } from "@/core/redact";
@@ -334,7 +335,8 @@ export default function App() {
     setSource(next);
     setReplayNames(names);
     setReplayConfig(config);
-    controller.load(events);
+    // A finished session opens on its last step, a failed one on the call that failed, the sample record at its start (§4.7).
+    controller.load(events, { at: replayOpening(events, next.kind) });
     setView("replay");
   };
 

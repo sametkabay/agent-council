@@ -99,9 +99,9 @@ function StatusIcon({ status }: { status: CallStatus }): ReactElement {
 }
 
 /** Status as an outline icon plus its word. Colour is a bonus. */
-export function StatusBadge({ status, t, extra, writing = false }: { status: CallStatus; t: Translate; extra?: string; writing?: boolean }): ReactElement {
+export function StatusBadge({ status, t, extra, extraTitle, writing = false }: { status: CallStatus; t: Translate; extra?: string; extraTitle?: string; writing?: boolean }): ReactElement {
   return (
-    <span className="ins-status" data-status={status}>
+    <span className="ins-status" data-status={status} {...(extraTitle ? { title: extraTitle } : {})}>
       <StatusIcon status={status} />
       <span>
         {callStatusText(status, t, writing)}

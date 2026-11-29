@@ -99,12 +99,13 @@ describe("History drawer in the app", () => {
     expect(await screen.findByRole("button", { name: "Inspector" })).toBeTruthy();
   });
 
-  it("Replay opens a saved session in the replay at step 0", async () => {
+  it("Replay opens a finished saved session on its last step, with the final cards (§4.7)", async () => {
     await openHistory();
     const group = within(drawer()).getByRole("group", { name: "Which database for the cache?" });
     fireEvent.click(within(group).getByRole("button", { name: "Replay" }));
     await waitFor(() => expect(screenName()).toBe("replay"));
-    await waitFor(() => expect(document.querySelector(".rp-position")?.textContent).toContain("Step 0 /"));
+    await waitFor(() => expect(document.querySelector(".rp-position")?.textContent).toMatch(/^Step (\d+) \/ \1$/));
+    expect(document.querySelector(".rp-position")?.textContent).not.toContain("Step 0 /");
     expect(drawer().open).toBe(false);
   });
 
@@ -113,6 +114,10 @@ describe("History drawer in the app", () => {
     fireEvent.click(within(drawer()).getByRole("button", { name: /Sample record/ }));
     await waitFor(() => expect(screenName()).toBe("replay"));
     await waitFor(() => expect(screen.getByRole("note").textContent).toContain("no provider calls"));
+    // The banner names it "Sample record", and it plays by itself from the start (§4.7).
+    expect(screen.getByRole("note").textContent).toContain("Sample record");
+    expect(await screen.findByRole("button", { name: "Pause" })).toBeTruthy();
+    await waitFor(() => expect(document.querySelector(".rp-position")?.textContent).toMatch(/^Step [1-9]/));
   });
 
   it("Export downloads the session without a key", async () => {

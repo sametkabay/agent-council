@@ -104,10 +104,17 @@ export interface CallListItem {
   firstSeq: number;
 }
 
-/** The measured time of a finished attempt. Recordings made before it was written have none. */
+/** The measured time of a finished attempt. Recordings made before it was written have none, and a zero is not a time either. */
 export function latencyOf(event: CouncilEvent): number | null {
   const value = event.data.latencyMs;
-  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
+  return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : null;
+}
+
+/** The clock between two events as a time. No time passed (a recording that kept one instant for every event) is no time: `null`, never 0. */
+export function clockMs(start: number | undefined, end: number | undefined): number | null {
+  if (start === undefined || end === undefined) return null;
+  const ms = end - start;
+  return Number.isFinite(ms) && ms > 0 ? ms : null;
 }
 
 function text(value: unknown): string | null {
@@ -243,7 +250,7 @@ export function buildCallView(events: readonly CouncilEvent[], call: string): Ca
           attempt.chars = typeof data.chars === "number" ? data.chars : null;
           if (typeof data.reasoning === "string" && data.reasoning !== "") attempt.reasoning = data.reasoning;
           attempt.error = event.type === "call.failed" ? text(data.message) : null;
-          attempt.durationMs = latencyOf(event) ?? Math.max(0, event.t - (started.get(event.att) ?? event.t));
+          attempt.durationMs = latencyOf(event) ?? clockMs(started.get(event.att), event.t);
         }
         break;
       case "call.retry":

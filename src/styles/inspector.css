@@ -24,7 +24,6 @@
 .rv-main, .rv-side { min-width: 0; container-type: inline-size; }
 .rv-main { display: grid; align-content: start; }
 
-.rv-top { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-2); margin-bottom: var(--sp-3); }
 .rv-exported:empty { display: none; }
 .rv-exported { margin: 0 0 var(--sp-3); }
 
@@ -76,6 +75,9 @@
     flex-direction: column;
     padding-block: var(--sp-4);
   }
+  /* A replay has more bars than a live run (banner, steps, transport, ranking): tighter gaps keep the whole stage in view at 1440x900. */
+  .app[data-screen="replay"] > main { padding-block: var(--sp-2) var(--sp-3); }
+  .app[data-screen="replay"] .rv-main > .cs > .cs-scene { padding-block: var(--sp-4) var(--sp-3); }
   .app[data-screen="running"] .rv,
   .app[data-screen="replay"] .rv {
     flex: 1 1 auto;
@@ -100,10 +102,13 @@
     gap: var(--sp-3);
     overflow: hidden;
   }
+  .app[data-screen="replay"] .rv-main { gap: var(--sp-2); }
   .app[data-screen="running"] .rv-main > *,
   .app[data-screen="replay"] .rv-main > * { flex: none; }
   .app[data-screen="running"] .rv-main > .ps,
   .app[data-screen="replay"] .rv-main > .ps { margin: 0; }
+  /* The flex gap spaces the bar; its own margin would take stage height. */
+  .app[data-screen="replay"] .rv-main > .rp-toolbar { margin: 0; }
   .app[data-screen="running"] .rv-main > .cs,
   .app[data-screen="replay"] .rv-main > .cs {
     display: flex;
@@ -145,29 +150,56 @@
   /* The stage can sit under the drawer; the transport controls must not. */
   .rv-grid[data-inspector="open"] .rp-toolbar,
   .rv-grid[data-inspector="open"] .statusbar { margin-right: calc(min(420px, 100vw) + var(--sp-2)); }
+  /*
+   * Beside the open drawer the bar has only what is left of the window: icons without words, and it may
+   * wrap onto a second row when even those do not fit (a tablet at 768 px), rather than run under the drawer.
+   */
+  .rv-grid[data-inspector="open"] .rp-toolbar {
+    flex-wrap: wrap; height: auto; min-height: var(--transport-h); padding-block: var(--sp-1);
+  }
+  .rv-grid[data-inspector="open"] .rp-toolbar .rp-label,
+  .rv-grid[data-inspector="open"] .rp-toolbar .rp-speed__label {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  .rv-grid[data-inspector="open"] .rp-toolbar .rp-transport button { padding: 0; }
+  .rv-grid[data-inspector="open"] .rp-toolbar .rp-play { inline-size: 44px; }
 }
 @keyframes rv-drawer-in { from { opacity: 0; transform: translateX(calc(var(--shift) * 4)); } to { opacity: 1; transform: none; } }
 
 .result-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: var(--sp-2) 0; }
 
-/* Banner, status strip, toolbar */
+/* Banner and transport bar */
 .rp-banner {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2);
-  margin-bottom: var(--sp-3); padding: var(--sp-2) var(--sp-3);
+  margin-bottom: var(--sp-2); padding: var(--sp-1) var(--sp-3);
   border: 1px solid var(--c-border); border-radius: var(--r-md); background: var(--c-accent-soft);
 }
-.rp-banner p { margin: 0; overflow-wrap: anywhere; }
-.rp-banner button {
+.rp-banner p { flex: 1 1 auto; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.rp-banner__tools { display: flex; flex: none; align-items: center; gap: var(--sp-2); }
+/* The pieces of the banner a phone can do without: it keeps one line, with Exit beside it (they stay for a screen reader). */
+@media (max-width: 767px) {
+  .rp-banner { flex-wrap: nowrap; margin-bottom: var(--sp-2); padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-3); }
+  .rp-banner p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
+  .rp-banner__calls, .rp-banner__note {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  .rp-banner > button { flex: none; }
+}
+@media (pointer: coarse) { .rv .rp-banner > button { min-height: 44px; } }
+.rv .rp-banner > button {
   min-height: var(--ctl-sm); padding: 0 var(--sp-3); border: 1px solid var(--c-border-strong); border-radius: var(--r-sm);
   background: var(--c-surface); color: var(--c-text); font: inherit; cursor: pointer;
 }
-.rp-strip { margin: 0 0 var(--sp-2); font-family: var(--font-body); font-weight: 600; overflow-wrap: anywhere; }
-
-/* The toolbar stays under the stage while the page scrolls (§2.7). */
+/*
+ * The transport bar (ui-ux-v3 §4.7): one row, `--transport-h` tall, under the stage while the page scrolls.
+ * Nothing in it wraps or changes width when Play turns into Pause: Play has one fixed width, the position
+ * keeps room for its widest text, and the speed stays on its own line. On a stage too narrow for the words
+ * the buttons keep their icons and the words are read by a screen reader only.
+ */
 .rp-toolbar {
   position: sticky; bottom: var(--sp-2); z-index: 5;
-  display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem;
-  margin: var(--sp-2) 0; padding: 0.4rem 0.4rem 0.7rem;
+  display: flex; flex-wrap: nowrap; align-items: center; gap: var(--sp-2);
+  box-sizing: border-box; height: var(--transport-h); margin: var(--sp-2) 0; padding: 0 var(--sp-2);
   border: 1px solid var(--glass-border); border-radius: var(--r-lg); background: var(--glass-bg);
   backdrop-filter: blur(16px) saturate(1.4);
   box-shadow: var(--shadow-2);
@@ -175,29 +207,41 @@
 .rp-toolbar button, .rv button, .rv select { min-height: 44px; min-width: 44px; }
 .rv .btn--sm, .rv .icon-btn { min-height: var(--ctl-sm); min-width: var(--ctl-sm); }
 @media (pointer: coarse) { .rv .btn--sm, .rv .icon-btn { min-height: 44px; min-width: 44px; } }
+.rp-transport { display: flex; flex: none; align-items: center; gap: var(--sp-1); }
 .rp-toolbar button {
-  display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem;
-  white-space: normal; overflow-wrap: anywhere;
+  display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 0.4rem; padding: 0 var(--sp-3);
+  white-space: nowrap;
   border: 1px solid var(--c-border-strong); border-radius: var(--r-md); background: var(--c-surface); color: var(--c-text); font: inherit; cursor: pointer;
 }
 .rp-toolbar button:hover:not(:disabled) { background: var(--c-surface-2); }
 .rp-toolbar button:disabled { opacity: 0.45; }
-.rp-play { font-weight: 700; }
+/* Play and Pause (and Restart) share this width: the longest of the words in either language, with its icon. */
+.rp-play { inline-size: 8.5rem; font-weight: 600; }
 .rp-icon { flex: none; }
-.rp-position { font-variant-numeric: tabular-nums; flex: 1 1 8rem; min-width: 0; overflow-wrap: anywhere; font-size: 0.9rem; }
-.rp-speed { display: inline-flex; flex-direction: row; align-items: center; gap: 0.4rem; }
+.rp-position { flex: 1 1 auto; min-width: 9ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; font-size: var(--fs-sm); color: var(--c-text-muted); }
+.rp-speed { display: inline-flex; flex: none; flex-direction: row; align-items: center; gap: 0.4rem; white-space: nowrap; }
 .rp-progress {
   position: absolute; left: 8px; right: 8px; bottom: 3px; height: 2px; background: var(--c-border); border-radius: 1px; overflow: hidden;
 }
 .rp-progress > span { display: block; height: 100%; background: var(--c-accent); }
-.rp-menu { position: relative; }
+.rp-menu { position: relative; flex: none; }
 .rp-menu summary { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; cursor: pointer; border: 1px solid var(--c-border-strong); border-radius: var(--r-full); }
 .rp-menu-body {
   position: absolute; right: 0; bottom: 100%; z-index: 5; display: grid; gap: 0.4rem; min-width: 12rem; padding: 0.6rem;
   background: var(--c-surface); border: 1px solid var(--c-border-strong); border-radius: var(--r-md); box-shadow: var(--shadow-2);
 }
-.rp-help { margin: var(--sp-2) 0; }
-.rv-standing { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; list-style: none; margin: var(--sp-2) 0; padding: 0; }
+/* A stage narrower than the five labelled buttons, the position and the speed: icons only, the speed's word goes. */
+@container (max-width: 779px) {
+  .rp-toolbar .rp-label, .rp-toolbar .rp-speed__label {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  .rp-toolbar .rp-transport button { padding: 0; }
+  .rp-play { inline-size: 44px; }
+}
+/* The ranking and the shortcuts share one row under the bar, so the stage keeps the height. */
+.rv-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem var(--sp-4); }
+.rp-help { margin: var(--sp-1) 0; }
+.rv-standing { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; list-style: none; margin: var(--sp-1) 0; padding: 0; }
 
 /* Mobile: tabs on top, the toolbar pinned to the bottom */
 @media (max-width: 767px) {
@@ -211,6 +255,9 @@
     background: var(--c-bg); border-top: 1px solid var(--c-border);
   }
   .rv-bar .rp-toolbar { position: static; margin: 0.25rem 0; box-shadow: none; }
+  /* Three icon buttons: the bar sits outside the stage, so the stage's width rule does not reach it. */
+  .rv-bar .rp-transport button { padding: 0; }
+  .rv-bar .rp-play { inline-size: 44px; }
 }
 .rv-tabs { display: flex; gap: 0.25rem; margin-bottom: var(--sp-2); }
 .rv-tabs button { flex: 1 1 0; min-height: 44px; border-radius: var(--r-sm) var(--r-sm) 0 0; border-width: 0 0 3px; border-style: solid; border-color: transparent; background: transparent; color: var(--c-text); font: inherit; cursor: pointer; }
@@ -304,13 +351,17 @@ mark.hit { background: var(--c-warning-soft); color: var(--c-text); text-decorat
 .ins-selector { max-height: 38%; overflow: auto; margin-bottom: 0.5rem; }
 @media (max-width: 767px) { .ins-selector { max-height: none; } }
 .ins-sel-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; }
-/* The filters are one line each: seats and phases scroll sideways instead of wrapping (§4.4). */
-.ins-selector .ins-sel-row { flex-wrap: nowrap; }
-.ins-selector .ins-label { flex: none; }
-.ins-selector .ins-chips { flex: 1 1 auto; flex-wrap: nowrap; min-width: 0; margin: 0; padding-bottom: 2px; overflow-x: auto; scrollbar-width: thin; }
+/* A filter row is a label and its chips. The chips wrap onto a second line when the panel is narrow: none is ever cut off. */
+.ins-selector .ins-sel-row { flex-wrap: nowrap; align-items: flex-start; }
+.ins-selector .ins-label { flex: none; line-height: 36px; }
+@media (pointer: coarse) { .ins-selector .ins-label { line-height: 44px; } }
+.ins-selector .ins-chips { flex: 1 1 auto; flex-wrap: wrap; min-width: 0; margin: 0; }
+.ins-selector .ins-sel-row:has(.ins-switch) { align-items: center; }
 .ins-selector .ins-chip { flex: none; min-height: 36px; white-space: nowrap; }
 @media (pointer: coarse) { .ins-selector .ins-chip { min-height: 44px; } }
-.ins-calls { list-style: none; margin: 0; padding: 0; max-height: 25rem; overflow: auto; }
+.ins-calls { position: relative; list-style: none; margin: 0; padding: 0; max-height: 24rem; overflow: auto; }
+/* Phone: the window ends above the fold and the bottom bar, so the open call is on the first screen, not under it. */
+@media (max-width: 767px) { .ins-calls { max-height: 15rem; } }
 .ins-call {
   display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.6rem; min-height: 48px; padding: 0.2rem 0.5rem;
   border: 1px solid transparent; border-bottom-color: var(--c-border); cursor: pointer;
@@ -321,7 +372,8 @@ mark.hit { background: var(--c-warning-soft); color: var(--c-text); text-decorat
 .ins-call .ins-status { margin-left: auto; }
 
 /* Call inspector */
-.ins-call-view { min-width: 0; }
+/* The open call starts under a rule, so its title reads as the heading of the detail and not as one more row of the list. */
+.ins-call-view { min-width: 0; margin-top: var(--sp-3); padding-top: var(--sp-2); border-top: 1px solid var(--c-border-strong); }
 .ins-call-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem; position: sticky; top: 0; background: var(--c-surface); z-index: 1; padding: 0.25rem 0; }
 .ins-call-title { margin: 0; overflow-wrap: anywhere; }
 .ins-panel { min-width: 0; }
