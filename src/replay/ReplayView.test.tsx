@@ -218,7 +218,7 @@ describe("ReplayView", () => {
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     render(<Harness />);
     key(shell(), { key: "End" });
-    fireEvent.click(within(document.querySelector(".rv-top")!).getByRole("button", { name: "Export JSON" }));
+    fireEvent.click(within(document.querySelector(".rp-banner__tools")!).getByRole("button", { name: "Export JSON" }));
     expect(created).toEqual(["blob"]);
     expect(screen.getByText(/Exported: \d+ events/).textContent).toContain("redacted");
   });
@@ -229,7 +229,7 @@ describe("ReplayView", () => {
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     render(<Harness />);
     key(shell(), { key: "End" });
-    const button = within(document.querySelector(".rv-top")!).getByRole("button", { name: "Export JSON" });
+    const button = within(document.querySelector(".rp-banner__tools")!).getByRole("button", { name: "Export JSON" });
     const iconClass = () => button.querySelector("svg")?.getAttribute("class") ?? "";
 
     fireEvent.click(button);
@@ -801,6 +801,32 @@ describe("ReplayView: where it opens (ui-ux-v3 §4.7)", () => {
   it("the banner reads Sample record, not Demo recording", () => {
     render(<OpenedHarness events={SAMPLE_EVENTS} source={SAMPLE} />);
     expect(screen.getByRole("note").textContent).toContain("Replay · Sample record · no provider calls");
+  });
+});
+
+describe("ReplayView: the banner", () => {
+  it("carries the inspector toggle and the export beside Exit, so the stage keeps its height", () => {
+    render(<OpenedHarness events={SAMPLE_EVENTS} source={SAMPLE} />);
+    const tools = document.querySelector<HTMLElement>(".rp-banner__tools")!;
+    expect(within(tools).getByRole("button", { name: "Inspector" })).toBeTruthy();
+    expect(within(tools).getByRole("button", { name: "Export JSON" })).toBeTruthy();
+    expect(document.querySelector(".rv-top")).toBeNull();
+  });
+
+  it("on a phone it is one line: no tools, and the 'no provider calls' and sample-data pieces are screen-reader only", () => {
+    matching = (query) => query === "(max-width: 767px)" || query === "(max-width: 639px)";
+    render(<OpenedHarness events={SAMPLE_EVENTS} source={{ kind: "demo", note: "cursor-agent composer-2.5" }} />);
+    const banner = document.querySelector<HTMLElement>(".rp-banner")!;
+    expect(banner.querySelector(".rp-banner__tools")).toBeNull();
+    expect(banner.querySelector(".rp-banner__calls")?.textContent).toContain("no provider calls");
+    expect(banner.querySelector(".rp-banner__note")?.textContent).toContain("composer-2.5");
+    expect(within(banner).getByRole("button", { name: "Exit" })).toBeTruthy();
+  });
+
+  it("the ranking and the shortcuts share one footer row", () => {
+    render(<OpenedHarness events={SAMPLE_EVENTS} source={SAMPLE} />);
+    const foot = document.querySelector<HTMLElement>(".rv-foot")!;
+    expect(foot.querySelector(".rp-help")).toBeTruthy();
   });
 });
 

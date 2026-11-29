@@ -1,4 +1,4 @@
-import { useRef, type KeyboardEvent, type ReactElement } from "react";
+import { useEffect, useRef, type KeyboardEvent, type ReactElement } from "react";
 import { glyphChar } from "@/hall/glyphChars";
 import { GlyphIcon } from "@/hall/glyphs";
 import type { EventPhase } from "@/core/types";
@@ -54,6 +54,19 @@ export function CallSelector(props: CallSelectorProps): ReactElement {
   const facets = callFacets(rows);
   const visible = selectCalls(rows, selection);
   const itemRefs = useRef(new Map<string, HTMLLIElement>());
+  const listRef = useRef<HTMLUListElement | null>(null);
+
+  // The open call stays in view in the list: following a replay to its last step must not leave it below the fold.
+  // Only the list scrolls (never the panel or the page), and only when the row is out of sight.
+  useEffect(() => {
+    const list = listRef.current;
+    const row = selected === null ? undefined : itemRefs.current.get(selected);
+    if (!list || !row) return;
+    const above = row.offsetTop;
+    const below = above + row.offsetHeight;
+    if (above < list.scrollTop) list.scrollTop = above;
+    else if (below > list.scrollTop + list.clientHeight) list.scrollTop = below - list.clientHeight;
+  }, [selected, visible.length]);
 
   const seatChips: ChipSpec<string>[] = [
     { id: "all", name: t("insp_all"), label: t("insp_all") },
@@ -155,7 +168,7 @@ export function CallSelector(props: CallSelectorProps): ReactElement {
           ) : null}
         </div>
       ) : (
-        <ul role="listbox" aria-label={t("insp_callsLabel")} className="ins-calls" onKeyDown={onKey}>
+        <ul ref={listRef} role="listbox" aria-label={t("insp_callsLabel")} className="ins-calls" onKeyDown={onKey}>
           {visible.map((row) => (
             <li
               key={row.call}

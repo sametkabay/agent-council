@@ -309,11 +309,12 @@ describe("hall text", () => {
     expect(seatStateText({ ...seat(), status: "failed" }, t, "en")).toBe("Error");
   });
 
-  it("a finished seat says how long it took, measured, with the language's decimal; no time reads '—', never 0", () => {
+  it("a finished seat says how long it took, measured, with the language's decimal; no time reads plain 'Done', never 0 or a dash", () => {
     const done = { ...seat(), status: "done" as const };
     expect(seatStateText({ ...done, ms: 7040 }, t, "en")).toBe("Done · 7.0 s");
     expect(seatStateText({ ...done, ms: 7040 }, (k, v) => translate("tr", k, v), "tr")).toBe("Bitti · 7,0 sn");
-    expect(seatStateText({ ...done, ms: null }, t, "en")).toBe("Done · —");
+    expect(seatStateText({ ...done, ms: null }, t, "en")).toBe("Done");
+    expect(seatStateText({ ...done, ms: null }, (k, v) => translate("tr", k, v), "tr")).toBe("Bitti");
     // A finished critique is done too, not "Reading" for ever (B11).
     expect(seatStateText({ ...done, kind: "critique", read: { k: 2, m: 2 }, ms: 1200 }, t, "en")).toBe("Done · 1.2 s");
   });

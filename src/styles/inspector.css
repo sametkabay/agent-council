@@ -24,7 +24,6 @@
 .rv-main, .rv-side { min-width: 0; container-type: inline-size; }
 .rv-main { display: grid; align-content: start; }
 
-.rv-top { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-2); margin-bottom: var(--sp-3); }
 .rv-exported:empty { display: none; }
 .rv-exported { margin: 0 0 var(--sp-3); }
 
@@ -76,6 +75,9 @@
     flex-direction: column;
     padding-block: var(--sp-4);
   }
+  /* A replay has more bars than a live run (banner, steps, transport, ranking): tighter gaps keep the whole stage in view at 1440x900. */
+  .app[data-screen="replay"] > main { padding-block: var(--sp-2) var(--sp-3); }
+  .app[data-screen="replay"] .rv-main > .cs > .cs-scene { padding-block: var(--sp-4) var(--sp-3); }
   .app[data-screen="running"] .rv,
   .app[data-screen="replay"] .rv {
     flex: 1 1 auto;
@@ -100,10 +102,13 @@
     gap: var(--sp-3);
     overflow: hidden;
   }
+  .app[data-screen="replay"] .rv-main { gap: var(--sp-2); }
   .app[data-screen="running"] .rv-main > *,
   .app[data-screen="replay"] .rv-main > * { flex: none; }
   .app[data-screen="running"] .rv-main > .ps,
   .app[data-screen="replay"] .rv-main > .ps { margin: 0; }
+  /* The flex gap spaces the bar; its own margin would take stage height. */
+  .app[data-screen="replay"] .rv-main > .rp-toolbar { margin: 0; }
   .app[data-screen="running"] .rv-main > .cs,
   .app[data-screen="replay"] .rv-main > .cs {
     display: flex;
@@ -166,11 +171,22 @@
 /* Banner and transport bar */
 .rp-banner {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2);
-  margin-bottom: var(--sp-3); padding: var(--sp-2) var(--sp-3);
+  margin-bottom: var(--sp-2); padding: var(--sp-1) var(--sp-3);
   border: 1px solid var(--c-border); border-radius: var(--r-md); background: var(--c-accent-soft);
 }
-.rp-banner p { margin: 0; overflow-wrap: anywhere; }
-.rp-banner button {
+.rp-banner p { flex: 1 1 auto; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.rp-banner__tools { display: flex; flex: none; align-items: center; gap: var(--sp-2); }
+/* The pieces of the banner a phone can do without: it keeps one line, with Exit beside it (they stay for a screen reader). */
+@media (max-width: 767px) {
+  .rp-banner { flex-wrap: nowrap; margin-bottom: var(--sp-2); padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-3); }
+  .rp-banner p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
+  .rp-banner__calls, .rp-banner__note {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  .rp-banner > button { flex: none; }
+}
+@media (pointer: coarse) { .rv .rp-banner > button { min-height: 44px; } }
+.rv .rp-banner > button {
   min-height: var(--ctl-sm); padding: 0 var(--sp-3); border: 1px solid var(--c-border-strong); border-radius: var(--r-sm);
   background: var(--c-surface); color: var(--c-text); font: inherit; cursor: pointer;
 }
@@ -222,8 +238,10 @@
   .rp-toolbar .rp-transport button { padding: 0; }
   .rp-play { inline-size: 44px; }
 }
-.rp-help { margin: var(--sp-2) 0; }
-.rv-standing { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; list-style: none; margin: var(--sp-2) 0; padding: 0; }
+/* The ranking and the shortcuts share one row under the bar, so the stage keeps the height. */
+.rv-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem var(--sp-4); }
+.rp-help { margin: var(--sp-1) 0; }
+.rv-standing { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; list-style: none; margin: var(--sp-1) 0; padding: 0; }
 
 /* Mobile: tabs on top, the toolbar pinned to the bottom */
 @media (max-width: 767px) {
@@ -333,13 +351,15 @@ mark.hit { background: var(--c-warning-soft); color: var(--c-text); text-decorat
 .ins-selector { max-height: 38%; overflow: auto; margin-bottom: 0.5rem; }
 @media (max-width: 767px) { .ins-selector { max-height: none; } }
 .ins-sel-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; }
-/* The filters are one line each: seats and phases scroll sideways instead of wrapping (§4.4). */
-.ins-selector .ins-sel-row { flex-wrap: nowrap; }
-.ins-selector .ins-label { flex: none; }
-.ins-selector .ins-chips { flex: 1 1 auto; flex-wrap: nowrap; min-width: 0; margin: 0; padding-bottom: 2px; overflow-x: auto; scrollbar-width: thin; }
+/* A filter row is a label and its chips. The chips wrap onto a second line when the panel is narrow: none is ever cut off. */
+.ins-selector .ins-sel-row { flex-wrap: nowrap; align-items: flex-start; }
+.ins-selector .ins-label { flex: none; line-height: 36px; }
+@media (pointer: coarse) { .ins-selector .ins-label { line-height: 44px; } }
+.ins-selector .ins-chips { flex: 1 1 auto; flex-wrap: wrap; min-width: 0; margin: 0; }
+.ins-selector .ins-sel-row:has(.ins-switch) { align-items: center; }
 .ins-selector .ins-chip { flex: none; min-height: 36px; white-space: nowrap; }
 @media (pointer: coarse) { .ins-selector .ins-chip { min-height: 44px; } }
-.ins-calls { list-style: none; margin: 0; padding: 0; max-height: 25rem; overflow: auto; }
+.ins-calls { position: relative; list-style: none; margin: 0; padding: 0; max-height: 24rem; overflow: auto; }
 .ins-call {
   display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.6rem; min-height: 48px; padding: 0.2rem 0.5rem;
   border: 1px solid transparent; border-bottom-color: var(--c-border); cursor: pointer;
@@ -350,7 +370,8 @@ mark.hit { background: var(--c-warning-soft); color: var(--c-text); text-decorat
 .ins-call .ins-status { margin-left: auto; }
 
 /* Call inspector */
-.ins-call-view { min-width: 0; }
+/* The open call starts under a rule, so its title reads as the heading of the detail and not as one more row of the list. */
+.ins-call-view { min-width: 0; margin-top: var(--sp-3); padding-top: var(--sp-2); border-top: 1px solid var(--c-border-strong); }
 .ins-call-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem; position: sticky; top: 0; background: var(--c-surface); z-index: 1; padding: 0.25rem 0; }
 .ins-call-title { margin: 0; overflow-wrap: anywhere; }
 .ins-panel { min-width: 0; }

@@ -104,6 +104,30 @@ describe("InspectorPanel", () => {
   });
 });
 
+describe("InspectorPanel call list", () => {
+  it("scrolls the list, not the page, so the followed call is in view", () => {
+    // jsdom has no layout: 48 px rows in a 96 px window.
+    const index = (node: HTMLElement) => [...node.parentElement!.children].indexOf(node);
+    vi.spyOn(HTMLElement.prototype, "offsetTop", "get").mockImplementation(function (this: HTMLElement) {
+      return this.matches("li") ? index(this) * 48 : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this.matches("li") ? 48 : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this.matches("ul") ? 96 : 0;
+    });
+    show(50);
+    const list = screen.getByRole("listbox", { name: "Calls" });
+    const rows = screen.getAllByRole("option");
+    const at = rows.findIndex((row) => row.getAttribute("aria-selected") === "true");
+    expect(at).toBeGreaterThan(1);
+    // The followed row ends at the foot of the window.
+    expect(list.scrollTop).toBe((at + 1) * 48 - 96);
+    vi.restoreAllMocks();
+  });
+});
+
 describe("InspectorPanel seat filter", () => {
   const panel = (seatFilter: { seat: number; nonce: number } | null, seq = 50) => (
     <InspectorPanel events={upTo(seq)} seatNames={["Ada", "Bo", "Cy"]} locale="en" started onFilterLog={() => {}} seatFilter={seatFilter} />

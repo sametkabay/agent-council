@@ -382,32 +382,12 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
         <div className="rp-banner" role="note">
           <p>
             <span aria-hidden="true">⟲ </span>
-            {t("rp_banner", { source: sourceName })}
-            {source.note ? <span className="ins-note"> · {t("rp_fixtureNote", { with: source.note })}</span> : null}
+            {t("rp_bannerHead", { source: sourceName })}
+            <span className="rp-banner__calls"> · {t("rp_bannerCalls")}</span>
+            {source.note ? <span className="ins-note rp-banner__note"> · {t("rp_fixtureNote", { with: source.note })}</span> : null}
           </p>
-          {onExit ? (
-            <button type="button" onClick={onExit}>
-              {t("rp_exit")}
-            </button>
-          ) : null}
-        </div>
-      ) : null}
-
-      {live && mobile ? (
-        <div className="rv-head">
-          {runbar}
-          <PhaseStepper state={state} locale={locale} variant="strip" />
-          {tabs}
-        </div>
-      ) : (
-        tabs
-      )}
-
-      <div className="rv-grid" data-inspector={mobile || inspectorOpen ? "open" : "closed"}>
-        <div className="rv-main" id="rv-shell-panel-hall" role={mobile ? "tabpanel" : undefined} aria-labelledby={mobile ? "rv-shell-tab-hall" : undefined} hidden={mobile && shown !== "hall"}>
-          {live && !mobile ? runbar : null}
-          {!live && !mobile ? (
-            <div className="rv-top">
+          {!mobile ? (
+            <div className="rp-banner__tools">
               <Button
                 ref={toggleButton}
                 size="sm"
@@ -430,6 +410,27 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
               />
             </div>
           ) : null}
+          {onExit ? (
+            <button type="button" onClick={onExit}>
+              {t("rp_exit")}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
+      {live && mobile ? (
+        <div className="rv-head">
+          {runbar}
+          <PhaseStepper state={state} locale={locale} variant="strip" />
+          {tabs}
+        </div>
+      ) : (
+        tabs
+      )}
+
+      <div className="rv-grid" data-inspector={mobile || inspectorOpen ? "open" : "closed"}>
+        <div className="rv-main" id="rv-shell-panel-hall" role={mobile ? "tabpanel" : undefined} aria-labelledby={mobile ? "rv-shell-tab-hall" : undefined} hidden={mobile && shown !== "hall"}>
+          {live && !mobile ? runbar : null}
           {importError ? (
             <p className="ins-error" role="alert">
               {importError}
@@ -476,29 +477,31 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
           />
           {!live && !mobile ? toolbar : null}
           {live && !mobile ? statusbar : null}
-          {!live && board.length > 0 ? (
-            <ol className="rv-standing" aria-label={t("hallBoard")}>
-              {board.map((row, index) => (
-                <li key={row.seat}>
-                  <span>{index + 1}</span> <GlyphIcon seat={row.seat} size={14} />
-                  <span className="ins-sr"> {glyphChar(row.seat)}</span> {seatNames[row.seat]?.trim() || t("seat", { n: row.seat + 1 })}{" "}
-                  <strong>{numbers.format(row.median)}</strong>
-                </li>
-              ))}
-            </ol>
-          ) : null}
           {live ? null : (
-            <details className="rp-help">
-              <summary>{t("rp_shortcuts")}</summary>
-              <ul>
-                <li>{t("rp_keyStep")}</li>
-                <li>{t("rp_keyPlay")}</li>
-                <li>{t("rp_keyEnds")}</li>
-                <li>{t("rp_keyPhase")}</li>
-                <li>{t("rp_keyAlt")}</li>
-              </ul>
-              <p className="ins-note">{t("rp_keyScope")}</p>
-            </details>
+            <div className="rv-foot">
+              {board.length > 0 ? (
+                <ol className="rv-standing" aria-label={t("hallBoard")}>
+                  {board.map((row, index) => (
+                    <li key={row.seat}>
+                      <span>{index + 1}</span> <GlyphIcon seat={row.seat} size={14} />
+                      <span className="ins-sr"> {glyphChar(row.seat)}</span> {seatNames[row.seat]?.trim() || t("seat", { n: row.seat + 1 })}{" "}
+                      <strong>{numbers.format(row.median)}</strong>
+                    </li>
+                  ))}
+                </ol>
+              ) : null}
+              <details className="rp-help">
+                <summary>{t("rp_shortcuts")}</summary>
+                <ul>
+                  <li>{t("rp_keyStep")}</li>
+                  <li>{t("rp_keyPlay")}</li>
+                  <li>{t("rp_keyEnds")}</li>
+                  <li>{t("rp_keyPhase")}</li>
+                  <li>{t("rp_keyAlt")}</li>
+                </ul>
+                <p className="ins-note">{t("rp_keyScope")}</p>
+              </details>
+            </div>
           )}
         </div>
 

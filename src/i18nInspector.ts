@@ -5,7 +5,8 @@
  */
 export const inspectorEn = {
   // Shell
-  rp_banner: "Replay · {source} · no provider calls",
+  rp_bannerHead: "Replay · {source}",
+  rp_bannerCalls: "no provider calls",
   rp_sourceDemo: "Sample record",
   rp_sourceHistory: "Saved session",
   rp_sourceFile: "File {name}",
@@ -259,7 +260,8 @@ export const inspectorEn = {
 export type InspectorKey = keyof typeof inspectorEn;
 
 export const inspectorTr: Record<InspectorKey, string> = {
-  rp_banner: "Tekrar izleme · {source} · sağlayıcı çağrılmaz",
+  rp_bannerHead: "Tekrar izleme · {source}",
+  rp_bannerCalls: "sağlayıcı çağrılmaz",
   rp_sourceDemo: "Örnek kayıt",
   rp_sourceHistory: "Kayıtlı oturum",
   rp_sourceFile: "Dosya {name}",
