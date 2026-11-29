@@ -578,6 +578,19 @@ html[data-theme="dark"] .segmented__thumb { background: var(--c-accent-soft); bo
 
 .popover:focus-visible { outline-offset: -2px; }
 
+/* A short menu of labelled actions (ActionMenu.tsx): row "⋯" menus and the seat shortcuts. */
+.action-menu { display: grid; gap: 2px; min-width: 12rem; margin: calc(var(--sp-4) * -1 + var(--sp-1)); }
+.action-menu__item { display: flex; align-items: center; gap: var(--sp-2); min-height: 40px; padding: var(--sp-1) var(--sp-3); border: 0; border-radius: var(--r-sm); background: transparent; color: var(--c-text); font: inherit; text-align: left; cursor: pointer; }
+.action-menu__item:hover:not([aria-disabled="true"]) { background: var(--c-surface-3); }
+.action-menu__item[aria-disabled="true"] { color: var(--c-text-muted); cursor: not-allowed; }
+.action-menu__item--danger { color: var(--c-danger); }
+.action-menu__icon { display: grid; place-items: center; flex: none; color: var(--c-text-muted); }
+.action-menu__item--danger .action-menu__icon { color: currentColor; }
+.action-menu__text-wrap { display: grid; min-width: 0; }
+.action-menu__hint { font-size: var(--fs-xs); line-height: var(--lh-xs); color: var(--c-text-muted); }
+.action-menu__text .lucide { margin-left: 2px; color: var(--c-text-muted); }
+@media (pointer: coarse) { .action-menu__item { min-height: 44px; } }
+
 .select { position: relative; width: 100%; }
 
 .select__trigger {

@@ -268,28 +268,77 @@ export function ModelForm({
       }}
     >
       <header className="model-form__head">
-        <ProviderBadge provider={provider} size="lg" />
+        {onChangeProvider ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="model-form__back"
+            icon={<ArrowLeft size={16} strokeWidth={1.75} />}
+            aria-label={t("mdlChangeProvider")}
+            onClick={onChangeProvider}
+          >
+            {t("mdlProviderBack")}
+          </Button>
+        ) : null}
         <div className="model-form__head-text">
+          <ProviderBadge provider={provider} />
           <h3 className="model-form__title">
             {entry
               ? t("mdlEditTitle", { name: entry.label })
               : t("mdlAddTitle", { provider: providerName(provider, t) })}
           </h3>
-          {onChangeProvider ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              icon={<ArrowLeft size={16} strokeWidth={1.75} />}
-              onClick={onChangeProvider}
-            >
-              {t("mdlChangeProvider")}
-            </Button>
-          ) : null}
         </div>
       </header>
 
       {errors.length > 0 ? <ErrorSummary ref={summary} title={t("mdlFixTitle")} errors={errors} /> : null}
       {saveError ? <Banner tone="danger">{saveError}</Banner> : null}
+
+      <Section>
+        <div className="model-pick">
+          <Combobox
+            id={field("model")}
+            label={t("mdlModel")}
+            value={values.model}
+            onChange={(model) => setValues((current) => withModel(current, model))}
+            options={listOptions}
+            mono
+            placeholder={t("modelPlaceholder")}
+            listLabel={t("mdlModelList")}
+            status={
+              listNow.state === "loading"
+                ? { kind: "loading", text: t("mdlListLoading") }
+                : listNow.state === "error"
+                  ? {
+                      kind: "error",
+                      text: t("mdlListFailed", { reason: listNow.text }),
+                    }
+                  : null
+            }
+            {...(shown("model") ? { error: shown("model") } : {})}
+            hint={info.listsModels ? undefined : t("mdlModelNoList")}
+          />
+          {info.listsModels ? (
+            <Button
+              variant="secondary"
+              icon={<RefreshCw size={18} strokeWidth={1.75} />}
+              loading={listNow.state === "loading"}
+              onClick={() => void run("list")}
+            >
+              {t("mdlFetchModels")}
+            </Button>
+          ) : null}
+        </div>
+        {listNow.state === "ok" ? (
+          <p className="note" role="status">
+            {t("mdlListCount", { n: listNow.models.length })}
+          </p>
+        ) : null}
+        {listNow.state === "error" ? (
+          <p className="note note--danger" role="status">
+            {t("mdlListFailed", { reason: listNow.text })}
+          </p>
+        ) : null}
+      </Section>
 
       {baseVisible ? (
         <Section>
@@ -379,53 +428,6 @@ export function ModelForm({
       ) : null}
 
       <Section>
-        <div className="model-pick">
-          <Combobox
-            id={field("model")}
-            label={t("mdlModel")}
-            value={values.model}
-            onChange={(model) => setValues((current) => withModel(current, model))}
-            options={listOptions}
-            mono
-            placeholder={t("modelPlaceholder")}
-            listLabel={t("mdlModelList")}
-            status={
-              listNow.state === "loading"
-                ? { kind: "loading", text: t("mdlListLoading") }
-                : listNow.state === "error"
-                  ? {
-                      kind: "error",
-                      text: t("mdlListFailed", { reason: listNow.text }),
-                    }
-                  : null
-            }
-            {...(shown("model") ? { error: shown("model") } : {})}
-            hint={info.listsModels ? undefined : t("mdlModelNoList")}
-          />
-          {info.listsModels ? (
-            <Button
-              variant="secondary"
-              icon={<RefreshCw size={18} strokeWidth={1.75} />}
-              loading={listNow.state === "loading"}
-              onClick={() => void run("list")}
-            >
-              {t("mdlFetchModels")}
-            </Button>
-          ) : null}
-        </div>
-        {listNow.state === "ok" ? (
-          <p className="note" role="status">
-            {t("mdlListCount", { n: listNow.models.length })}
-          </p>
-        ) : null}
-        {listNow.state === "error" ? (
-          <p className="note note--danger" role="status">
-            {t("mdlListFailed", { reason: listNow.text })}
-          </p>
-        ) : null}
-      </Section>
-
-      <Section>
         <TextField
           id={field("label")}
           label={t("mdlLabel")}
@@ -511,45 +513,45 @@ export function ModelForm({
         </details>
       ) : null}
 
-      {testNow.state === "done" && testNow.result ? (
-        <div role="status" className="model-form__result" data-testid="form-test">
-          {testNow.result.ok ? (
-            <Banner tone="info">
-              <span className="model-form__result-line">
+      <footer className="model-form__actions">
+        <div className="model-form__strip" role="status" data-testid={testNow.state === "done" ? "form-test" : undefined}>
+          {testNow.state === "done" && testNow.result ? (
+            testNow.result.ok ? (
+              <span className="model-form__strip-line model-form__strip-line--ok">
                 <CircleCheck size={16} strokeWidth={1.75} aria-hidden="true" />
                 {t("mdlTestOkMs", { ms: testNow.result.ms })}
               </span>
-            </Banner>
-          ) : (
-            <Banner tone="danger">
-              <span className="model-form__result-line">
+            ) : (
+              <span className="model-form__strip-line model-form__strip-line--danger">
                 <CircleAlert size={16} strokeWidth={1.75} aria-hidden="true" />
                 {connectionMessage(testNow.result.code, locale)}
               </span>
-            </Banner>
+            )
+          ) : (
+            <span className="model-form__strip-line">{t("mdlTestNote")}</span>
           )}
         </div>
-      ) : null}
-
-      <footer className="model-form__actions">
-        <div className="model-form__test">
+        <div className="model-form__bar">
           <Button
             variant="secondary"
             icon={<Zap size={18} strokeWidth={1.75} />}
             loading={testNow.state === "running"}
+            aria-label={t("mdlTestConnection")}
             onClick={() => void run("test")}
           >
-            {t("mdlTestConnection")}
+            <span className="model-form__long">{t("mdlTestConnection")}</span>
+            <span className="model-form__short" aria-hidden="true">
+              {t("mdlTestConnectionShort")}
+            </span>
           </Button>
-          <p className="note">{t("mdlTestNote")}</p>
-        </div>
-        <div className="model-form__buttons">
-          <Button variant="ghost" onClick={onCancel}>
-            {t("mdlCancel")}
-          </Button>
-          <Button type="submit" variant="primary" loading={saving}>
-            {t("mdlSave")}
-          </Button>
+          <div className="model-form__buttons">
+            <Button variant="ghost" onClick={onCancel}>
+              {t("mdlCancel")}
+            </Button>
+            <Button type="submit" variant="primary" loading={saving}>
+              {t("mdlSave")}
+            </Button>
+          </div>
         </div>
       </footer>
     </form>

@@ -294,7 +294,8 @@ export function ModelsTab({
           >
             {t("mdlExport")}
           </Button>
-          {addButton}
+          {/* Empty: the one primary action is the card's "Add your first model" (ui-ux-v3 §4.9). */}
+          {models.length > 0 ? addButton : null}
         </div>
       </div>
       <p className="note">{t("mdlRefereeNote")}</p>

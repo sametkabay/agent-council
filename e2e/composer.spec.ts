@@ -1,6 +1,6 @@
 // The new-session composer (the first half of E6/E7 in the spec). No model is typed; providers are mocked.
 import { expect, test } from "./fixtures.ts";
-import { dumpIndexedDb, FAKE_KEY, mockProvider, seedPrefs } from "./helpers.ts";
+import { addModel, dumpIndexedDb, FAKE_KEY, mockProvider, seedPrefs } from "./helpers.ts";
 import { chooseReferee, chooseSeat, form, open, question, seat, startButton, twoModels } from "./session.ts";
 
 test.describe("E6 · the composer", () => {
@@ -22,6 +22,33 @@ test.describe("E6 · the composer", () => {
     await expect(summary).toBeVisible();
     await expect(summary).toContainText(/referee/i);
     await expect(page.getByRole("list", { name: "Progress of the council" })).toHaveCount(0);
+  });
+
+  test("the ready home opens at the top with Start on the first screen, and the referee starts neutral (B18, B29)", async ({ page, isMobile }) => {
+    test.skip(isMobile, "the first screen of a 1440×900 desktop");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    // The first model: Settings closes, the question takes the focus, the page does not move.
+    await addModel(page, "OpenAI", "gpt-x");
+    await page.keyboard.press("Escape");
+    await expect(question(page)).toBeFocused();
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    const box = await startButton(page).boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.y + box!.height).toBeLessThanOrEqual(900);
+    // No warning colour before a start was tried; the summary counts the empty seats on one line.
+    const warning = await page.evaluate(() => {
+      const probe = document.createElement("span");
+      probe.style.color = "var(--c-warning)";
+      document.body.append(probe);
+      const colour = getComputedStyle(probe).color;
+      probe.remove();
+      return colour;
+    });
+    const referee = await page.locator("#setup-referee").evaluate((el) => [getComputedStyle(el).borderColor, getComputedStyle(el).color]);
+    expect(referee).not.toContain(warning);
+    await question(page).fill("Which one should we pick?");
+    await startButton(page).click();
+    await expect(page.locator(".error-summary")).toContainText("3 seats have no model yet.");
   });
 
   test("the seat and referee lists are opaque alike, and the ⌘↵ cap is for a fine pointer only (B19, B28)", async ({ page, isMobile }) => {

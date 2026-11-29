@@ -69,6 +69,11 @@ async function addPreset(provider: string, model: string, key?: string) {
 
 const rows = () => inSettings().queryAllByRole("listitem").filter((li) => li.classList.contains("model-row"));
 const rowOf = (name: string) => rows().find((row) => within(row).queryByText(name)) as HTMLElement;
+/** Edit, Duplicate and Delete sit behind the row's "⋯" (ui-ux-v3 §4.9): opens it and finds the action. */
+const rowAction = (row: HTMLElement, name: string | RegExp): HTMLElement => {
+  click(within(row).getByRole("button", { name: /^More actions for / }));
+  return inSettings().getByRole("button", { name });
+};
 
 /** 30 models in IndexedDB before the app opens. */
 async function seedModels(count: number) {
@@ -358,7 +363,7 @@ describe("Models tab: testing, editing, duplicating, deleting", () => {
     await openApp();
     await addPreset("OpenAI", "gpt-x", KEY);
     const id = rowOf("gpt-x").dataset.modelId;
-    click(within(rowOf("gpt-x")).getByRole("button", { name: "Edit gpt-x" }));
+    click(rowAction(rowOf("gpt-x"), "Edit gpt-x"));
     expect(location.hash).toBe(`#settings/models/${id}`);
     expect(await inSettings().findByText("Edit gpt-x")).toBeTruthy();
     expect(field("Model").value).toBe("gpt-x");
@@ -382,7 +387,7 @@ describe("Models tab: testing, editing, duplicating, deleting", () => {
     await addPreset("OpenAI", "gpt-y");
     expect(rows()).toHaveLength(2);
 
-    click(within(rowOf("gpt-x")).getByRole("button", { name: "Edit gpt-x" }));
+    click(rowAction(rowOf("gpt-x"), "Edit gpt-x"));
     await inSettings().findByText("Edit gpt-x");
     click(inSettings().getByRole("button", { name: "Change" }));
     change(field("API key"), OTHER_KEY);
@@ -404,7 +409,7 @@ describe("Models tab: testing, editing, duplicating, deleting", () => {
   it("duplicates: same provider, new model id; a custom endpoint's copy starts with its key", async () => {
     await openApp();
     await addPreset("OpenAI", "gpt-x", KEY);
-    click(within(rowOf("gpt-x")).getByRole("button", { name: "Duplicate gpt-x" }));
+    click(rowAction(rowOf("gpt-x"), "Duplicate gpt-x"));
     await inSettings().findByText("Add model · OpenAI");
     expect(field("Model").value).toBe("");
     expect(inSettings().getByTestId("saved-key")).toBeTruthy();
@@ -422,7 +427,7 @@ describe("Models tab: testing, editing, duplicating, deleting", () => {
     change(field("Model"), "g1");
     click(inSettings().getByRole("button", { name: "Save" }));
     await waitFor(() => expect(rows()).toHaveLength(3));
-    click(within(rowOf("g1")).getByRole("button", { name: "Duplicate g1" }));
+    click(rowAction(rowOf("g1"), "Duplicate g1"));
     await inSettings().findByText(/Add model · Custom endpoint/);
     expect(field("Base URL").value).toBe("https://gw.example/v1");
     expect(inSettings().getByTestId("saved-key").textContent).toContain("The key of the model you copied will be used");
@@ -445,7 +450,7 @@ describe("Models tab: testing, editing, duplicating, deleting", () => {
     click(inSettings().getByRole("button", { name: "Save" }));
     await waitFor(() => expect(rows()).toHaveLength(1));
 
-    click(within(rowOf("g1")).getByRole("button", { name: "Delete g1" }));
+    click(rowAction(rowOf("g1"), "Delete g1"));
     await waitFor(() => expect(rows()).toHaveLength(0));
     expect(await inSettings().findByText("No models yet")).toBeTruthy();
     expect(JSON.stringify(Object.entries(sessionStorage))).not.toContain(KEY);
@@ -463,12 +468,13 @@ describe("Models tab: testing, editing, duplicating, deleting", () => {
     expect(add.getAttribute("aria-disabled")).toBe("true");
     click(add);
     expect(location.hash).toBe("#settings/models");
-    const copy = within(rows()[0]!).getByRole("button", { name: "The library holds at most 30 models. Delete one to add another." });
+    const copy = rowAction(rows()[0]!, /^Duplicate\. The library holds at most 30 models\. Delete one to add another\.$/);
     expect(copy.getAttribute("aria-disabled")).toBe("true");
     click(copy);
     expect(location.hash).toBe("#settings/models");
+    fireEvent.keyDown(copy, { key: "Escape" });
     // Delete one and the limit lifts.
-    click(within(rows()[0]!).getByRole("button", { name: /^Delete/ }));
+    click(rowAction(rows()[0]!, /^Delete/));
     await waitFor(() => expect(inSettings().getByRole("button", { name: "Add model" }).getAttribute("aria-disabled")).toBeNull());
   });
 
@@ -613,7 +619,7 @@ describe("Data tab", () => {
     expect(await screen.findByText("1 added")).toBeTruthy();
     await waitFor(() => expect(rows()).toHaveLength(1));
     // Export is a no-op while the library is empty, and says it is not available.
-    click(within(rows()[0]!).getByRole("button", { name: "Delete Mini" }));
+    click(rowAction(rows()[0]!, "Delete Mini"));
     await waitFor(() => expect(rows()).toHaveLength(0));
     expect(inSettings().getByRole("button", { name: "Export" }).getAttribute("aria-disabled")).toBe("true");
   });

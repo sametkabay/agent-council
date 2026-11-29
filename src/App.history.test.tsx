@@ -126,7 +126,8 @@ describe("History drawer in the app", () => {
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     await openHistory();
     const group = within(drawer()).getByRole("group", { name: "Which database for the cache?" });
-    fireEvent.click(within(group).getByRole("button", { name: "Export" }));
+    fireEvent.click(within(group).getByRole("button", { name: "More actions" }));
+    fireEvent.click(screen.getByRole("button", { name: "Export" }));
     await waitFor(() => expect(created).toHaveLength(1));
     const text = await created[0]!.text();
     expect(text).toContain("agent-council/session");
@@ -136,7 +137,8 @@ describe("History drawer in the app", () => {
   it("Delete removes it from the list and the store; Undo puts it back in both", async () => {
     await openHistory();
     const group = within(drawer()).getByRole("group", { name: "Rewrite it in Rust?" });
-    fireEvent.click(within(group).getByRole("button", { name: "Delete" }));
+    fireEvent.click(within(group).getByRole("button", { name: "More actions" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(within(drawer()).queryByText("Rewrite it in Rust?")).toBeNull());
     const read = async () => {
       const store = await openSessionStore();

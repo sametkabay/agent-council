@@ -128,12 +128,19 @@ export default function App() {
   const focusAfterSettings = useRef(false);
   const t = (key: MessageKey, vars?: Record<string, string | number>) => translate(locale, key, vars);
 
-  /** Moves to the question field and shows where it is for 400 ms (§3.3). False when it is not on screen. */
-  const focusComposer = useCallback(() => {
+  /**
+   * Moves to the question field and shows where it is for 400 ms (§3.3). False when it is not on screen.
+   * `top`: the page goes back to its top first (back home from Settings, a result or History). The page
+   * then scrolls only when the field is still out of sight, as on a phone; at 1440×900 it does not (B18).
+   */
+  const focusComposer = useCallback((top = false) => {
     const field = globalThis.document.getElementById("setup-question") as HTMLTextAreaElement | null;
     if (!field) return false;
-    field.scrollIntoView?.({ block: "center", behavior: isReducedMotion() ? "auto" : "smooth" });
+    if (top) globalThis.document.scrollingElement?.scrollTo?.({ top: 0, behavior: "instant" });
     field.focus({ preventScroll: true });
+    const bar = globalThis.document.querySelector(".topbar")?.getBoundingClientRect().bottom ?? 0;
+    const box = field.getBoundingClientRect();
+    if (box.top < bar || box.bottom > globalThis.innerHeight) field.scrollIntoView?.({ block: "center", behavior: isReducedMotion() ? "auto" : "smooth" });
     const form = field.closest("form");
     form?.setAttribute("data-pulse", "true");
     setTimeout(() => form?.removeAttribute("data-pulse"), 400);
@@ -147,7 +154,7 @@ export default function App() {
   useEffect(() => {
     if (!focusAfterSettings.current || route.settings !== null || view !== "setup" || homeMode !== "ready") return;
     focusAfterSettings.current = false;
-    focusComposer();
+    focusComposer(true);
   }, [route.settings, view, homeMode, focusComposer]);
   // No model left: the demo is back, and a pending "go to the question" has nowhere to go.
   useEffect(() => {

@@ -1,14 +1,12 @@
-import { Ellipsis } from "lucide-react";
-import { useState } from "react";
 import type { MessageKey } from "@/i18n";
-import { IconButton } from "@/ui/Button.tsx";
-import { Popover } from "@/ui/Popover.tsx";
+import { ActionMenu, type ActionMenuItem } from "@/ui/ActionMenu.tsx";
 
 type T = (key: MessageKey) => string;
 
 /**
- * The quick actions at the end of the seat row (ui-ux-v2 §5.3). Each is one deliberate click that
- * fills or empties several seats; none of them runs on its own.
+ * The quick actions of the seat row (ui-ux-v2 §5.3), behind a labelled ghost button next to the seat
+ * count rather than an unnamed "…" (ui-ux-v3 §4.2, B28). Each is one deliberate click that fills or
+ * empties several seats; none of them runs on its own.
  */
 export function SeatMenu({
   t,
@@ -27,34 +25,10 @@ export function SeatMenu({
   onSpread: () => void;
   onClear: () => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const run = (action: () => void) => () => {
-    setOpen(false);
-    action();
-  };
-  return (
-    <Popover
-      open={open}
-      onOpenChange={setOpen}
-      label={t("cmpActions")}
-      placement="bottom-end"
-      trigger={<IconButton label={t("cmpActions")} tooltip={false} icon={<Ellipsis size={18} strokeWidth={1.75} />} />}
-    >
-      <div className="seat-menu">
-        {canSame ? (
-          <button type="button" className="seat-menu__item" onClick={run(onSame)}>
-            {t("cmpSame")}
-          </button>
-        ) : null}
-        {canSpread ? (
-          <button type="button" className="seat-menu__item" onClick={run(onSpread)}>
-            {t("cmpSpread")}
-          </button>
-        ) : null}
-        <button type="button" className="seat-menu__item" disabled={!canClear} onClick={run(onClear)}>
-          {t("cmpClear")}
-        </button>
-      </div>
-    </Popover>
-  );
+  const items: ActionMenuItem[] = [
+    ...(canSame ? [{ label: t("cmpSame"), onSelect: onSame }] : []),
+    ...(canSpread ? [{ label: t("cmpSpread"), onSelect: onSpread }] : []),
+    { label: t("cmpClear"), onSelect: onClear, disabled: !canClear },
+  ];
+  return <ActionMenu label={t("cmpActions")} text={t("cmpActions")} items={items} className="seat-menu" />;
 }

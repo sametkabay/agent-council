@@ -90,7 +90,9 @@ test.describe("E9 · History", () => {
     await expect(rows(page)).toHaveCount(1);
     await search.fill("");
 
-    await rows(page).first().getByRole("button", { name: "Delete" }).click();
+    // Export and Delete sit behind the row's "⋯" (ui-ux-v3 §4.8).
+    await rows(page).first().getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("button", { name: "Delete", exact: true }).click();
     await expect(rows(page)).toHaveCount(0);
     await drawer(page).getByRole("button", { name: "Undo" }).click();
     await expect(rows(page)).toHaveCount(1);

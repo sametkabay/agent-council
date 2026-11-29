@@ -170,7 +170,8 @@ test.describe("the first model", () => {
 
     await page.goto("/#settings/models");
     const again = await settingsOpen(page);
-    await again.locator("li.model-row").first().getByRole("button", { name: "Delete gpt-x" }).click();
+    await again.locator("li.model-row").first().getByRole("button", { name: "More actions for gpt-x" }).click();
+    await page.getByRole("button", { name: "Delete gpt-x" }).click();
     await expect(again.locator("li.model-row")).toHaveCount(0);
     await expect(page.getByTestId("home-ambient")).toBeAttached();
   });

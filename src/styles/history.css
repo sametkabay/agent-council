@@ -112,8 +112,14 @@
 .hd__meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); font-size: var(--fs-sm); color: var(--c-text-muted); }
 .hd__winner { overflow-wrap: anywhere; }
 
-.hd__actions { display: flex; flex-direction: column; padding: var(--sp-1); }
-@media (min-width: 640px) { .hd__actions { flex-direction: row; } }
+/* Phone: "⋯" alone at the top right; the row itself opens the result. */
+.hd__actions { display: flex; align-items: center; gap: var(--sp-1); padding: var(--sp-1); }
+/* Wide: the question keeps the full width, "Open", "Replay" and "⋯" sit at the row's right edge under it (B26). */
+@media (min-width: 640px) {
+  .hd__row { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .hd__main { padding-bottom: var(--sp-1); }
+  .hd__actions { justify-content: flex-end; padding: 0 var(--sp-2) var(--sp-2); }
+}
 @media (pointer: coarse) {
   .hd__actions .icon-btn { min-width: 44px; min-height: 44px; }
 }
