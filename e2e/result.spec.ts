@@ -1,0 +1,101 @@
+// AGE-159 (ui-ux-v3 WP6): the result and the failure screen in a real browser. A finished session (podium, an honest
+// "why", answers that open), a failed one (plain banner, completed answers, Technical detail with the key redacted,
+// Open the call, Fix the model). The provider is a stand-in inside the page: nothing leaves the preview.
+import AxeBuilder from "@axe-core/playwright";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./fixtures.ts";
+import { addModel, FAKE_KEY, mockProvider, settingsDialog } from "./helpers.ts";
+import { chooseReferee, chooseSeat, form, mockCouncil, question, runCouncil, startButton, twoModels } from "./session.ts";
+
+const noOverflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+async function serious(page: Page): Promise<string[]> {
+  const result = await new AxeBuilder({ page }).include(".result").analyze();
+  return result.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => `${v.id}: ${v.nodes.length}`);
+}
+
+test.describe("AGE-159 · result screen", () => {
+  test("finished: podium in the cards' names, a plain why, answers that open, no overflow", async ({ page }) => {
+    await twoModels(page);
+    await mockCouncil(page);
+    await runCouncil(page, "Close the main street on weekends?");
+
+    const podium = page.getByRole("list", { name: "Podium" });
+    await expect(podium).toBeVisible();
+    await expect(podium.locator("li")).toHaveCount(3);
+    await expect(podium).toContainText("Amber");
+    await expect(podium).toContainText("Birch");
+    await expect(podium).toContainText("Cedar");
+    await expect(page.locator(".result-winner")).toContainText("Why it won:");
+    const why = await page.locator(".result-winner .why").innerText();
+    expect(why).not.toMatch(/median|borda|seat/i);
+
+    // A closed answer opens with its button, and says so.
+    const head = page.locator(".answer-row__head").first();
+    await expect(head).toHaveAttribute("aria-expanded", "false");
+    await head.click();
+    await expect(head).toHaveAttribute("aria-expanded", "true");
+    await expect(page.locator(".answer-row__body").first()).toBeVisible();
+
+    expect(await noOverflow(page)).toBe(0);
+    expect(await serious(page)).toEqual([]);
+  });
+
+  test("failed: plain banner, finished answers, Technical detail redacted, Open the call, Fix the model", async ({ page }) => {
+    // Both keys stay in this tab: no key prompt before the start.
+    await addModel(page, "OpenAI", "gpt-x");
+    await addModel(page, "Anthropic", "claude-y");
+    await mockCouncil(page);
+    // Seat 3 runs on the Anthropic model, which refuses with a 400 whose body reflects the key.
+    await mockProvider(page, "https://api.anthropic.com/**", () => ({
+      status: 400,
+      json: { type: "error", error: { type: "invalid_request_error", message: `model not found; request used key ${FAKE_KEY}` } },
+    }));
+
+    await page.goto("/");
+    await expect(form(page)).toBeVisible();
+    await question(page).fill("Close the main street on weekends?");
+    await chooseSeat(page, 0, /gpt-x/);
+    await chooseSeat(page, 1, /gpt-x/);
+    await chooseSeat(page, 2, /claude-y/);
+    await chooseReferee(page, /No referee/);
+    await startButton(page).click();
+    await page.getByRole("button", { name: "Skip animation" }).click({ timeout: 5_000 }).catch(() => undefined);
+    const alert = page.locator(".result").getByRole("alert");
+    await expect(alert).toBeVisible({ timeout: 60_000 });
+
+    await expect(alert).toContainText("The session did not finish");
+    await expect(alert.locator(".result-failed__line")).toContainText("Cedar");
+    await expect(alert.locator(".result-failed__line")).toContainText("(HTTP 400)");
+    await expect(page.getByRole("heading", { name: /Finished answers \(2\/3\)/ })).toBeVisible();
+
+    // Technical detail: closed, then open, and the key is [REDACTED] on screen and in the page's text.
+    const tech = alert.locator("details.result-tech");
+    await expect(tech).not.toHaveAttribute("open", "");
+    await tech.locator("summary").click();
+    const box = tech.locator(".result-tech__box");
+    await expect(box).toContainText("status: HTTP 400");
+    await expect(box).toContainText("[REDACTED]");
+    expect(await page.locator("body").innerText()).not.toContain(FAKE_KEY);
+    expect(await noOverflow(page)).toBe(0);
+    expect(await serious(page)).toEqual([]);
+
+    // Copy puts the very same text on the clipboard (Chromium grants it for this origin).
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    await tech.getByRole("button", { name: "Copy" }).click();
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    expect(copied).toContain("[REDACTED]");
+    expect(copied).not.toContain(FAKE_KEY);
+    expect(copied).toBe((await box.innerText()).trim());
+
+    // Fix the model opens Settings → Models.
+    await alert.getByRole("button", { name: "Fix the model" }).click();
+    await expect(settingsDialog(page)).toBeVisible();
+    await expect(settingsDialog(page).getByRole("tab", { name: "Models" })).toHaveAttribute("aria-selected", "true");
+    await page.keyboard.press("Escape");
+
+    // Open the call opens the replay on the call that failed.
+    await alert.getByRole("button", { name: "Open the call" }).click();
+    await expect(page.locator(".rv")).toBeVisible();
+  });
+});
