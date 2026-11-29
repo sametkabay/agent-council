@@ -28,6 +28,15 @@ describe("call rows", () => {
     expect(callRows([started, failed, retry, second])[0]?.status).toBe("retry");
   });
 
+  it("shows a call the user's stop cut short as cancelled, and any other lone failure as failed", () => {
+    const base = { call: "answer.1.0", phase: "answer" as const, round: 1, seat: 0, att: 1 };
+    const started = makeEvent(1, "call.started", base);
+    const cut = makeEvent(2, "call.failed", { ...base, lvl: "error", data: { message: "Cancelled" } });
+    const down = makeEvent(2, "call.failed", { ...base, lvl: "error", data: { message: "HTTP 500" } });
+    expect(callRows([started, cut])[0]?.status).toBe("cancelled");
+    expect(callRows([started, down])[0]?.status).toBe("failed");
+  });
+
   it("marks a referee call failed from its summary event", () => {
     const base = { call: "referee.2.hakem", phase: "referee" as const, round: 2, seat: "hakem" as const };
     const rows2 = callRows([makeEvent(1, "referee.summary.started", base), makeEvent(2, "referee.summary.failed", { ...base, lvl: "warn" })]);

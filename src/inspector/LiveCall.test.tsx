@@ -95,3 +95,23 @@ describe("inspector: the thought of a finished call", () => {
     expect(document.querySelector("details.ins-thought")).toBeNull();
   });
 });
+
+describe("inspector: the filters and the live boxes (ui-ux-v3 §4.4)", () => {
+  it("a phase the log has not reached is a passive chip with a count of 0, not a struck-through one", () => {
+    render(panel([]));
+    const empty = [...document.querySelectorAll<HTMLElement>(".ins-chip[aria-disabled='true']")];
+    expect(empty.length).toBeGreaterThan(0);
+    for (const chip of empty) expect(chip.querySelector(".ins-chip__count")?.textContent).toBe("0");
+    expect(empty.some((chip) => /Critique/i.test(chip.textContent ?? ""))).toBe(true);
+  });
+
+  it("the reply and the thought are follow boxes: they stay on the last line while the call runs, and stop when it ends", () => {
+    const { rerender } = render(panel([stream({ text: "Close", reasoning: "Think" })]));
+    for (const name of ["Reply so far", "Thinking"]) {
+      expect(screen.getByRole("region", { name }).closest(".follow-box")?.getAttribute("data-follow")).toBe("true");
+    }
+    rerender(panel([stream({ text: "Close", reasoning: "Think", done: true })]));
+    expect(screen.getByRole("region", { name: "Reply so far" }).closest(".follow-box")?.getAttribute("data-follow")).not.toBe("true");
+  });
+});
+

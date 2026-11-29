@@ -23,6 +23,8 @@ export interface HistoryDrawerProps {
   onClose: () => void;
   /** Newest first. `null` while the store is being read. */
   items: SessionListItem[] | null;
+  /** The failed sessions the user stopped: their chip says "Stopped" (a stop is stored as a failure). */
+  stopped?: ReadonlySet<string>;
   /** A problem with a file just imported, shown inside the drawer because the page behind it is inert. */
   error: string | null;
   /** Storage did not open: the drawer says so too, since on a phone it covers the page's own notice (ui-ux-v2 §8.4). */
@@ -167,7 +169,11 @@ export function HistoryDrawer(props: HistoryDrawerProps) {
                         {relativeTime(item.createdAt, now, locale)}
                       </time>
                       {item.winnerLabel ? <span className="hd__winner" translate="no">{t("hsWinner", { name: item.winnerLabel })}</span> : null}
-                      <Badge tone={item.status === "failed" ? "danger" : "success"}>{item.status === "failed" ? t("hsFailed") : t("hsDone")}</Badge>
+                      {item.status === "failed" && props.stopped?.has(item.sid) ? (
+                        <Badge tone="neutral">{t("hsStopped")}</Badge>
+                      ) : (
+                        <Badge tone={item.status === "failed" ? "danger" : "success"}>{item.status === "failed" ? t("hsFailed") : t("hsDone")}</Badge>
+                      )}
                     </span>
                   </button>
                   <div className="hd__actions" role="group" aria-label={item.question}>

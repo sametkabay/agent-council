@@ -1,10 +1,14 @@
 import { useState, type CSSProperties } from "react";
-import { Check, Download, Zap, Microscope, Plus } from "lucide-react";
+import { BookOpen, Check, Download, Zap, Microscope, Plus } from "lucide-react";
 import { translate, type Locale, type MessageKey } from "@/i18n";
 import type { LazySummary, SessionRecord } from "@/storage/db";
 import { Banner } from "@/ui/Banner";
 import { Button } from "@/ui/Button";
 import { useFlash } from "@/ui/useFlash";
+import { formatSeconds } from "@/stage/liveView";
+import { readerFromEvents } from "@/stage/readerView";
+import { SeatReader } from "@/stage/SeatReader";
+import { modelLabels } from "@/stage/agentNames";
 import { agentColor, glyphChar } from "./glyphChars";
 import { GlyphIcon } from "./glyphs";
 import { seatName } from "./hallText";
@@ -61,14 +65,24 @@ function FullText({ locale, text, open }: { locale: Locale; text: string; open?:
   );
 }
 
+/** Opens an answer in the reader (ui-ux-v3 §3.5): the same reader the live stage and the replay use. */
+function ReaderButton({ locale, onRead }: { locale: Locale; onRead: () => void }) {
+  return (
+    <Button size="sm" variant="ghost" icon={<BookOpen size={16} />} onClick={onRead}>
+      {translate(locale, "reader_readerOpen")}
+    </Button>
+  );
+}
+
 interface WinnerProps {
   locale: Locale;
   view: ResultView;
   winner: AnswerView;
   names: readonly string[] | undefined;
+  onRead: (seat: number) => void;
 }
 
-function Winner({ locale, view, winner, names }: WinnerProps) {
+function Winner({ locale, view, winner, names, onRead }: WinnerProps) {
   const t = (key: MessageKey, vars?: Record<string, string | number>) => translate(locale, key, vars);
   const summary = view.summary;
   return (
@@ -85,6 +99,9 @@ function Winner({ locale, view, winner, names }: WinnerProps) {
           <strong>{t("why")}:</strong> {view.why[locale]}
         </p>
       ) : null}
+      <p className="result-read">
+        <ReaderButton locale={locale} onRead={() => onRead(winner.seat)} />
+      </p>
 
       {summary.state === "completed" ? (
         <>
@@ -124,9 +141,10 @@ interface OtherProps {
   lazy: LazySummary | undefined;
   onSummarize: ResultScreenProps["onSummarize"];
   names: readonly string[] | undefined;
+  onRead: (seat: number) => void;
 }
 
-function Other({ locale, answer, canSummarize, lazy, onSummarize, names }: OtherProps) {
+function Other({ locale, answer, canSummarize, lazy, onSummarize, names, onRead }: OtherProps) {
   const t = (key: MessageKey, vars?: Record<string, string | number>) => translate(locale, key, vars);
   const [busy, setBusy] = useState(false);
   const run = async () => {
@@ -162,13 +180,22 @@ function Other({ locale, answer, canSummarize, lazy, onSummarize, names }: Other
           ) : null}
         </>
       )}
+      <p className="result-read">
+        <ReaderButton locale={locale} onRead={() => onRead(answer.seat)} />
+      </p>
     </details>
   );
 }
 
 export function ResultScreen({ locale, view, record, onSummarize, onNew, onInspect, onExport, onTestModel, seatNames }: ResultScreenProps) {
-  const t = (key: MessageKey) => translate(locale, key);
+  const t = (key: MessageKey, vars?: Record<string, string | number>) => translate(locale, key, vars);
   const canSummarize = record.config.referee.profileId !== null;
+  const [readerSeat, setReaderSeat] = useState<number | null>(null);
+  // Seats with something to read: a winner and the others, or a stopped session's finished answers.
+  const readable = [...(view.winner ? [view.winner.seat] : []), ...view.others.map((answer) => answer.seat), ...view.completed.map((item) => item.seat)].sort((a, b) => a - b);
+  const readerData = readerSeat === null ? null : readerFromEvents(record.events, readerSeat);
+  const models = modelLabels(seatNames ?? [], Math.max(view.progress.total, ...readable.map((seat) => seat + 1)));
+  const readerSeconds = readerData === null ? null : formatSeconds(readerData.ms, locale);
   /** The export button shows a check for 1.2 s after a click (ui-ux-v2 §8.3). */
   const [exportedFlash, flashExport] = useFlash();
   return (
@@ -178,9 +205,47 @@ export function ResultScreen({ locale, view, record, onSummarize, onNew, onInspe
         <p className="question">{view.question}</p>
       </section>
 
-      {view.winner ? <Winner locale={locale} view={view} winner={view.winner} names={seatNames} /> : null}
+      {view.winner ? <Winner locale={locale} view={view} winner={view.winner} names={seatNames} onRead={setReaderSeat} /> : null}
 
-      {view.status === "failed" ? (
+      {view.stopped ? (
+        <div className="result-failed result-stopped">
+          <Banner
+            tone="info"
+            role="status"
+            title={t("stopped_title", { n: view.progress.done, m: view.progress.total })}
+            {...(onInspect
+              ? {
+                  action: (
+                    <Button size="sm" icon={<Microscope size={16} />} onClick={onInspect}>
+                      {t("stopped_replay")}
+                    </Button>
+                  ),
+                }
+              : {})}
+          >
+            {t("stopped_body")}
+          </Banner>
+        </div>
+      ) : null}
+
+      {view.stopped && view.completed.length > 0 ? (
+        <section className="panel" aria-label={t("stopped_listTitle", { n: view.completed.length, m: view.progress.total })}>
+          <h2>{t("stopped_listTitle", { n: view.completed.length, m: view.progress.total })}</h2>
+          {view.completed.map((item) => (
+            <details className="other" key={item.seat}>
+              <summary>
+                <Who locale={locale} seat={item.seat} names={seatNames} /> · {t("stopped_notScored")}
+              </summary>
+              <Markdown>{item.text}</Markdown>
+              <p className="result-read">
+                <ReaderButton locale={locale} onRead={() => setReaderSeat(item.seat)} />
+              </p>
+            </details>
+          ))}
+        </section>
+      ) : null}
+
+      {view.status === "failed" && !view.stopped ? (
         <div className="result-failed">
           <Banner
             tone="danger"
@@ -220,6 +285,7 @@ export function ResultScreen({ locale, view, record, onSummarize, onNew, onInspe
               lazy={record.lazy[String(answer.seat)]}
               onSummarize={onSummarize}
               names={seatNames}
+              onRead={setReaderSeat}
             />
           ))}
         </section>
@@ -240,6 +306,24 @@ export function ResultScreen({ locale, view, record, onSummarize, onNew, onInspe
           </Button>
         ) : null}
       </div>
+      {readerSeat !== null && readerData !== null ? (
+        <SeatReader
+          open
+          locale={locale}
+          t={t}
+          seat={readerSeat}
+          count={readable.length}
+          seats={readable}
+          model={models[readerSeat] ?? ""}
+          status="done"
+          statusLabel={readerSeconds === null ? t("status_doneNoTime") : t("status_doneIn", { s: readerSeconds })}
+          data={readerData}
+          flowing={false}
+          thoughtFlowing={false}
+          onClose={() => setReaderSeat(null)}
+          onSeat={setReaderSeat}
+        />
+      ) : null}
     </div>
   );
 }

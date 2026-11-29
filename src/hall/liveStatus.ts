@@ -1,5 +1,5 @@
 import { phaseLabel } from "@/inspector/format";
-import { finishedSeats } from "@/stage/liveView";
+import { finishedSeats, stageStopped } from "@/stage/liveView";
 import type { Translate } from "./hallText";
 import type { StageState } from "./stage";
 
@@ -9,7 +9,7 @@ import type { StageState } from "./stage";
  * the total. While answering, revising or critiquing it counts the seats that finished their part.
  */
 export function liveStatusText(state: StageState, t: Translate): string {
-  if (state.status === "failed" || state.phase === "failed") return t("live_statusFailed");
+  if (state.status === "failed" || state.phase === "failed") return t(stageStopped(state) ? "live_statusStopped" : "live_statusFailed");
   if (state.status === "completed" || state.phase === "done") return t("live_statusDone");
   if (state.phase === "idle") return t("live_statusIdle");
   const common = { round: Math.max(1, state.round), rounds: state.rounds, phase: phaseLabel(state.phase, t) };

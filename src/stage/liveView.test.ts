@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { initialStage, type SeatState, type StageState } from "@/hall/stage";
 import { THINK_LONG_MS } from "@/ui/motion";
 import { agentName, modelLabels, SEAT_AGENT_NAMES } from "./agentNames";
-import { cardKind, cardLines, finishedSeats, formatSeconds, hasTokens, seatStatusKey, tablePhase } from "./liveView";
+import { cardKind, cardLines, finishedSeats, formatSeconds, hasTokens, seatStatusKey, stageStopped, tablePhase } from "./liveView";
 import { stageModeForWidth } from "./stageMode";
 
 const seat = (patch: Partial<SeatState> = {}): SeatState => ({ ...initialStage(2).seats[0]!, ...patch });
@@ -123,5 +123,24 @@ describe("stageModeForWidth", () => {
     expect(stageModeForWidth(640)).toBe("grid");
     expect(stageModeForWidth(1023)).toBe("grid");
     expect(stageModeForWidth(1024)).toBe("ring");
+  });
+});
+
+
+describe("a stopped stage", () => {
+  const failed = (message: string): StageState => stage({ status: "failed", phase: "failed", failure: message });
+
+  it("is told from a failure by its message, and the table says stopped, not failed", () => {
+    expect(stageStopped(failed("answer.1.2 failed: Cancelled"))).toBe(true);
+    expect(stageStopped(failed("answer.1.2 failed: HTTP 500"))).toBe(false);
+    expect(stageStopped(stage())).toBe(false);
+    expect(tablePhase(failed("answer.1.2 failed: Cancelled"), true)).toBe("stopped");
+    expect(tablePhase(failed("answer.1.2 failed: HTTP 500"), true)).toBe("failed");
+  });
+
+  it("reads a failed seat as stopped only when the session was stopped", () => {
+    expect(seatStatusKey(seat({ status: "failed" }), 0, true)).toBe("stopped");
+    expect(seatStatusKey(seat({ status: "failed" }), 0, false)).toBe("failed");
+    expect(seatStatusKey(seat({ status: "done" }), 0, true)).toBe("done");
   });
 });

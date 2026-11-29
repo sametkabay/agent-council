@@ -67,7 +67,14 @@ export function CallSelector(props: CallSelectorProps): ReactElement {
         id: phase,
         name: present ? t(PHASE_KEYS[phase]) : t("insp_phaseMissing", { phase: t(PHASE_KEYS[phase]) }),
         disabled: !present,
-        label: <PhaseTag phase={phase} t={t} />,
+        label: present ? (
+          <PhaseTag phase={phase} t={t} />
+        ) : (
+          <>
+            <PhaseTag phase={phase} t={t} />
+            <span className="ins-chip__count">0</span>
+          </>
+        ),
       };
     }),
   ];
@@ -174,6 +181,7 @@ export function CallSelector(props: CallSelectorProps): ReactElement {
               <StatusBadge
                 status={row.status}
                 t={t}
+                writing={row.writing === true}
                 {...(row.durationMs === null ? {} : { extra: formatDuration(row.durationMs, locale) })}
               />
             </li>

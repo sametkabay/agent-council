@@ -1,3 +1,4 @@
+import type { CouncilEvent } from "@/core/types";
 import type { Locale } from "@/i18n";
 import { useStageMode } from "@/stage/stageMode";
 import { CouncilStage } from "./CouncilStage";
@@ -20,10 +21,12 @@ interface CouncilHallProps {
   compact?: boolean;
   /** The composer's preview: empty seats, one line each. */
   preview?: boolean;
+  /** The events so far, for the reader's draft, notes and thought. */
+  events?: readonly CouncilEvent[];
 }
 
 /** The stage for the app: picks the layout for the viewport and wires the beat queue to the scene. */
-export function CouncilHall({ stage, locale, seatNames, refereeName, refereePending, pace, onSeat, live, elapsedMs, compact, preview }: CouncilHallProps) {
+export function CouncilHall({ stage, locale, seatNames, refereeName, refereePending, pace, onSeat, live, elapsedMs, compact, preview, events }: CouncilHallProps) {
   const mode = useStageMode();
   return (
     <CouncilStage
@@ -41,6 +44,7 @@ export function CouncilHall({ stage, locale, seatNames, refereeName, refereePend
       {...(elapsedMs === undefined ? {} : { elapsedMs })}
       {...(compact ? { compact } : {})}
       {...(preview ? { preview } : {})}
+      {...(events ? { events } : {})}
     />
   );
 }

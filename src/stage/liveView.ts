@@ -1,5 +1,6 @@
 import type { Locale } from "@/i18n";
 import type { SeatState, StageState } from "@/hall/stage";
+import { isStoppedMessage } from "@/hall/stopped";
 import { THINK_LONG_MS } from "@/ui/motion";
 import type { StatusKey } from "./status";
 
@@ -19,8 +20,8 @@ export function hasTokens(seat: SeatState): boolean {
  * first token; past `THINK_LONG_MS` it turns "Still thinking". A seat is "writing" once answer text
  * is streaming into its card, and "thinking" before that, even when the model streams its reasoning.
  */
-export function seatStatusKey(seat: SeatState, waitedMs = 0): StatusKey {
-  if (seat.failed || seat.status === "failed") return "failed";
+export function seatStatusKey(seat: SeatState, waitedMs = 0, stopped = false): StatusKey {
+  if (seat.failed || seat.status === "failed") return stopped ? "stopped" : "failed";
   switch (seat.status) {
     case "idle":
       return "waiting";
@@ -32,6 +33,11 @@ export function seatStatusKey(seat: SeatState, waitedMs = 0): StatusKey {
     default:
       return "done";
   }
+}
+
+/** The session ended because the user stopped it (not because a model call gave up). */
+export function stageStopped(state: StageState): boolean {
+  return (state.status === "failed" || state.phase === "failed") && isStoppedMessage(state.failure);
 }
 
 /** "7,0" / "7.0": one decimal, the language's own separator. `null` when there is no measured time (never "0"). */
@@ -52,14 +58,14 @@ export function cardKind(seat: SeatState, state: StageState): CardKindKey {
   return { key: "answer", round: 1 };
 }
 
-export type TablePhase = "ready" | "starting" | "thinking" | "writing" | "reading" | "noting" | "revising" | "scoring" | "summarizing" | "result" | "failed";
+export type TablePhase = "ready" | "starting" | "thinking" | "writing" | "reading" | "noting" | "revising" | "scoring" | "summarizing" | "result" | "failed" | "stopped";
 
 /**
  * The word in the middle of the table. In an answer: "Thinking" until a first answer token is on a
  * card, then "Writing". In a critique: "Reading" until a seat is leaving its notes.
  */
 export function tablePhase(state: StageState, live: boolean): TablePhase {
-  if (state.status === "failed" || state.phase === "failed") return "failed";
+  if (state.status === "failed" || state.phase === "failed") return stageStopped(state) ? "stopped" : "failed";
   if (state.status === "completed" || state.phase === "done") return "result";
   switch (state.phase) {
     case "idle":

@@ -257,7 +257,28 @@
 
 .idea-card__jump:focus-visible { outline: none; box-shadow: var(--ring); }
 
-.idea-card__foot { display: flex; justify-content: flex-end; }
+.idea-card__foot { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+
+/* A card with text opens in the reader: the whole card is the target, "Read more" is the keyboard's way in. */
+.idea-card[data-readable="true"] { cursor: pointer; }
+.idea-card[data-readable="true"]:hover { box-shadow: var(--shadow-card-active); }
+.idea-card__body { cursor: inherit; }
+.idea-card__read {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 var(--sp-1);
+  border: 0;
+  border-radius: var(--r-xs);
+  background: transparent;
+  color: var(--c-accent-text);
+  font: inherit;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+.idea-card__read:hover { text-decoration: underline; }
+.idea-card__read:focus-visible { outline: none; box-shadow: var(--ring); }
 
 /* ---- TableCenter (§3.2) --------------------------------------------------------------------- */
 
@@ -408,3 +429,99 @@
 
 html[data-motion="reduce"] .seat-unit__avatar[data-ring="true"] .seat-unit__ring,
 html[data-motion="reduce"] .status-chip[data-status="thinking"] .status-chip__icon { animation: none; }
+
+/* ---- Follow box (§2.5, §4.4): a scroll box that keeps its last line, with a mask where lines are hidden above ---- */
+
+.follow-box { position: relative; min-height: 0; display: flex; flex-direction: column; }
+.follow-box__scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; overflow-wrap: anywhere; }
+.follow-box__scroll:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--c-focus); border-radius: var(--r-sm); }
+.follow-box__scroll[data-masked="true"] { -webkit-mask-image: var(--c-mask-fade); mask-image: var(--c-mask-fade); }
+.follow-box__jump { right: var(--sp-3); bottom: var(--sp-3); z-index: 1; }
+
+/* ---- SeatReader (§3.5) ------------------------------------------------------------------------ */
+
+/* A desktop dialog; on a phone the sheet rules of the modal (a full-screen page) apply. */
+@media (min-width: 640px) {
+  .modal--lg.reader-dialog { width: 760px; height: min(760px, 88dvh); }
+}
+
+.reader { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+
+.reader__bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+  padding: var(--sp-3) var(--sp-6);
+  border-bottom: 1px solid var(--c-border);
+  border-top: 3px solid var(--seat-line, var(--c-border-strong));
+  /* Plain surface: the status chip has a soft fill of its own, and its contrast is measured against this. */
+  background: var(--c-surface);
+}
+
+.reader__who, .reader__actions { display: inline-flex; align-items: center; gap: var(--sp-2); min-width: 0; flex-wrap: wrap; }
+
+.reader__avatar {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 2px solid var(--seat-line, var(--c-border-strong));
+  border-radius: 50%;
+  background: var(--c-surface);
+  color: var(--seat-color, var(--c-text));
+}
+
+.reader__tabs.ins-tabs { display: flex; flex: none; gap: var(--sp-1); margin: 0; padding: 0 var(--sp-6); border-bottom: 1px solid var(--c-border); }
+.reader__tabs.ins-tabs button { flex: 0 0 auto; padding: 0 var(--sp-3); border-radius: 0; white-space: nowrap; }
+
+.reader__panel { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding: var(--sp-4) var(--sp-6) var(--sp-6); overflow: auto; }
+.reader__panel > .follow-box { flex: 1 1 auto; }
+
+.reader__box .markdown {
+  max-width: var(--reading-max, 720px);
+  color: var(--c-text);
+  font-size: var(--fs-body-lg, 18px);
+  line-height: 28px;
+}
+.reader__box .markdown > :first-child { margin-top: 0; }
+.reader__thought { max-width: var(--reading-max, 720px); margin: 0; color: var(--c-text-muted); font-size: var(--fs-card); font-style: italic; line-height: var(--lh-card, 24px); white-space: pre-wrap; }
+.reader__empty, .reader__intro { margin: 0 0 var(--sp-3); color: var(--c-text-muted); font-size: var(--fs-sm); }
+
+.reader__legend { display: flex; gap: var(--sp-3); margin: 0 0 var(--sp-2); color: var(--c-text-muted); font-size: var(--fs-xs); font-weight: 600; text-transform: none; }
+.reader__legend span { flex: 1 1 0; }
+.reader__diff { min-width: 0; }
+
+.reader__notes ul { display: grid; gap: var(--sp-3); margin: 0; padding: 0; list-style: none; }
+.reader__note {
+  display: grid;
+  gap: var(--sp-1);
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--c-border);
+  border-left: 3px solid var(--seat-line, var(--c-border-strong));
+  border-radius: var(--r-md);
+  background: var(--c-surface);
+}
+.reader__note-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin: 0; font-size: var(--fs-sm); }
+.reader__note-meta { color: var(--c-text-muted); font-size: var(--fs-xs); }
+.reader__verdict { margin-left: auto; padding: 1px var(--sp-2); border-radius: var(--r-full); background: var(--c-surface-2); color: var(--c-text); font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; }
+.reader__verdict[data-verdict="accept"] { background: var(--c-success-soft); color: var(--c-success); }
+.reader__verdict[data-verdict="reject"] { background: var(--c-danger-soft); color: var(--c-danger); }
+.reader__verdict[data-verdict="pending"] { color: var(--c-text-subtle); }
+.reader__note-text, .reader__note-reason { margin: 0; font-size: var(--fs-card); line-height: var(--lh-card, 24px); overflow-wrap: anywhere; }
+.reader__note-reason { color: var(--c-text-muted); font-size: var(--fs-sm); }
+.reader__note-reason span { font-weight: 600; }
+
+@media (max-width: 639px) {
+  .reader__bar { padding: var(--sp-3) var(--sp-4); }
+  .reader__tabs.ins-tabs { padding: 0 var(--sp-3); overflow-x: auto; }
+  .reader__panel { padding: var(--sp-3) var(--sp-4) calc(var(--sp-4) + env(safe-area-inset-bottom)); }
+  .reader__box .markdown { font-size: 17px; line-height: 26px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="reduce"]) .reader-dialog[open] { animation: reader-in var(--dur-slow) var(--ease-out) both; }
+}
+@keyframes reader-in { from { opacity: 0; transform: translateY(8px) scale(0.985); } }

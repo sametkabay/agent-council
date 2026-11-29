@@ -1,5 +1,5 @@
 import { ArrowDown } from "lucide-react";
-import type { CSSProperties, ReactElement, ReactNode } from "react";
+import type { CSSProperties, MouseEvent, ReactElement, ReactNode } from "react";
 import { useFollowTail } from "./useFollowTail";
 
 export interface IdeaCardProps {
@@ -28,6 +28,14 @@ export interface IdeaCardProps {
   empty?: boolean;
   /** Bottom-right corner: the score badge in a live session (WP3). */
   foot?: ReactNode;
+  /**
+   * Opens the card's text in the reader. The whole card is then a click target, and a "Read more" button
+   * (the keyboard's way in) sits at the foot's left. A click on a button inside the card, or one that
+   * ends a text selection, is not a click on the card.
+   */
+  onRead?: () => void;
+  readLabel?: string;
+  readName?: string;
   children?: ReactNode;
   testId?: string;
 }
@@ -50,10 +58,20 @@ export function IdeaCard({
   failed = false,
   empty = false,
   foot,
+  onRead,
+  readLabel,
+  readName,
   children,
   testId,
 }: IdeaCardProps): ReactElement {
   const tail = useFollowTail(follow);
+  const onCardClick = onRead
+    ? (event: MouseEvent<HTMLDivElement>) => {
+        if ((event.target as Element).closest("button, a, summary, input, textarea, select")) return;
+        if (globalThis.getSelection?.()?.toString()) return;
+        onRead();
+      }
+    : undefined;
   const style = { "--lines": lines, "--halo": halo } as CSSProperties;
   return (
     <div
@@ -63,7 +81,9 @@ export function IdeaCard({
       data-halo={halo > 0.01 ? "true" : undefined}
       data-failed={failed ? "true" : undefined}
       data-empty={empty ? "true" : undefined}
+      data-readable={onRead ? "true" : undefined}
       style={style}
+      onClick={onCardClick}
     >
       {head}
       {kind === undefined && aside === undefined ? null : (
@@ -91,7 +111,19 @@ export function IdeaCard({
           </button>
         ) : null}
       </div>
-      {foot === undefined ? null : <div className="idea-card__foot">{foot}</div>}
+      {foot === undefined && !onRead ? null : (
+        <div className="idea-card__foot">
+          {onRead ? (
+            <button type="button" className="idea-card__read" aria-label={readName} onClick={onRead}>
+              {readLabel}
+              <span aria-hidden="true"> →</span>
+            </button>
+          ) : (
+            <span />
+          )}
+          {foot === undefined ? null : foot}
+        </div>
+      )}
     </div>
   );
 }

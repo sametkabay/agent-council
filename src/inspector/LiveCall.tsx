@@ -1,20 +1,9 @@
-import { useLayoutEffect, useRef, type ReactElement } from "react";
+import type { ReactElement } from "react";
 import type { LiveStream } from "@/replay/controller";
+import { FollowBox } from "@/stage/FollowBox";
 import type { CallStatus } from "./calls";
 import type { Translate } from "./format";
-import { PhaseTag, SeatTag, StatusBadge, TextBlock } from "./ui";
-
-/** A scrolling region that stays at its end while its text grows, unless the reader moved up. */
-function useStick(text: string) {
-  const box = useRef<HTMLDivElement | null>(null);
-  useLayoutEffect(() => {
-    const pre = box.current?.querySelector<HTMLElement>(".ins-pre");
-    if (!pre) return;
-    const near = pre.scrollHeight - pre.scrollTop - pre.clientHeight < 48;
-    if (near) pre.scrollTop = pre.scrollHeight;
-  }, [text]);
-  return box;
-}
+import { Marked, PhaseTag, SeatTag, StatusBadge } from "./ui";
 
 interface LiveCallProps {
   stream: LiveStream;
@@ -30,8 +19,8 @@ interface LiveCallProps {
 export function LiveCall({ stream, seatNames, t }: LiveCallProps): ReactElement {
   const seatName = typeof stream.seat === "number" ? seatNames[stream.seat]?.trim() : "";
   const status: CallStatus = stream.done ? "done" : "running";
-  const reply = useStick(stream.text);
-  const thought = useStick(stream.reasoning);
+  // Both boxes follow their last line while the call runs; scrolling up stops it and offers "Jump to end" (§4.4).
+  const following = !stream.done;
   return (
     <section className="ins-call-view ins-live" aria-label={t("insp_live_region")} data-live={stream.done ? "done" : "running"}>
       <header className="ins-call-head">
@@ -41,7 +30,7 @@ export function LiveCall({ stream, seatNames, t }: LiveCallProps): ReactElement 
           {" · "}
           <PhaseTag phase={stream.phase} t={t} />
           {stream.round === null ? "" : ` · ${t("insp_roundN", { n: stream.round })}`}
-          {` · ${t("insp_attempt", { n: stream.att })}`} <StatusBadge status={status} t={t} />
+          {` · ${t("insp_attempt", { n: stream.att })}`} <StatusBadge status={status} t={t} writing={stream.text !== ""} />
         </p>
       </header>
       <div className="ins-panel">
@@ -50,18 +39,22 @@ export function LiveCall({ stream, seatNames, t }: LiveCallProps): ReactElement 
             <summary>
               {t("insp_thought")} <span className="ins-note">· {t("insp_thoughtChars", { n: stream.reasoning.length })}</span>
             </summary>
-            <div ref={thought} data-kind="thought">
-              <TextBlock text={stream.reasoning} label={t("insp_thought")} t={t} limit={Number.MAX_SAFE_INTEGER} />
-            </div>
+            <FollowBox follow={following} jumpLabel={t("insp_jumpToEnd")} label={t("insp_thought")} className="ins-follow ins-follow--thought">
+              <pre className="ins-pre ins-pre--flat" data-kind="thought">
+                <Marked text={stream.reasoning} t={t} />
+              </pre>
+            </FollowBox>
           </details>
         ) : null}
         <h3 className="ins-h3">{t("insp_live_reply")}</h3>
         {stream.text === "" ? (
           <p className="ins-empty">{t("insp_live_waiting")}</p>
         ) : (
-          <div ref={reply} data-kind="reply">
-            <TextBlock text={stream.text} label={t("insp_live_reply")} t={t} limit={Number.MAX_SAFE_INTEGER} />
-          </div>
+          <FollowBox follow={following} jumpLabel={t("insp_jumpToEnd")} label={t("insp_live_reply")} className="ins-follow">
+            <pre className="ins-pre ins-pre--flat" data-kind="reply">
+              <Marked text={stream.text} t={t} />
+            </pre>
+          </FollowBox>
         )}
         <p className="ins-note">{stream.done ? t("insp_live_noteDone") : t("insp_live_note")}</p>
       </div>

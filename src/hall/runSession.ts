@@ -20,6 +20,12 @@ export interface RunInput {
    * together, in seat order). Redacted like `onEvent`; it has no `seq`.
    */
   onProgress?: (event: LiveEvent) => void;
+  /**
+   * Stops the session: every model call in flight is cut short and no new one starts. What the
+   * council had written by then comes back as a failed record whose `session.failed` names the
+   * cancelled call; the hall tells it from a real failure with `wasStopped`.
+   */
+  signal?: AbortSignal;
 }
 
 function randomSeed(): number {
@@ -59,6 +65,7 @@ async function runRaw(input: RunInput): Promise<SessionRecord> {
   try {
     const result = await runCouncil(councilConfig, model, {
       maxRetries: 1,
+      ...(input.signal === undefined ? {} : { signal: input.signal }),
       ...(onEvent === undefined ? {} : { onEvent: (event: CouncilEvent) => onEvent(redactEvent(event, vault.secrets())) }),
       ...(onProgress === undefined
         ? {}

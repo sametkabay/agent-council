@@ -2,6 +2,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { HomeAmbient } from "@/demo/ambient/HomeAmbient";
 import { resolveHomeMode, useAmbientExit } from "@/demo/ambient/homeMode";
 import { testModelTarget } from "@/hall/failedModel";
+import { wasStopped } from "@/hall/stopped";
 import { DEMO_NAMES, DEMO_REFEREE } from "@/hall/demo";
 import { useStage } from "@/hall/useStage";
 import { HistoryDrawer } from "@/history/HistoryDrawer";
@@ -85,15 +86,19 @@ export default function App() {
   /** A file imported from the History drawer that did not open; shown there, since the page behind it is inert. */
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [historyNow, setHistoryNow] = useState(0);
+  /** Sessions in the list that the user stopped. The record is not told apart in storage; its events say it. */
+  const [stoppedSids, setStoppedSids] = useState<ReadonlySet<string>>(new Set());
   const [engineDone, setEngineDone] = useState(false);
   const stage = useStage(draft.agentCount, draft.rounds);
-  const { reset: resetStage, settled } = stage;
+  const { reset: resetStage, settled, skip: skipStage } = stage;
   const { controller, snapshot } = useReplay(stage, draft.agentCount, draft.rounds);
   const [source, setSource] = useState<ReplaySource | null>(null);
   const [replayNames, setReplayNames] = useState<{ seats: string[]; referee: string | null }>({ seats: [], referee: null });
   const [replayConfig, setReplayConfig] = useState<unknown>(undefined);
   const vault = useMemo(() => createBrowserVault(), []);
   const storeRef = useRef<SessionStore | null>(null);
+  /** The running session's stop switch; `null` when none runs. */
+  const runAbort = useRef<AbortController | null>(null);
   // The model library lives in IndexedDB; where that is not there it lives in memory, with a notice.
   const [store, setStore] = useState<SessionStore | null>(null);
   const [storageFailed, setStorageFailed] = useState(false);
@@ -185,10 +190,21 @@ export default function App() {
     // oxlint-disable-next-line react/exhaustive-deps
   }, []);
 
+  /** The failed sessions among `items` that were a stop: read from each one's core events (ui-ux-v3 §10.1). */
+  const readStopped = useCallback(async (items: readonly SessionListItem[], from: SessionStore | null): Promise<ReadonlySet<string>> => {
+    const failed = items.filter((item) => item.status === "failed");
+    if (!from || failed.length === 0) return new Set();
+    const records = await Promise.all(failed.map((item) => from.getSession(item.sid).catch(() => undefined)));
+    return new Set(records.flatMap((found, index) => (found && wasStopped(found.events) ? [failed[index]!.sid] : [])));
+  }, []);
+
   const refreshHistory = useCallback(async () => {
     const store = storeRef.current;
-    if (store) setHistory(await store.listSessions());
-  }, []);
+    if (!store) return;
+    const items = await store.listSessions();
+    setHistory(items);
+    setStoppedSids(await readStopped(items, store));
+  }, [readStopped]);
 
   /** The History drawer: the list is read each time it opens, so it never shows a stale session. */
   const showHistory = useCallback(() => {
@@ -205,15 +221,17 @@ export default function App() {
     let live = true;
     void read
       .catch(() => [])
-      .then((items) => {
+      .then(async (items) => {
+        const stopped = await readStopped(items, store);
         if (!live) return;
         setHistoryNow(Date.now());
         setHistory(items);
+        setStoppedSids(stopped);
       });
     return () => {
       live = false;
     };
-  }, [route.history, store, storageFailed]);
+  }, [route.history, store, storageFailed, readStopped]);
 
   // The composer's own record: agents, rounds, seats and referee, never the question or a key.
   useEffect(() => {
@@ -273,13 +291,22 @@ export default function App() {
     setView("running");
   };
 
+  /** "Stop" (§4.3), after the user confirmed: every call in flight is cut short, the written answers are kept. */
+  const stopRun = useCallback(() => {
+    runAbort.current?.abort();
+  }, []);
+
   const start = async () => {
+    const abort = new AbortController();
+    runAbort.current = abort;
     try {
       const config = draftToConfig(draft, library.models, { lang: locale, theme });
       beginRun(namesFromConfig(config));
       // The engine and the provider clients load when a run starts, not with the first screen.
       const { runSession } = await import("@/hall/runSession");
-      const run = await runSession({ config, question: question.trim(), vault, onEvent, onProgress });
+      const run = await runSession({ config, question: question.trim(), vault, onEvent, onProgress, signal: abort.signal });
+      // A stopped session does not replay what it never got to: the table settles at once.
+      if (abort.signal.aborted) skipStage();
       const secrets = vault.secrets();
       setRecord(redactRecord(run, secrets));
       setEngineDone(true);
@@ -289,8 +316,11 @@ export default function App() {
         setError(t("storageError"));
       }
     } catch (failure) {
-      setError(scrub(failure instanceof Error ? failure.message : String(failure)));
+      // Stopped before the first event: there is no session to keep, and nothing went wrong.
+      if (!abort.signal.aborted) setError(scrub(failure instanceof Error ? failure.message : String(failure)));
       setView("setup");
+    } finally {
+      if (runAbort.current === abort) runAbort.current = null;
     }
   };
 
@@ -425,7 +455,7 @@ export default function App() {
   const refereeName = view === "setup" || !runNames ? draftReferee : runNames.referee;
   const view_ = record ? buildResultView(record.events) : null;
   // A failed result offers "Test model" for the seat that failed; hidden when that model left the library.
-  const failedTarget = record && view_?.status === "failed" ? testModelTarget(record.config, view_.failedSeat, library.models) : null;
+  const failedTarget = record && view_?.status === "failed" && !view_.stopped ? testModelTarget(record.config, view_.failedSeat, library.models) : null;
 
   /** "New session" (§3.3): to Models with no model, to the question with one, home from a result or replay. */
   const newSession = () => {
@@ -552,6 +582,7 @@ export default function App() {
                 {...(screen === "replay" && replayConfig !== undefined ? { config: replayConfig } : {})}
                 onDemoReplay={openDemoReplay}
                 onTestModel={() => openSettings("models")}
+                {...(screen === "running" ? { onStop: stopRun } : {})}
               />
             </Suspense>
           ) : null}
@@ -584,6 +615,7 @@ export default function App() {
           open={route.history}
           onClose={closeOverlay}
           items={history}
+          stopped={stoppedSids}
           now={historyNow}
           error={historyError}
           storageUnavailable={storageFailed}

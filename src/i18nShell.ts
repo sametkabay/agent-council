@@ -4,7 +4,6 @@
  */
 export const shellEn = {
   navHome: "Agent Council, home",
-  navBusy: "Session in progress",
   toastClose: "Dismiss",
   settings: "Settings",
   settingsClose: "Close settings",
@@ -35,7 +34,6 @@ export const shellEn = {
 
 export const shellTr: Record<keyof typeof shellEn, string> = {
   navHome: "Ajan Kurulu, ana ekran",
-  navBusy: "Oturum sürüyor",
   toastClose: "Kapat",
   settings: "Ayarlar",
   settingsClose: "Ayarları kapat",

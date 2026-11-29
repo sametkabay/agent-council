@@ -43,6 +43,7 @@ function liveRow(stream: LiveStream): CallRow {
     firstSeq: Number.MAX_SAFE_INTEGER,
     status: stream.done ? "done" : "running",
     durationMs: null,
+    ...(stream.done || stream.text === "" ? {} : { writing: true }),
   };
 }
 
