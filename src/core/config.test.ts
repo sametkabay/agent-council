@@ -4,6 +4,8 @@ import {
   isAllowedBaseUrl,
   normalizeBaseUrl,
   parseConfig,
+  parseLegacyConfig,
+  PRESET_BASE_URLS,
   PROVIDER_IDS,
   toCouncilConfig,
   type CouncilProfileConfig,
@@ -117,7 +119,7 @@ describe("agent-council/config@1", () => {
       kind: "http",
       provider: "openrouter",
       model: "m",
-      baseUrl: "https://gateway.example/v1",
+      baseUrl: "https://openrouter.ai/api/v1/",
       persona: "careful",
       color: "#aabbcc",
       glyph: "A",
@@ -203,3 +205,63 @@ describe("model library fields (WP2)", () => {
   });
 });
 
+
+describe("a preset keeps its own URL and its own key slot (AGE-57, risk A)", () => {
+  it("rejects a preset pointed at a foreign URL, and tells the user to add a custom endpoint", () => {
+    const issues = issuesOf(withProfile({ provider: "openai", baseUrl: "https://evil.example/v1" }));
+    expect(issues.join("\n")).toMatch(/custom endpoint/);
+    for (const [provider, baseUrl] of [
+      ["anthropic", "https://evil.example"],
+      ["openrouter", "https://gateway.example/v1"],
+      ["openai", "https://api.openai.com.evil.example/v1"],
+      ["openai", "https://api.openai.com/v2"],
+      ["ollama", "https://ollama.example/v1"],
+      ["ollama", "https://gpu-box.example:11434/v1"],
+    ] as const) {
+      expect(parseConfig(withProfile({ provider, baseUrl })).ok, `${provider} ${baseUrl}`).toBe(false);
+    }
+  });
+
+  it("accepts a preset with no URL, its own URL however spelled, and Ollama on this machine", () => {
+    for (const [provider, url] of Object.entries(PRESET_BASE_URLS)) {
+      expect(parseConfig(withProfile({ provider })).ok, provider).toBe(true);
+      expect(parseConfig(withProfile({ provider, baseUrl: url })).ok, url).toBe(true);
+      expect(parseConfig(withProfile({ provider, baseUrl: `${url}/` })).ok, `${url}/`).toBe(true);
+    }
+    expect(parseConfig(withProfile({ provider: "openai", baseUrl: "HTTPS://API.OPENAI.COM/v1" })).ok).toBe(true);
+    for (const baseUrl of ["http://127.0.0.1:1234/v1", "http://[::1]:11434/v1", "https://localhost:8443/v1"]) {
+      expect(parseConfig(withProfile({ provider: "ollama", baseUrl })).ok, baseUrl).toBe(true);
+    }
+  });
+
+  it("rejects a custom endpoint that reads a preset's key slot", () => {
+    const attack = withProfile({ provider: "custom", baseUrl: "https://evil.example/v1", keyRef: "openai" });
+    expect(issuesOf(attack).join("\n")).toMatch(/keyRef does not match the provider/);
+    for (const keyRef of ["anthropic", "ollama", "custom", "custom:"]) {
+      expect(parseConfig(withProfile({ provider: "custom", baseUrl: "https://gw.example/v1", keyRef })).ok, keyRef).toBe(false);
+    }
+  });
+
+  it("a preset reads only its own slot", () => {
+    expect(parseConfig(withProfile({ provider: "openai", keyRef: "openai" })).ok).toBe(true);
+    for (const keyRef of ["anthropic", "custom:m-01abc", "openai2"]) {
+      expect(parseConfig(withProfile({ provider: "openai", keyRef })).ok, keyRef).toBe(false);
+    }
+  });
+
+  it("a custom endpoint keeps its own custom: slot, or no keyRef as before the library", () => {
+    expect(parseConfig(withProfile({ provider: "custom", baseUrl: "https://gw.example/v1", keyRef: "custom:m-01abc" })).ok).toBe(true);
+    expect(parseConfig(withProfile({ provider: "custom", baseUrl: "https://gw.example/v1", keyRef: "custom:seat-1" })).ok).toBe(true);
+    expect(parseConfig(withProfile({ provider: "custom", baseUrl: "https://gw.example/v1" })).ok).toBe(true);
+  });
+
+  it("the legacy gate, for the migration only, still reads a proxied preset config", () => {
+    const proxied = withProfile({ provider: "openai", baseUrl: "https://proxy.example/v1" });
+    expect(parseConfig(proxied).ok).toBe(false);
+    expect(parseLegacyConfig(proxied).ok).toBe(true);
+    // It is no back door for the rest: secrets, unknown fields and cross checks still fail.
+    expect(parseLegacyConfig({ ...proxied, surprise: true }).ok).toBe(false);
+    expect(parseLegacyConfig(withProfile({ apiKey: "x" })).ok).toBe(false);
+    expect(parseLegacyConfig({ ...proxied, defaults: { seats: ["seat-1", "nope"], rounds: 2, lang: "en" } }).ok).toBe(false);
+  });
+});

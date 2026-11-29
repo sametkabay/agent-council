@@ -1,5 +1,5 @@
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
-import { parseConfig, type CouncilProfileConfig } from "@/core/config";
+import { parseConfig, parseLegacyConfig, type CouncilProfileConfig } from "@/core/config";
 import { redactEvent, redactText } from "@/core/redact";
 import type { CouncilEvent } from "@/core/types";
 import { parseComposer, type ComposerRecord } from "@/models/composer";
@@ -195,7 +195,7 @@ export async function openSessionStore(name = "agent-council"): Promise<SessionS
     },
     async migrateLegacyConfig(now = Date.now()) {
       if ((await db.get("settings", MIGRATED_KEY)) === true) return [];
-      const parsed = parseConfig(await db.get("settings", CONFIG_KEY));
+      const parsed = parseLegacyConfig(await db.get("settings", CONFIG_KEY));
       const made = parsed.ok ? entriesFromLegacyConfig(parsed.config, await readModels(), now) : [];
       if (made.length > 0) await writeModels(made);
       await db.put("settings", true, MIGRATED_KEY);

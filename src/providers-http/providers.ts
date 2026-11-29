@@ -1,5 +1,5 @@
 import type { AuthMode, ProviderId } from "@/core/config";
-import { PROVIDER_IDS } from "@/core/config";
+import { PRESET_BASE_URLS, PROVIDER_IDS } from "@/core/config";
 
 /**
  * How a provider is spoken to. Four request shapes cover every provider; a provider that is not
@@ -54,22 +54,22 @@ function info(
 }
 
 export const PROVIDERS: Readonly<Record<ProviderId, ProviderInfo>> = {
-  openai: info("openai", "OpenAI", "OA", "openai", "https://api.openai.com/v1"),
-  anthropic: info("anthropic", "Anthropic", "AN", "anthropic", "https://api.anthropic.com", {
+  openai: info("openai", "OpenAI", "OA", "openai", PRESET_BASE_URLS.openai),
+  anthropic: info("anthropic", "Anthropic", "AN", "anthropic", PRESET_BASE_URLS.anthropic, {
     auth: "x-api-key",
     listsModels: false,
   }),
-  openrouter: info("openrouter", "OpenRouter", "OR", "openai-compatible", "https://openrouter.ai/api/v1"),
-  gemini: info("gemini", "Gemini", "GE", "gemini", "https://generativelanguage.googleapis.com/v1beta", {
+  openrouter: info("openrouter", "OpenRouter", "OR", "openai-compatible", PRESET_BASE_URLS.openrouter),
+  gemini: info("gemini", "Gemini", "GE", "gemini", PRESET_BASE_URLS.gemini, {
     auth: "x-api-key",
   }),
-  groq: info("groq", "Groq", "GQ", "openai-compatible", "https://api.groq.com/openai/v1", { experimental: true }),
-  mistral: info("mistral", "Mistral", "MI", "openai-compatible", "https://api.mistral.ai/v1", { experimental: true }),
-  deepseek: info("deepseek", "DeepSeek", "DS", "openai-compatible", "https://api.deepseek.com/v1", {
+  groq: info("groq", "Groq", "GQ", "openai-compatible", PRESET_BASE_URLS.groq, { experimental: true }),
+  mistral: info("mistral", "Mistral", "MI", "openai-compatible", PRESET_BASE_URLS.mistral, { experimental: true }),
+  deepseek: info("deepseek", "DeepSeek", "DS", "openai-compatible", PRESET_BASE_URLS.deepseek, {
     experimental: true,
   }),
-  xai: info("xai", "xAI", "XA", "openai-compatible", "https://api.x.ai/v1", { experimental: true }),
-  ollama: info("ollama", "Ollama", "OL", "openai-compatible", "http://localhost:11434/v1", { auth: "none" }),
+  xai: info("xai", "xAI", "XA", "openai-compatible", PRESET_BASE_URLS.xai, { experimental: true }),
+  ollama: info("ollama", "Ollama", "OL", "openai-compatible", PRESET_BASE_URLS.ollama, { auth: "none" }),
   custom: info("custom", "Custom endpoint", "", "openai-compatible", "", { custom: true }),
 };
 

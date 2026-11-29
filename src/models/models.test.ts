@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseConfig, type CouncilProfileConfig } from "@/core/config";
+import { parseConfig, parseLegacyConfig, type CouncilProfileConfig } from "@/core/config";
 import { memoryStorage } from "@/testing/memoryStorage";
 import { KeyVault } from "@/vault/keyVault";
 import { CONNECTION_CODES } from "@/providers-http";
@@ -219,7 +219,7 @@ describe("toProfile / connectionTargetFor", () => {
 
 describe("entriesFromLegacyConfig", () => {
   const legacy = (profiles: Array<Record<string, unknown>>): CouncilProfileConfig => {
-    const result = parseConfig({
+    const result = parseLegacyConfig({
       version: 1,
       profiles,
       defaults: { seats: ["seat-1", "seat-2"], rounds: 2, lang: "en" },
