@@ -205,6 +205,12 @@ button.podium__go:focus-visible { outline: none; box-shadow: var(--ring); }
   text-align: left;
 }
 
+/* No place number (finished answers of a failed or stopped session): no empty column. */
+.answer-row__head--bare {
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-areas: "chevron who meta read";
+}
+
 .answer-row__head:hover:not(:disabled) { background: var(--seat-soft); }
 .answer-row__head:focus-visible { outline: none; box-shadow: var(--ring); }
 .answer-row__chevron { grid-area: chevron; color: var(--c-text-muted); transition: transform var(--dur-fast) var(--ease-out); }
@@ -222,6 +228,12 @@ button.podium__go:focus-visible { outline: none; box-shadow: var(--ring); }
     grid-template-columns: auto auto minmax(0, 1fr);
     grid-template-areas:
       "chevron place who"
+      ". meta read";
+  }
+  .answer-row__head--bare {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "chevron who who"
       ". meta read";
   }
   .answer-row__meta { justify-self: start; }

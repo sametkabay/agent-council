@@ -243,7 +243,7 @@ function AnswerRow({ id, seat, place, model, meta, open, onToggle, locale, child
   const t: Translator = (key, vars) => translate(locale, key, vars);
   return (
     <div className={`answer-row seat-tone seat-tone--${seat % 6}`} id={id} data-open={open ? "true" : undefined}>
-      <button type="button" className="answer-row__head" aria-expanded={open} aria-controls={`${id}-body`} onClick={onToggle}>
+      <button type="button" className={place ? "answer-row__head" : "answer-row__head answer-row__head--bare"} aria-expanded={open} aria-controls={`${id}-body`} onClick={onToggle}>
         <ChevronRight className="answer-row__chevron" size={18} strokeWidth={2} aria-hidden="true" />
         {place ? <span className="answer-row__place">{place}</span> : null}
         <Who locale={locale} seat={seat} model={model} />
