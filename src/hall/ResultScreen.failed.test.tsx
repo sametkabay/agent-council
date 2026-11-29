@@ -51,7 +51,9 @@ describe("failed session on the result screen", () => {
     // Whose call it was, in the card's own name and the model, and what went wrong.
     expect(within(alert).getByText("Birch · m-b did not respond: unexpected error.")).toBeTruthy();
     expect(within(alert).getByText("Answer · Round 1")).toBeTruthy();
-    expect(alert.textContent).not.toMatch(/answer\.\d+\.\d+/);
+    // The call id is for the closed Technical detail only, never the plain words.
+    expect(alert.querySelector(".result-failed__line")?.textContent).not.toMatch(/answer\.\d+\.\d+/);
+    expect(alert.querySelector(".result-failed__where")?.textContent).not.toMatch(/answer\.\d+\.\d+/);
     expect(screen.queryByText("Winning answer")).toBeNull();
   });
 

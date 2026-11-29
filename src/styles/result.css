@@ -241,6 +241,30 @@ button.podium__go:focus-visible { outline: none; box-shadow: var(--ring); }
 .result-failed .banner__body { flex: 1 1 14rem; }
 .result-failed__line { margin: var(--sp-1) 0 0; font-size: var(--fs-body); line-height: var(--lh-body); overflow-wrap: anywhere; }
 .result-failed__where { margin: 0; color: var(--c-text-muted); font-size: var(--fs-sm); }
+
+/* "Technical detail": closed by default; the redacted text in a mono box that scrolls, and Copy. */
+.result-tech { margin-top: var(--sp-2); font-size: var(--fs-sm); }
+.result-tech > summary { width: fit-content; cursor: pointer; color: var(--c-text-muted); font-weight: 600; }
+.result-tech > summary:focus-visible { outline: none; border-radius: var(--r-sm); box-shadow: var(--ring); }
+.result-tech[open] > summary { color: var(--c-text); }
+.result-tech__box {
+  max-height: 11rem;
+  margin: var(--sp-2) 0;
+  padding: var(--sp-2) var(--sp-3);
+  overflow: auto;
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-md);
+  background: var(--c-surface);
+  color: var(--c-text);
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.result-tech__box:focus-visible { outline: none; box-shadow: var(--ring); }
+.result-tech__actions { display: flex; align-items: center; gap: var(--sp-2); }
+.result-tech__note { color: var(--c-text-muted); font-size: var(--fs-xs); }
 .result-failed__actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-3); }
 
 /* ---- Motion: reduced motion fades and nothing more --------------------------------------------- */

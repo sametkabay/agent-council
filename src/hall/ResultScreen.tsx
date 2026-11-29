@@ -19,6 +19,8 @@ import { numberFormat } from "./hallText";
 import { hasScores } from "./stopped";
 import { Markdown } from "./Markdown";
 import { ResultPodium, type PodiumSeat } from "./ResultPodium";
+import { TechnicalDetail } from "./TechnicalDetail";
+import { technicalText } from "./failureText";
 import type { AnswerView, ResultView, WhyView } from "./resultView";
 
 /** A model name next to a seat's name keeps at most this many characters; the full name sits in `title`. */
@@ -38,6 +40,8 @@ interface ResultScreenProps {
   onTestModel?: () => void;
   /** Model name per seat, for the winner card and the list. Empty names leave the model line out. */
   seatNames?: readonly string[];
+  /** The keys in use. The technical detail of a failure is redacted with them before it is shown or copied. */
+  secrets?: () => readonly string[];
 }
 
 type Translator = (key: MessageKey, vars?: Record<string, string | number>) => string;
@@ -366,7 +370,7 @@ function failureWhere(view: ResultView, t: Translator): string {
   return t("result_failedWhere", { phase: t(`insp_phase_${call.phase}` as MessageKey), n: call.round });
 }
 
-export function ResultScreen({ locale, view, record, onSummarize, onNew, onInspect, onExport, onTestModel, seatNames }: ResultScreenProps) {
+export function ResultScreen({ locale, view, record, onSummarize, onNew, onInspect, onExport, onTestModel, seatNames, secrets }: ResultScreenProps) {
   const t: Translator = (key, vars) => translate(locale, key, vars);
   const canSummarize = record.config.referee.profileId !== null;
   const [readerSeat, setReaderSeat] = useState<number | null>(null);
@@ -440,6 +444,7 @@ export function ResultScreen({ locale, view, record, onSummarize, onNew, onInspe
           <Banner tone="danger" role="alert" title={t("result_failedTitle")}>
             <p className="result-failed__line">{failureLine(view, t, locale, models)}</p>
             {failureWhere(view, t) ? <p className="result-failed__where">{failureWhere(view, t)}</p> : null}
+            <TechnicalDetail locale={locale} text={technicalText(view, secrets?.() ?? [])} />
             <div className="result-failed__actions">
               {onTestModel ? (
                 <Button size="sm" variant="primary" icon={<Wrench size={16} />} onClick={onTestModel}>

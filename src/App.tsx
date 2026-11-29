@@ -599,6 +599,7 @@ export default function App() {
                 onNew={() => setView("setup")}
                 onInspect={() => openReplay(record.events, { kind: "history" }, namesFromConfig(record.config), record.config)}
                 onExport={() => exportRecord(record)}
+                secrets={() => vault.secrets()}
                 {...(failedTarget?.show
                   ? {
                       onTestModel: () => {
