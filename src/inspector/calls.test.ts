@@ -87,4 +87,21 @@ describe("call row duration", () => {
   it("stays null while the call runs", () => {
     expect(callRows([makeEvent(1, "call.started", { ...base })])[0]?.durationMs).toBeNull();
   });
+
+  it("has no time, not 0 ms, when the record kept one instant for every event (a recorded sample)", () => {
+    const row = callRows([
+      makeEvent(1, "call.started", { ...base, t: 500 }),
+      makeEvent(2, "call.completed", { ...base, t: 500, data: { chars: 1 } }),
+    ])[0];
+    expect(row?.status).toBe("done");
+    expect(row?.durationMs).toBeNull();
+  });
+
+  it("does not take a measured 0 for a time", () => {
+    const row = callRows([
+      makeEvent(1, "call.started", { ...base, t: 500 }),
+      makeEvent(2, "call.completed", { ...base, t: 500, data: { chars: 1, latencyMs: 0 } }),
+    ])[0];
+    expect(row?.durationMs).toBeNull();
+  });
 });

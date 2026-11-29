@@ -70,6 +70,38 @@ describe("replay controller", () => {
     expect(stage.stage.shown?.status).toBe("idle");
   });
 
+  it("opens on the last step with the finished hall, paused, when asked to (a finished session)", () => {
+    const { controller, events, stage, time } = setup();
+    controller.load(events, { at: "end" });
+    const snap = controller.getSnapshot();
+    expect(snap.position).toBe(snap.total);
+    expect(snap.playing).toBe(false);
+    expect(snap.cursor.seq).toBe(events.at(-1)?.seq);
+    expect(stage.stage.shown?.status).toBe("completed");
+    expect(time.live()).toBe(0);
+  });
+
+  it("opens on the step of a given seq (a failed session: the failed call)", () => {
+    const { controller, events, stage } = setup();
+    controller.load(events, { at: { seq: 46 } });
+    expect(controller.getSnapshot().cursor.seq).toBe(46);
+    expect(stage.stage.shown).toEqual(reduceAll(eventsUpTo(events, 46), 3));
+    // Past the end clamps to the last step; before the first to the start.
+    controller.load(events, { at: { seq: 99_999 } });
+    expect(controller.getSnapshot().cursor.seq).toBe(events.at(-1)?.seq);
+    controller.load(events, { at: { seq: -3 } });
+    expect(controller.getSnapshot().position).toBe(0);
+  });
+
+  it("Play on a replay that opened on its last step starts it again from the beginning", () => {
+    const { controller, events } = setup();
+    controller.load(events, { at: "end" });
+    controller.play();
+    const snap = controller.getSnapshot();
+    expect(snap.playing).toBe(true);
+    expect(snap.position).toBeLessThanOrEqual(1);
+  });
+
   it("a step forward hands the one event to the hall; the beats of the step before finish first", () => {
     const { controller, events, stage, time } = setup();
     controller.load(events);

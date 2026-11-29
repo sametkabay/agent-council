@@ -4,7 +4,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import { addModel, FAKE_KEY } from "./helpers.ts";
-import { chooseReferee, chooseSeat, form, mockCouncil, pressReplay, question, startButton } from "./session.ts";
+import { chooseReferee, chooseSeat, form, mockCouncil, pressReplay, showInspectorTab, question, startButton } from "./session.ts";
 
 declare global {
   interface Window {
@@ -133,6 +133,7 @@ test.describe("AGE-72 · streaming reply and thought", () => {
     await page.getByRole("button", { name: "Inspect the process" }).click();
     await expect(page.getByRole("tab", { name: "Inspector" })).toBeVisible();
     await pressReplay(page, "To end");
+    await showInspectorTab(page);
     await page.getByRole("option", { name: /Answer/ }).first().click();
     await page.getByRole("tab", { name: "Stream" }).click();
     const thought = page.locator("details.ins-thought").first();

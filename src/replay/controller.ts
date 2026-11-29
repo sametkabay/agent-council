@@ -23,6 +23,9 @@ import {
 /** The single replay speed control: it drives the hall's beats and the pace of automatic steps. */
 export type ReplaySpeed = "off" | "1x" | "2x" | "instant";
 
+/** Where `load` puts the cursor: before the first step, on the last, or on the step with this `seq` (the nearest step before it). */
+export type ReplayOpening = "start" | "end" | { seq: number };
+
 export const REPLAY_SPEEDS: readonly ReplaySpeed[] = ["off", "1x", "2x", "instant"];
 
 /** Wait between two automatic steps, after the hall finished the beats of the last one (ms). */
@@ -245,13 +248,15 @@ export class ReplayController {
     this.changed();
   }
 
-  /** Shows a finished log. Starts before the first event, paused. */
-  load(events: readonly CouncilEvent[], options: { at?: "start" | "end" } = {}): void {
+  /** Shows a finished log, paused. It opens before the first event unless `at` says where. */
+  load(events: readonly CouncilEvent[], options: { at?: ReplayOpening } = {}): void {
     this.stopTimer();
     this.playing = false;
     this.all = events;
     this.steps = events.filter((event) => isStep(event, this.includeTrace));
-    this.cursor = createCursor(this.steps, { at: options.at ?? "start", open: false });
+    const at = options.at ?? "start";
+    const opened = createCursor(this.steps, { at: at === "end" ? "end" : "start", open: false });
+    this.cursor = typeof at === "object" ? seekTo(opened, at.seq) : opened;
     this.behind = 0;
     this.pending = [];
     this.streams = new Map();

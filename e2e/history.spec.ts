@@ -56,7 +56,7 @@ test.describe("E9 · History", () => {
   test("the sample record opens in replay, and the inspector opens from it", async ({ page, viewport }) => {
     await page.goto("/");
     await openSample(page);
-    await expect(page.getByText(/Demo recording/)).toBeVisible();
+    await expect(page.getByRole("note")).toContainText("Sample record");
     const wide = (viewport?.width ?? 0) >= 1280;
     const small = (viewport?.width ?? 0) < 768;
     if (small) {

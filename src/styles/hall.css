@@ -344,23 +344,6 @@ html[data-motion="reduce"] .live-think__dot { animation: none; }
   .rv-main > .statusbar { position: sticky; bottom: var(--sp-2); z-index: 5; box-shadow: var(--shadow-2); }
 }
 
-/* ---- Run footer -------------------------------------------------------------------------- */
-
-.rf {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-2) var(--sp-4);
-  min-height: 44px;
-  margin: var(--sp-3) 0;
-  font-size: var(--fs-sm);
-  color: var(--c-text-muted);
-}
-.rf .rp-strip { margin: 0; font-weight: 500; color: var(--c-text-muted); }
-.rf-end { display: inline-flex; align-items: center; gap: var(--sp-3); }
-.rf-elapsed { font-variant-numeric: tabular-nums; }
-
 /* The failed-session banner (ui-ux-v2 §8.4): the actions drop under the text on a phone. */
 .result-failed .banner { flex-wrap: wrap; }
 .result-failed .banner__body { flex: 1 1 14rem; }

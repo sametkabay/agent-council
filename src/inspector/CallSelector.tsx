@@ -182,7 +182,8 @@ export function CallSelector(props: CallSelectorProps): ReactElement {
                 status={row.status}
                 t={t}
                 writing={row.writing === true}
-                {...(row.durationMs === null ? {} : { extra: formatDuration(row.durationMs, locale) })}
+                // A finished call with no measured time says "—" and why, never "0 ms".
+                {...(row.durationMs !== null ? { extra: formatDuration(row.durationMs, locale) } : row.status === "done" ? { extra: "—", extraTitle: t("status_noTime") } : {})}
               />
             </li>
           ))}

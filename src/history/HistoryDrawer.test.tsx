@@ -119,22 +119,21 @@ describe("HistoryDrawer", () => {
     expect(screen.getByRole("button", { name: "Import a record (.json)" })).toBeTruthy();
   });
 
-  it("an empty store offers Watch the sample, which opens the demo replay", () => {
+  it("an empty store has one way to the sample: the pinned row, not a second button (B26)", () => {
     const props = setup({ items: [] });
     const empty = document.querySelector(".empty-state") as HTMLElement;
-    const watch = within(empty).getByRole("button", { name: "Watch the sample" });
-    expect(watch.tagName).toBe("BUTTON");
-    expect(watch.getAttribute("type")).toBe("button");
-    expect(watch.tabIndex).toBeGreaterThanOrEqual(0);
-    watch.focus();
-    expect(document.activeElement).toBe(watch);
-    fireEvent.click(watch);
+    expect(within(empty).queryByRole("button")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Watch the sample" })).toBeNull();
+    const rows = screen.getAllByRole("button", { name: /Sample record/ });
+    expect(rows).toHaveLength(1);
+    fireEvent.click(rows[0] as HTMLElement);
     expect(props.onSample).toHaveBeenCalledTimes(1);
   });
 
-  it("the empty store's action is in Turkish too", () => {
+  it("the empty store has no second sample button in Turkish either", () => {
     setup({ items: [] }, "tr");
-    expect(within(document.querySelector(".empty-state") as HTMLElement).getByRole("button", { name: "Örnek kaydı izle" })).toBeTruthy();
+    expect(within(document.querySelector(".empty-state") as HTMLElement).queryByRole("button")).toBeNull();
+    expect(screen.getAllByRole("button", { name: /Örnek kayıt/ })).toHaveLength(1);
   });
 
   it("a store with sessions offers no Watch-the-sample action in the list", () => {

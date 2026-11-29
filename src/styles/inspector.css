@@ -145,12 +145,25 @@
   /* The stage can sit under the drawer; the transport controls must not. */
   .rv-grid[data-inspector="open"] .rp-toolbar,
   .rv-grid[data-inspector="open"] .statusbar { margin-right: calc(min(420px, 100vw) + var(--sp-2)); }
+  /*
+   * Beside the open drawer the bar has only what is left of the window: icons without words, and it may
+   * wrap onto a second row when even those do not fit (a tablet at 768 px), rather than run under the drawer.
+   */
+  .rv-grid[data-inspector="open"] .rp-toolbar {
+    flex-wrap: wrap; height: auto; min-height: var(--transport-h); padding-block: var(--sp-1);
+  }
+  .rv-grid[data-inspector="open"] .rp-toolbar .rp-label,
+  .rv-grid[data-inspector="open"] .rp-toolbar .rp-speed__label {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  .rv-grid[data-inspector="open"] .rp-toolbar .rp-transport button { padding: 0; }
+  .rv-grid[data-inspector="open"] .rp-toolbar .rp-play { inline-size: 44px; }
 }
 @keyframes rv-drawer-in { from { opacity: 0; transform: translateX(calc(var(--shift) * 4)); } to { opacity: 1; transform: none; } }
 
 .result-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: var(--sp-2) 0; }
 
-/* Banner, status strip, toolbar */
+/* Banner and transport bar */
 .rp-banner {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2);
   margin-bottom: var(--sp-3); padding: var(--sp-2) var(--sp-3);
@@ -161,13 +174,16 @@
   min-height: var(--ctl-sm); padding: 0 var(--sp-3); border: 1px solid var(--c-border-strong); border-radius: var(--r-sm);
   background: var(--c-surface); color: var(--c-text); font: inherit; cursor: pointer;
 }
-.rp-strip { margin: 0 0 var(--sp-2); font-family: var(--font-body); font-weight: 600; overflow-wrap: anywhere; }
-
-/* The toolbar stays under the stage while the page scrolls (§2.7). */
+/*
+ * The transport bar (ui-ux-v3 §4.7): one row, `--transport-h` tall, under the stage while the page scrolls.
+ * Nothing in it wraps or changes width when Play turns into Pause: Play has one fixed width, the position
+ * keeps room for its widest text, and the speed stays on its own line. On a stage too narrow for the words
+ * the buttons keep their icons and the words are read by a screen reader only.
+ */
 .rp-toolbar {
   position: sticky; bottom: var(--sp-2); z-index: 5;
-  display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem;
-  margin: var(--sp-2) 0; padding: 0.4rem 0.4rem 0.7rem;
+  display: flex; flex-wrap: nowrap; align-items: center; gap: var(--sp-2);
+  box-sizing: border-box; height: var(--transport-h); margin: var(--sp-2) 0; padding: 0 var(--sp-2);
   border: 1px solid var(--glass-border); border-radius: var(--r-lg); background: var(--glass-bg);
   backdrop-filter: blur(16px) saturate(1.4);
   box-shadow: var(--shadow-2);
@@ -175,26 +191,36 @@
 .rp-toolbar button, .rv button, .rv select { min-height: 44px; min-width: 44px; }
 .rv .btn--sm, .rv .icon-btn { min-height: var(--ctl-sm); min-width: var(--ctl-sm); }
 @media (pointer: coarse) { .rv .btn--sm, .rv .icon-btn { min-height: 44px; min-width: 44px; } }
+.rp-transport { display: flex; flex: none; align-items: center; gap: var(--sp-1); }
 .rp-toolbar button {
-  display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem;
-  white-space: normal; overflow-wrap: anywhere;
+  display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 0.4rem; padding: 0 var(--sp-3);
+  white-space: nowrap;
   border: 1px solid var(--c-border-strong); border-radius: var(--r-md); background: var(--c-surface); color: var(--c-text); font: inherit; cursor: pointer;
 }
 .rp-toolbar button:hover:not(:disabled) { background: var(--c-surface-2); }
 .rp-toolbar button:disabled { opacity: 0.45; }
-.rp-play { font-weight: 700; }
+/* Play and Pause (and Restart) share this width: the longest of the words in either language, with its icon. */
+.rp-play { inline-size: 8.5rem; font-weight: 600; }
 .rp-icon { flex: none; }
-.rp-position { font-variant-numeric: tabular-nums; flex: 1 1 8rem; min-width: 0; overflow-wrap: anywhere; font-size: 0.9rem; }
-.rp-speed { display: inline-flex; flex-direction: row; align-items: center; gap: 0.4rem; }
+.rp-position { flex: 1 1 auto; min-width: 9ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; font-size: var(--fs-sm); color: var(--c-text-muted); }
+.rp-speed { display: inline-flex; flex: none; flex-direction: row; align-items: center; gap: 0.4rem; white-space: nowrap; }
 .rp-progress {
   position: absolute; left: 8px; right: 8px; bottom: 3px; height: 2px; background: var(--c-border); border-radius: 1px; overflow: hidden;
 }
 .rp-progress > span { display: block; height: 100%; background: var(--c-accent); }
-.rp-menu { position: relative; }
+.rp-menu { position: relative; flex: none; }
 .rp-menu summary { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; cursor: pointer; border: 1px solid var(--c-border-strong); border-radius: var(--r-full); }
 .rp-menu-body {
   position: absolute; right: 0; bottom: 100%; z-index: 5; display: grid; gap: 0.4rem; min-width: 12rem; padding: 0.6rem;
   background: var(--c-surface); border: 1px solid var(--c-border-strong); border-radius: var(--r-md); box-shadow: var(--shadow-2);
+}
+/* A stage narrower than the five labelled buttons, the position and the speed: icons only, the speed's word goes. */
+@container (max-width: 779px) {
+  .rp-toolbar .rp-label, .rp-toolbar .rp-speed__label {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  .rp-toolbar .rp-transport button { padding: 0; }
+  .rp-play { inline-size: 44px; }
 }
 .rp-help { margin: var(--sp-2) 0; }
 .rv-standing { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; list-style: none; margin: var(--sp-2) 0; padding: 0; }
@@ -211,6 +237,9 @@
     background: var(--c-bg); border-top: 1px solid var(--c-border);
   }
   .rv-bar .rp-toolbar { position: static; margin: 0.25rem 0; box-shadow: none; }
+  /* Three icon buttons: the bar sits outside the stage, so the stage's width rule does not reach it. */
+  .rv-bar .rp-transport button { padding: 0; }
+  .rv-bar .rp-play { inline-size: 44px; }
 }
 .rv-tabs { display: flex; gap: 0.25rem; margin-bottom: var(--sp-2); }
 .rv-tabs button { flex: 1 1 0; min-height: 44px; border-radius: var(--r-sm) var(--r-sm) 0 0; border-width: 0 0 3px; border-style: solid; border-color: transparent; background: transparent; color: var(--c-text); font: inherit; cursor: pointer; }

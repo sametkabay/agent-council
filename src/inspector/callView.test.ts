@@ -167,6 +167,13 @@ describe("call duration", () => {
     expect(buildCallView(old, "answer.1.0")?.attempts[0]?.durationMs).toBe(400);
   });
 
+  it("has no time for a call whose events share one instant and carry no latencyMs", () => {
+    const same = [flat[0]!, makeEvent(2, "call.completed", { ...base, t: 900, data: { chars: 3 } })];
+    const view = buildCallView(same, "answer.1.0");
+    expect(view?.attempts[0]?.durationMs).toBeNull();
+    expect(view?.metrics.durationMs).toBeNull();
+  });
+
   it("adds up the attempts of a retried call", () => {
     const retried = [
       makeEvent(1, "call.started", { ...base, t: 0, data: { prompt: "p", repair: false } }),
