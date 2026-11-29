@@ -241,6 +241,32 @@ describe("model library store (db v2)", () => {
     store.close();
   });
 
+  it("a stored config with a proxied preset (AGE-57) is not run, but its other profiles still migrate", async () => {
+    const name = `db-proxied-${(counter += 1)}`;
+    const store = await openSessionStore(name);
+    store.close();
+    const raw = await openDB(name, DB_VERSION);
+    await raw.put(
+      "settings",
+      {
+        version: 1,
+        profiles: [
+          { id: "seat-1", kind: "http", provider: "openai", model: "gpt-x", baseUrl: "https://proxy.example/v1" },
+          { id: "seat-2", kind: "http", provider: "anthropic", model: "claude-y" },
+        ],
+        defaults: { seats: ["seat-1", "seat-2"], rounds: 2, lang: "en" },
+        referee: { profileId: null, summarizeOverChars: 2400 },
+      },
+      "config",
+    );
+    raw.close();
+    const again = await openSessionStore(name);
+    expect(await again.loadConfig()).toBeNull();
+    const made = await again.migrateLegacyConfig(1000);
+    expect(made.map((m) => [m.provider, m.model, m.keyRef])).toEqual([["anthropic", "claude-y", "anthropic"]]);
+    again.close();
+  });
+
   it("with no config, migration still marks itself done; a corrupt config makes nothing", async () => {
     const empty = await fresh();
     expect(await empty.migrateLegacyConfig()).toEqual([]);

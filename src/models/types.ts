@@ -4,7 +4,8 @@ import {
   BaseUrlSchema,
   findSecret,
   HeaderNamesSchema,
-  isLoopbackBaseUrl,
+  isPresetBaseUrl,
+  KEY_REF_MESSAGE,
   PROVIDER_IDS,
   type ProviderId,
 } from "@/core/config";
@@ -46,30 +47,16 @@ interface DraftLike {
   headerNames?: readonly string[] | undefined;
 }
 
-/** Same address, however it is spelled: scheme and host case, a trailing slash. */
-function sameUrl(a: string, b: string): boolean {
-  try {
-    return new URL(a).href.replace(/\/+$/, "") === new URL(b).href.replace(/\/+$/, "");
-  } catch {
-    return false;
-  }
-}
-
 /**
  * A preset's key sits in a vault slot named for the provider, so the preset decides where that key
- * may go. A row that points a preset elsewhere would send the slot's key to a stranger's host:
- * - a custom endpoint names its own URL (and has its own slot);
- * - Ollama may name only this machine; a remote or proxied Ollama is a custom endpoint;
- * - every other preset has no URL of its own, or exactly its preset URL.
+ * may go (`isPresetBaseUrl`). A custom endpoint names its own URL and has its own slot. Only a
+ * custom endpoint sets auth, and Ollama takes no headers.
  */
 function draftRules(draft: DraftLike): boolean {
   if (draft.provider === "custom") return draft.baseUrl !== undefined;
   if (draft.auth !== undefined) return false;
-  if (draft.provider === "ollama") {
-    if (draft.headerNames !== undefined && draft.headerNames.length > 0) return false;
-    return draft.baseUrl === undefined || isLoopbackBaseUrl(draft.baseUrl);
-  }
-  return draft.baseUrl === undefined || sameUrl(draft.baseUrl, PROVIDERS[draft.provider].baseUrl);
+  if (draft.provider === "ollama" && draft.headerNames !== undefined && draft.headerNames.length > 0) return false;
+  return draft.baseUrl === undefined || isPresetBaseUrl(draft.provider, draft.baseUrl);
 }
 
 const DRAFT_RULES =
@@ -105,7 +92,7 @@ export const ModelEntrySchema = v.pipe(
     lastTest: v.optional(LastTestSchema),
   }),
   v.check((draft) => draftRules(draft), DRAFT_RULES),
-  v.check((entry) => entry.keyRef === keyRefFor(entry.provider, entry.id), "keyRef does not match the provider"),
+  v.check((entry) => entry.keyRef === keyRefFor(entry.provider, entry.id), KEY_REF_MESSAGE),
 );
 export type ModelEntry = v.InferOutput<typeof ModelEntrySchema>;
 

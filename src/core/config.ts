@@ -57,6 +57,57 @@ export function isLoopbackBaseUrl(raw: string): boolean {
   return LOOPBACK_HOSTS.has(new URL(raw).hostname);
 }
 
+/**
+ * Each preset's own endpoint. A preset's key sits in a vault slot named for the provider, so the
+ * preset decides where that key may go. `providers-http` reads its URLs from here.
+ */
+export const PRESET_BASE_URLS: Readonly<Record<Exclude<ProviderId, "custom">, string>> = {
+  openai: "https://api.openai.com/v1",
+  anthropic: "https://api.anthropic.com",
+  openrouter: "https://openrouter.ai/api/v1",
+  gemini: "https://generativelanguage.googleapis.com/v1beta",
+  groq: "https://api.groq.com/openai/v1",
+  mistral: "https://api.mistral.ai/v1",
+  deepseek: "https://api.deepseek.com/v1",
+  xai: "https://api.x.ai/v1",
+  ollama: "http://localhost:11434/v1",
+};
+
+/** Same address, however it is spelled: scheme and host case, a trailing slash. */
+function sameUrl(a: string, b: string): boolean {
+  try {
+    return new URL(a).href.replace(/\/+$/, "") === new URL(b).href.replace(/\/+$/, "");
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Whether a provider may be pointed at `baseUrl`. A row that points a preset elsewhere would send
+ * the preset slot's key to a stranger's host, so:
+ * - Ollama may name only this machine; a remote or proxied Ollama is a custom endpoint;
+ * - every other preset takes exactly its own URL.
+ * A custom endpoint names its own URL and has its own slot, so any allowed URL goes.
+ */
+export function isPresetBaseUrl(provider: ProviderId, baseUrl: string): boolean {
+  if (provider === "custom") return isAllowedBaseUrl(baseUrl);
+  if (provider === "ollama") return isLoopbackBaseUrl(baseUrl);
+  return sameUrl(baseUrl, PRESET_BASE_URLS[provider]);
+}
+
+/**
+ * Whether `keyRef` is a slot this provider may read: a preset reads only its own slot, a custom
+ * endpoint only a `custom:` slot. Otherwise a custom URL could be handed a preset's key.
+ */
+export function isProviderKeyRef(provider: ProviderId, keyRef: string): boolean {
+  if (provider !== "custom") return keyRef === provider;
+  return keyRef.startsWith("custom:") && keyRef.length > "custom:".length;
+}
+
+export const PRESET_URL_MESSAGE =
+  "a preset takes no other base URL (Ollama: this machine only); add a proxy or gateway as a custom endpoint";
+export const KEY_REF_MESSAGE = "keyRef does not match the provider";
+
 /** Trims and drops the trailing slashes. `null` when the result is not an allowed base URL. */
 export function normalizeBaseUrl(raw: string): string | null {
   const trimmed = raw.trim().replace(/\/+$/, "");
@@ -95,35 +146,48 @@ export const HeaderNamesSchema = v.pipe(
  * One model profile. There is no default model: `model` has no fallback and may not be empty.
  * `kind: "cli"` is v0.2 (analiz §13) and is rejected here.
  */
-export const ProfileSchema = v.pipe(
-  v.strictObject({
-    id: IdSchema,
-    label: v.optional(TextSchema),
-    kind: v.literal("http"),
-    provider: v.picklist(PROVIDER_IDS),
-    model: TextSchema,
-    baseUrl: v.optional(BaseUrlSchema),
-    /** Only meaningful for OpenAI-compatible providers. Absent means the provider's preset. */
-    auth: v.optional(AuthSchema),
-    /**
-     * Where this profile's key and header values are in the vault. Absent means the provider id,
-     * which is what every config before the model library used. It names a slot; it is no secret.
-     */
-    keyRef: v.optional(KeyRefSchema),
-    /** Extra header names. Their values are secrets and live in the vault under `keyRef`. */
-    headerNames: v.optional(HeaderNamesSchema),
-    persona: v.optional(v.pipe(v.string(), v.maxLength(500))),
-    color: v.optional(v.pipe(v.string(), v.regex(/^#[0-9a-fA-F]{6}$/))),
-    glyph: v.optional(v.pipe(v.string(), v.maxLength(4))),
-    timeoutSec: v.optional(v.pipe(v.number(), v.integer(), v.minValue(5), v.maxValue(600))),
-  }),
+const profileFields = v.strictObject({
+  id: IdSchema,
+  label: v.optional(TextSchema),
+  kind: v.literal("http"),
+  provider: v.picklist(PROVIDER_IDS),
+  model: TextSchema,
+  baseUrl: v.optional(BaseUrlSchema),
+  /** Only meaningful for OpenAI-compatible providers. Absent means the provider's preset. */
+  auth: v.optional(AuthSchema),
+  /**
+   * Where this profile's key and header values are in the vault. Absent means the provider id,
+   * which is what every config before the model library used. It names a slot; it is no secret.
+   */
+  keyRef: v.optional(KeyRefSchema),
+  /** Extra header names. Their values are secrets and live in the vault under `keyRef`. */
+  headerNames: v.optional(HeaderNamesSchema),
+  persona: v.optional(v.pipe(v.string(), v.maxLength(500))),
+  color: v.optional(v.pipe(v.string(), v.regex(/^#[0-9a-fA-F]{6}$/))),
+  glyph: v.optional(v.pipe(v.string(), v.maxLength(4))),
+  timeoutSec: v.optional(v.pipe(v.number(), v.integer(), v.minValue(5), v.maxValue(600))),
+});
+
+/**
+ * A profile as configs before AGE-57 allowed it: a preset could still name any URL or slot. Only
+ * the one-time migration reads this, and it turns such a profile away on its own.
+ */
+const LegacyProfileSchema = v.pipe(
+  profileFields,
   v.check((profile) => profile.provider !== "custom" || profile.baseUrl !== undefined, "a custom endpoint needs a base URL"),
   v.check((profile) => profile.provider === "custom" || profile.auth === undefined, "only a custom endpoint sets auth"),
 );
 
-export const ConfigSchema = v.strictObject({
+/** One model profile: a preset keeps its own URL and its own key slot (AGE-57). */
+export const ProfileSchema = v.pipe(
+  LegacyProfileSchema,
+  v.check((profile) => profile.baseUrl === undefined || isPresetBaseUrl(profile.provider, profile.baseUrl), PRESET_URL_MESSAGE),
+  v.check((profile) => profile.keyRef === undefined || isProviderKeyRef(profile.provider, profile.keyRef), KEY_REF_MESSAGE),
+);
+
+const configSchema = <TProfile extends typeof LegacyProfileSchema | typeof ProfileSchema>(profile: TProfile) => v.strictObject({
   version: v.literal(CONFIG_VERSION),
-  profiles: v.pipe(v.array(ProfileSchema), v.minLength(1), v.maxLength(LIMITS.maxAgents + 1)),
+  profiles: v.pipe(v.array(profile), v.minLength(1), v.maxLength(LIMITS.maxAgents + 1)),
   defaults: v.strictObject({
     /** Profile id per seat. The length is the agent count. */
     seats: v.pipe(v.array(IdSchema), v.minLength(LIMITS.minAgents), v.maxLength(LIMITS.maxAgents)),
@@ -148,6 +212,9 @@ export const ConfigSchema = v.strictObject({
   }),
   ui: v.optional(v.strictObject({ theme: v.picklist(["light", "dark"]) })),
 });
+
+export const ConfigSchema = configSchema(ProfileSchema);
+const LegacyConfigSchema = configSchema(LegacyProfileSchema);
 
 export type CouncilProfile = v.InferOutput<typeof ProfileSchema>;
 export type CouncilProfileConfig = v.InferOutput<typeof ConfigSchema>;
@@ -196,9 +263,22 @@ function crossChecks(config: CouncilProfileConfig): string[] {
 
 /** Validates a stored or imported config. A secret is rejected before the schema runs. */
 export function parseConfig(raw: unknown): ConfigResult {
+  return parseWith(ConfigSchema, raw);
+}
+
+/**
+ * The pre-AGE-57 gate, for the one-time model library migration only: a proxied preset profile
+ * does not sink the whole config, and the migration skips that profile itself. Never run a
+ * session from this result.
+ */
+export function parseLegacyConfig(raw: unknown): ConfigResult {
+  return parseWith(LegacyConfigSchema, raw);
+}
+
+function parseWith(schema: typeof ConfigSchema | typeof LegacyConfigSchema, raw: unknown): ConfigResult {
   const secret = findSecret(raw);
   if (secret) return { ok: false, issues: [secret] };
-  const parsed = v.safeParse(ConfigSchema, raw);
+  const parsed = v.safeParse(schema, raw);
   if (!parsed.success) {
     return {
       ok: false,
