@@ -1,3 +1,4 @@
+import { Crown } from "lucide-react";
 import type { ReactElement, ReactNode } from "react";
 import { GlyphIcon } from "@/hall/glyphs";
 import { IdeaCard, type IdeaCardProps } from "./IdeaCard";
@@ -23,18 +24,54 @@ export interface SeatUnitProps extends Omit<IdeaCardProps, "head"> {
   dockRef?: (element: HTMLElement | null) => void;
   /** Test id of the whole unit (the card keeps `testId`). */
   unitTestId?: string;
+  /** A live seat: the avatar is its button. Pressing it opens the seat in the inspector (`onOpen`) and `openTitle` is its tooltip. */
+  onOpen?: () => void;
+  openTitle?: string;
+  /** The accessible name of the avatar: "Seat 2, ▲ Birch, Thinking". Without it the avatar is decoration. */
+  avatarLabel?: string;
+  /** A number in place of the glyph: an empty seat in the composer preview (§3.1). */
+  avatarText?: string;
+  /** The winner's crown on the avatar. */
+  crown?: boolean;
 }
 
-function Avatar({ seat, ring, failed }: { seat: number; ring: boolean; failed: boolean }): ReactElement {
-  return (
-    <span className="seat-unit__avatar" data-ring={ring ? "true" : undefined} data-failed={failed ? "true" : undefined}>
+interface AvatarProps {
+  seat: number;
+  ring: boolean;
+  failed: boolean;
+  label?: string | undefined;
+  text?: string | undefined;
+  crown: boolean;
+  onOpen?: (() => void) | undefined;
+  openTitle?: string | undefined;
+}
+
+function Avatar({ seat, ring, failed, label, text, crown, onOpen, openTitle }: AvatarProps): ReactElement {
+  const inner = (
+    <>
       <span className="seat-unit__ring" />
-      <GlyphIcon seat={seat} size={18} />
+      {text === undefined ? <GlyphIcon seat={seat} size={18} /> : <span className="seat-unit__number">{text}</span>}
       {failed ? (
         <span className="seat-unit__alert" aria-hidden="true">
           !
         </span>
       ) : null}
+      {crown ? <Crown className="seat-unit__crown" size={16} strokeWidth={2} aria-hidden="true" /> : null}
+    </>
+  );
+  const common = { className: "seat-unit__avatar", "data-ring": ring ? "true" : undefined, "data-failed": failed ? "true" : undefined };
+  if (onOpen) {
+    return (
+      <button type="button" {...common} aria-label={label} title={openTitle} onClick={onOpen}>
+        {inner}
+      </button>
+    );
+  }
+  return label === undefined ? (
+    <span {...common}>{inner}</span>
+  ) : (
+    <span {...common} role="img" aria-label={label}>
+      {inner}
     </span>
   );
 }
@@ -45,11 +82,13 @@ function Avatar({ seat, ring, failed }: { seat: number; ring: boolean; failed: b
  * above a full-width card. Name, model and status chip make the header; the status chip is the only
  * place this seat's state is said.
  */
-export function SeatUnit({ seat, name, model, status, ring = false, layout, dockRef, unitTestId, ...card }: SeatUnitProps): ReactElement {
+export function SeatUnit({ seat, name, model, status, ring = false, layout, dockRef, unitTestId, onOpen, openTitle, avatarLabel, avatarText, crown = false, ...card }: SeatUnitProps): ReactElement {
+  // With an accessible name on the avatar, it already says the seat, its model and its state: the header repeats it for the eye only.
+  const named = avatarLabel !== undefined;
   const head = (
     <div className="seat-unit__head">
-      <Avatar seat={seat} ring={ring} failed={card.failed ?? false} />
-      <span className="seat-unit__who">
+      <Avatar seat={seat} ring={ring} failed={card.failed ?? false} label={avatarLabel} text={avatarText} crown={crown} onOpen={onOpen} openTitle={openTitle} />
+      <span className="seat-unit__who" aria-hidden={named || undefined}>
         <span className="seat-unit__name">{name}</span>
         {model ? (
           <span className="seat-unit__model" title={model}>
@@ -57,7 +96,9 @@ export function SeatUnit({ seat, name, model, status, ring = false, layout, dock
           </span>
         ) : null}
       </span>
-      <span className="seat-unit__status">{status}</span>
+      <span className="seat-unit__status" aria-hidden={named || undefined}>
+        {status}
+      </span>
       <span className="seat-unit__dock" ref={dockRef} aria-hidden="true" />
     </div>
   );

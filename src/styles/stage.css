@@ -123,17 +123,20 @@
 
 .seat-unit__status { display: inline-flex; flex: none; }
 
-/* Where a paper token lands: the middle of the card's top edge. */
+/*
+ * Where a paper token lands: the middle of the card, just below the name strip, so a token in flight
+ * never covers a seat's name or status (ring: header 28 px inside the card; stack: header above it).
+ */
 .seat-unit__dock {
   position: absolute;
   left: 50%;
-  top: 0;
+  top: calc(var(--sp-3) + 28px + 14px);
   width: 0;
   height: 0;
   pointer-events: none;
 }
 
-.seat-unit[data-layout="stack"] .seat-unit__dock { top: calc(var(--seat-avatar) + var(--sp-1)); }
+.seat-unit[data-layout="stack"] .seat-unit__dock { top: calc(var(--seat-avatar) + var(--sp-1) + 14px); }
 
 /* ---- Status chip (§3.4) --------------------------------------------------------------------- */
 
@@ -226,6 +229,7 @@
 }
 
 .idea-card__body[data-scrollable="true"] { overflow-y: auto; overscroll-behavior: contain; }
+.idea-card__body[data-scrollable="true"]:focus-visible { outline-offset: -2px; }
 
 /* A line is hidden above: the top edge fades instead of cutting the line (§1.2). */
 .idea-card__body[data-masked="true"] {
@@ -362,6 +366,8 @@
   width: 100%;
   max-width: var(--content-max);
   margin: 0 auto;
+  padding: 0;
+  list-style: none;
 }
 
 .stage-ring > * { width: min(var(--seat-w, 420px), 100%); min-width: 0; }
@@ -384,6 +390,10 @@
 .stage-ring[data-seats="4"] > :nth-child(1),
 .stage-ring[data-seats="4"] > :nth-child(4) { justify-self: end; }
 .stage-ring[data-seats="3"] > :nth-child(3) { justify-self: center; }
+
+/* 640–1023 px: two columns under the phase strip (§3.3). */
+.stage-ring[data-layout="grid"] { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: none; column-gap: var(--sp-5); }
+.stage-ring[data-layout="grid"] > :nth-child(n) { grid-area: auto; justify-self: stretch; width: 100%; }
 
 /* A phone: the seats are a list (§5.3). */
 .stage-ring[data-layout="stack"] { display: flex; flex-direction: column; gap: var(--sp-2); }

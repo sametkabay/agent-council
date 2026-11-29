@@ -24,7 +24,7 @@ export function HomeReady(props: HomeReadyProps) {
   return (
     <div className="home-ready" data-entering={props.entering ? "true" : undefined}>
       <StageSlot fallback={<HallSkeleton count={stage.view.state.count} />}>
-        <LazyCouncilHall stage={stage} locale={props.composer.locale} seatNames={props.seatNames} refereeName={props.refereeName} refereePending={props.refereePending} />
+        <LazyCouncilHall stage={stage} locale={props.composer.locale} seatNames={props.seatNames} refereeName={props.refereeName} refereePending={props.refereePending} preview />
       </StageSlot>
       <Composer {...props.composer} />
     </div>

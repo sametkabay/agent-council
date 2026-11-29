@@ -42,6 +42,8 @@ export interface SeatState {
   tally: DecisionTally | null;
   /** Characters streamed so far, only when the adapter streams (`call.delta`). */
   typed: number | null;
+  /** How long the seat's latest call took, as measured (`call.completed`). `null` while it runs or when the log has no time. */
+  ms: number | null;
   /** Latest answer or revision this seat submitted. Shown on the seat's card. */
   text: string | null;
   /** The reply of the call in flight, as far as it has streamed. Empty when nothing streams. */
@@ -107,6 +109,7 @@ function seatState(seat: number): SeatState {
     score: null,
     tally: null,
     typed: null,
+    ms: null,
     text: null,
     stream: { phase: null, raw: "" },
     thought: "",
@@ -210,6 +213,7 @@ function startWriting(state: StageState, event: LiveEvent, phase: "answer" | "re
     retry: null,
     tally: null,
     typed: null,
+    ms: null,
     stream: NO_STREAM,
     thought: "",
   }));
@@ -235,6 +239,7 @@ function startReading(state: StageState, event: LiveEvent): StageState {
     read: { k: 0, m: Math.max(0, readers - 1) },
     retry: null,
     typed: null,
+    ms: null,
     stream: NO_STREAM,
     thought: "",
   }));
@@ -344,7 +349,7 @@ export function reduceStage(state: StageState, event: LiveEvent): StageState {
     case "call.started":
       // A new attempt starts from nothing: what an earlier one streamed is not part of it.
       if (typeof event.seat !== "number") return state;
-      return mapSeat(state, event.seat, (seat) => ({ ...seat, stream: NO_STREAM, thought: "", typed: null }));
+      return mapSeat(state, event.seat, (seat) => ({ ...seat, stream: NO_STREAM, thought: "", typed: null, ms: null }));
     case "call.delta": {
       if (typeof event.seat !== "number") return state;
       const text = typeof event.data.text === "string" ? event.data.text : "";
@@ -358,10 +363,13 @@ export function reduceStage(state: StageState, event: LiveEvent): StageState {
       }));
     }
     case "call.completed": {
+      if (typeof event.seat !== "number") return state;
       // A recording keeps the thought on the completed call: it is what a replay shows.
-      if (typeof event.seat !== "number" || typeof event.data.reasoning !== "string") return state;
-      const reasoning = event.data.reasoning;
-      return mapSeat(state, event.seat, (seat) => ({ ...seat, thought: reasoning }));
+      const reasoning = typeof event.data.reasoning === "string" ? event.data.reasoning : null;
+      // The measured time of the call. A missing or zero one is not a time: the card says "—", never "0 ms".
+      const latency = event.data.latencyMs;
+      const ms = typeof latency === "number" && Number.isFinite(latency) && latency > 0 ? latency : null;
+      return mapSeat(state, event.seat, (seat) => ({ ...seat, ms, thought: reasoning ?? seat.thought }));
     }
     case "call.retry":
       if (typeof event.seat !== "number") return state;

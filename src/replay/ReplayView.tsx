@@ -5,6 +5,7 @@ import { glyphChar } from "@/hall/glyphChars";
 import { GlyphIcon } from "@/hall/glyphs";
 import { numberFormat } from "@/hall/hallText";
 import { PhaseStepper } from "@/hall/PhaseStepper";
+import { liveStatusText } from "@/hall/liveStatus";
 import { RunFooter } from "@/hall/RunFooter";
 import { useElapsed } from "@/hall/useElapsed";
 import { PACE } from "@/hall/tokens";
@@ -23,7 +24,9 @@ import type { CouncilEvent } from "@/core/types";
 import { REPLAY_SPEEDS, type ReplayController, type ReplaySnapshot, type ReplaySpeed } from "./controller";
 import { buildExport, downloadText, exportFileName, metaFromEvents } from "./io";
 import { actionForKey, targetInfo, type ReplayAction } from "./keys";
+import { LiveStatusBar } from "./LiveStatusBar";
 import { ReplayToolbar } from "./ReplayToolbar";
+import { Runbar } from "./Runbar";
 import { SPEED_KEYS } from "./speed";
 import { standing, stripInfo } from "./status";
 
@@ -55,6 +58,11 @@ interface ReplayViewProps {
   onDemoReplay?: () => void;
   /** Offered with a failed run: the way to Settings to test the model. */
   onTestModel?: () => void;
+  /** The question of a live session: it stays in view in the run bar. */
+  question?: string;
+  /** Live only: the user's last pick for the inspector beside the stage (closed until they open it), and how to remember a new one. */
+  inspectorPref?: boolean;
+  onInspectorPref?: (open: boolean) => void;
 }
 
 const MOBILE_QUERY = "(max-width: 767px)";
@@ -105,7 +113,9 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
   const [exportedFlash, flashExport] = useFlash();
   const root = useRef<HTMLElement | null>(null);
   const toggleButton = useRef<HTMLButtonElement | null>(null);
-  const inspectorOpen = inspectorPick ?? wide;
+  // A live run has no replay controls and starts with the inspector closed; the split panel remembers the user's last pick.
+  const live = source === null;
+  const inspectorOpen = inspectorPick ?? (live ? wide && (props.inspectorPref ?? false) : wide);
 
   const strip = useMemo(
     () => stripInfo(snapshot.applied, snapshot.all, snapshot.live, snapshot.streams),
@@ -123,7 +133,6 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
   }, [source]);
 
   // A live run plays a little slower than its design speed; a replay plays at it (ui-ux-v2 §6.4).
-  const live = source === null;
   const { setPace } = stage;
   useEffect(() => {
     setPace(live ? PACE.live : PACE.replay);
@@ -143,7 +152,8 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
   // One polite announcement per pause or step, at most every 400 ms. Never while playing.
   const [announcement, setAnnouncement] = useState("");
   useEffect(() => {
-    if (snapshot.playing) return;
+    // A live run has its own live region on the stage, and no steps to count.
+    if (snapshot.playing || live) return;
     const last = snapshot.applied.at(-1);
     const id = setTimeout(() => {
       if (!last) {
@@ -153,11 +163,14 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
       setAnnouncement(t("rp_announce", { n: snapshot.cursor.seq, total: snapshot.total, text: `${last.type} ${eventSummary(last, t, locale)}`.trim() }));
     }, ANNOUNCE_MS);
     return () => clearTimeout(id);
-  }, [snapshot.playing, snapshot.applied, snapshot.cursor.seq, snapshot.total, t, locale]);
+  }, [snapshot.playing, snapshot.applied, snapshot.cursor.seq, snapshot.total, t, locale, live]);
 
+  const { onInspectorPref } = props;
   const toggleInspector = useCallback(() => {
     setInspectorPick(!inspectorOpen);
-  }, [inspectorOpen]);
+    // Only the split panel is remembered; a drawer is opened for a moment.
+    if (live && wide) onInspectorPref?.(!inspectorOpen);
+  }, [inspectorOpen, live, wide, onInspectorPref]);
 
   /** Alt+I that opens the drawer moves focus into it, so Esc and Tab work from there. */
   const focusSide = useRef(false);
@@ -195,6 +208,8 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
         return;
       }
     }
+    // A live session has no replay controls: the arrows, Space and Home/End do nothing there.
+    if (live) return;
     const action = actionForKey(event.nativeEvent, targetInfo(event.target as Element));
     if (!action) return;
     event.preventDefault();
@@ -320,7 +335,14 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
     </details>
   ) : null;
 
-  const toolbar = <ReplayToolbar snapshot={snapshot} controller={controller} strip={strip} t={t} narrow={narrow} menu={menu} />;
+  const toolbar = live ? null : <ReplayToolbar snapshot={snapshot} controller={controller} strip={strip} t={t} narrow={narrow} menu={menu} />;
+  const state = stage.view.state;
+  /** Live: the run bar (question, inspector toggle, stop slot), under the top bar on every width. */
+  const runbar = live ? (
+    <Runbar question={props.question ?? ""} t={t} toggleRef={toggleButton} {...(mobile ? {} : { inspector: { open: inspectorOpen, onToggle: toggleInspector } })} />
+  ) : null;
+  const statusbar = live ? <LiveStatusBar locale={locale} text={liveStatusText(state, t)} onSkip={running ? stage.skip : undefined} /> : null;
+  const tabs = mobile ? <Tabs label={t("insp_shell_label")} tabs={shellTabs} active={shown} onChange={setTab} idBase="rv-shell" className="rv-tabs" /> : null;
 
   return (
     <section
@@ -350,11 +372,20 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
         </div>
       ) : null}
 
-      {mobile ? <Tabs label={t("insp_shell_label")} tabs={shellTabs} active={shown} onChange={setTab} idBase="rv-shell" className="rv-tabs" /> : null}
+      {live && mobile ? (
+        <div className="rv-head">
+          {runbar}
+          <PhaseStepper state={state} locale={locale} variant="strip" />
+          {tabs}
+        </div>
+      ) : (
+        tabs
+      )}
 
       <div className="rv-grid" data-inspector={mobile || inspectorOpen ? "open" : "closed"}>
         <div className="rv-main" id="rv-shell-panel-hall" role={mobile ? "tabpanel" : undefined} aria-labelledby={mobile ? "rv-shell-tab-hall" : undefined} hidden={mobile && shown !== "hall"}>
-          {!mobile ? (
+          {live && !mobile ? runbar : null}
+          {!live && !mobile ? (
             <div className="rv-top">
               <Button
                 ref={toggleButton}
@@ -383,11 +414,13 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
               {importError}
             </p>
           ) : null}
-          <p className="ins-note rv-exported" role="status">
-            {exportedFlash ? exported : ""}
-            {exportedFlash && exported ? ` · ${t("io_exportNote")}` : ""}
-          </p>
-          <PhaseStepper state={stage.view.state} locale={locale} />
+          {live ? null : (
+            <p className="ins-note rv-exported" role="status">
+              {exportedFlash ? exported : ""}
+              {exportedFlash && exported ? ` · ${t("io_exportNote")}` : ""}
+            </p>
+          )}
+          {live && mobile ? null : <PhaseStepper state={state} locale={locale} />}
           {stage.view.state.status === "failed" ? (
             <Banner
               tone="danger"
@@ -412,15 +445,13 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
             refereeName={refereeName}
             pace={live ? PACE.live : PACE.replay}
             onSeat={showSeat}
+            {...(live ? { live, elapsedMs: elapsed } : {})}
+            {...(!mobile && inspectorOpen && wide ? { compact: true } : {})}
           />
-          <RunFooter
-            locale={locale}
-            text={stripText}
-            {...(live ? { elapsedMs: elapsed } : {})}
-            {...(live && running ? { onSkip: stage.skip } : {})}
-          />
-          {!mobile ? toolbar : null}
-          {board.length > 0 ? (
+          {live ? null : <RunFooter locale={locale} text={stripText} />}
+          {!live && !mobile ? toolbar : null}
+          {live && !mobile ? statusbar : null}
+          {!live && board.length > 0 ? (
             <ol className="rv-standing" aria-label={t("hallBoard")}>
               {board.map((row, index) => (
                 <li key={row.seat}>
@@ -431,17 +462,19 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
               ))}
             </ol>
           ) : null}
-          <details className="rp-help">
-            <summary>{t("rp_shortcuts")}</summary>
-            <ul>
-              <li>{t("rp_keyStep")}</li>
-              <li>{t("rp_keyPlay")}</li>
-              <li>{t("rp_keyEnds")}</li>
-              <li>{t("rp_keyPhase")}</li>
-              <li>{t("rp_keyAlt")}</li>
-            </ul>
-            <p className="ins-note">{t("rp_keyScope")}</p>
-          </details>
+          {live ? null : (
+            <details className="rp-help">
+              <summary>{t("rp_shortcuts")}</summary>
+              <ul>
+                <li>{t("rp_keyStep")}</li>
+                <li>{t("rp_keyPlay")}</li>
+                <li>{t("rp_keyEnds")}</li>
+                <li>{t("rp_keyPhase")}</li>
+                <li>{t("rp_keyAlt")}</li>
+              </ul>
+              <p className="ins-note">{t("rp_keyScope")}</p>
+            </details>
+          )}
         </div>
 
         <aside
@@ -497,7 +530,7 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
         </aside>
       </div>
 
-      {mobile ? <div className="rv-bar">{toolbar}</div> : null}
+      {live && mobile ? statusbar : mobile ? <div className="rv-bar">{toolbar}</div> : null}
       <div className="ins-sr" role="status" aria-live="polite">
         {announcement}
       </div>

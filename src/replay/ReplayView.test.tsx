@@ -9,8 +9,8 @@ import { ReplayView, type ReplaySource } from "./ReplayView";
 import { useReplay } from "./useReplay";
 
 vi.mock("@/hall/CouncilHall", () => ({
-  CouncilHall: ({ onSeat, pace }: { onSeat?: (seat: number) => void; pace?: number }) => (
-    <div data-testid="hall" data-pace={pace}>
+  CouncilHall: ({ onSeat, pace, live, compact }: { onSeat?: (seat: number) => void; pace?: number; live?: boolean; compact?: boolean }) => (
+    <div data-testid="hall" data-pace={pace} data-live={live ? "true" : undefined} data-compact={compact ? "true" : undefined}>
       <button type="button" onClick={() => onSeat?.(1)}>
         seat two
       </button>
@@ -259,10 +259,11 @@ describe("ReplayView on the new stage", () => {
     expect(screen.getByTestId("hall").getAttribute("data-pace")).toBe("1.25");
   });
 
-  it("a live run shows the clock; the skip button waits for a run in progress", () => {
-    render(<Harness source={null} withEvents={false} />);
-    expect(document.querySelector(".rf-elapsed")?.textContent).toBe("0:00");
-    expect(screen.queryByRole("button", { name: "Skip animation" })).toBeNull();
+  it("a replay has no clock in its footer and no live status bar", () => {
+    render(<Harness />);
+    expect(document.querySelector(".rf-elapsed")).toBeNull();
+    expect(document.querySelector(".statusbar")).toBeNull();
+    expect(document.querySelector(".runbar")).toBeNull();
   });
 
   it("clicking a seat on the stage filters the inspector to that seat", () => {
@@ -451,5 +452,155 @@ describe("ReplayView narrow ⋯ menu", () => {
     expect(menu.open).toBe(false);
     fireEvent.pointerDown(summary);
     expect(menu.open).toBe(false);
+  });
+});
+
+/** A live session: no source, a stage that is fed by hand. */
+const NO_EVENTS: CouncilEvent[] = [];
+function LiveHarness({
+  events = NO_EVENTS,
+  question = "Should a small city close its main street to cars on weekends?",
+  inspectorPref,
+  onInspectorPref,
+}: {
+  events?: CouncilEvent[];
+  question?: string;
+  inspectorPref?: boolean;
+  onInspectorPref?: (open: boolean) => void;
+}): ReactElement {
+  const stage = useStage(3, 2);
+  const { push, flush } = stage;
+  const { controller, snapshot } = useReplay(stage, 3, 2);
+  useEffect(() => {
+    for (const event of events) push(event);
+    flush();
+  }, [events, push, flush]);
+  return (
+    <ReplayView
+      controller={controller}
+      snapshot={snapshot}
+      stage={stage}
+      locale="en"
+      seatNames={["Ada", "Bo", "Cy"]}
+      refereeName={null}
+      source={null}
+      onImportFile={() => {}}
+      importError={null}
+      secrets={() => []}
+      question={question}
+      {...(inspectorPref === undefined ? {} : { inspectorPref })}
+      {...(onInspectorPref ? { onInspectorPref } : {})}
+    />
+  );
+}
+
+/** The events up to the first critique: the council is running. */
+const RUNNING = (() => {
+  const all = sampleEvents();
+  const at = all.findIndex((event) => event.type === "phase.started" && event.phase === "critique");
+  return all.slice(0, at + 1);
+})();
+
+describe("ReplayView: a live session (ui-ux-v3 §4.3)", () => {
+  const side = () => document.querySelector<HTMLElement>("#rv-side")!;
+  const toggle = () => screen.getByRole("button", { name: "Inspector" });
+
+  it("has no replay controls: no toolbar, no footer, no standing, no shortcuts list, no export", () => {
+    render(<LiveHarness events={RUNNING} />);
+    expect(screen.queryByRole("toolbar")).toBeNull();
+    expect(document.querySelector(".rf")).toBeNull();
+    expect(document.querySelector(".rp-help")).toBeNull();
+    expect(document.querySelector(".rv-standing")).toBeNull();
+    expect(screen.queryByText("Keyboard shortcuts")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Export" })).toBeNull();
+    expect(screen.getByTestId("hall").getAttribute("data-live")).toBe("true");
+  });
+
+  it("keeps the question in view on one line, and opens all of it on demand", () => {
+    render(<LiveHarness events={RUNNING} />);
+    const bar = screen.getByRole("group", { name: "Question" });
+    expect(bar.textContent).toContain("Should a small city close its main street");
+    const more = within(bar).getByRole("button", { name: "Show the whole question" });
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(more);
+    expect(document.querySelector(".runbar__q")?.getAttribute("data-open")).toBe("true");
+    expect(within(bar).getByRole("button", { name: "Fold the question" }).getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("the status bar says the whole session in one line, and offers 'Skip animation' only while it runs", () => {
+    render(<LiveHarness />);
+    const idle = screen.getByRole("group", { name: "Session status" });
+    expect(idle.textContent).toContain("The council is getting ready");
+    expect(within(idle).queryByRole("button", { name: "Skip animation" })).toBeNull();
+    cleanup();
+    render(<LiveHarness events={RUNNING} />);
+    const bar = screen.getByRole("group", { name: "Session status" });
+    expect(bar.querySelector(".statusbar__text")?.textContent).toMatch(/^Round 1\/2 · Critique · \d\/3 seats done$/);
+    expect(within(bar).getByRole("button", { name: "Skip animation" })).toBeTruthy();
+  });
+
+  it("the steps are labelled in one line", () => {
+    render(<LiveHarness events={RUNNING} />);
+    const steps = screen.getByRole("list", { name: "Progress of the council" });
+    expect(within(steps).getAllByRole("listitem")).toHaveLength(5);
+    expect(steps.querySelector('[aria-current="step"] .ps-label')?.textContent).toBe("Critique");
+  });
+
+  it("opens with the inspector closed and the arrows do nothing; the toggle is a pressed button", () => {
+    render(<LiveHarness events={RUNNING} />);
+    expect(side().hidden).toBe(true);
+    expect(toggle().getAttribute("aria-pressed")).toBe("false");
+    expect(screen.getByTestId("hall").getAttribute("data-compact")).toBeNull();
+    key(shell(), { key: "ArrowRight" });
+    key(shell(), { key: "End" });
+    expect(screen.queryByRole("toolbar")).toBeNull();
+  });
+
+  it("opening it narrows the cards and is remembered; closing it is remembered too", () => {
+    const remember = vi.fn();
+    render(<LiveHarness events={RUNNING} onInspectorPref={remember} />);
+    fireEvent.click(toggle());
+    expect(side().hidden).toBe(false);
+    expect(screen.getByTestId("hall").getAttribute("data-compact")).toBe("true");
+    expect(remember).toHaveBeenLastCalledWith(true);
+    fireEvent.click(toggle());
+    expect(side().hidden).toBe(true);
+    expect(remember).toHaveBeenLastCalledWith(false);
+  });
+
+  it("starts open when the last pick was open, on a screen with room for a split panel", () => {
+    render(<LiveHarness events={RUNNING} inspectorPref />);
+    expect(side().hidden).toBe(false);
+    expect(toggle().getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("a drawer is never opened by the remembered pick, and opening one is not remembered", () => {
+    matching = () => false;
+    const remember = vi.fn();
+    render(<LiveHarness events={RUNNING} inspectorPref onInspectorPref={remember} />);
+    expect(side().hidden).toBe(true);
+    fireEvent.click(toggle());
+    expect(side().hidden).toBe(false);
+    expect(remember).not.toHaveBeenCalled();
+  });
+
+  it("clicking a seat opens the inspector on that seat without remembering a pick", () => {
+    const remember = vi.fn();
+    render(<LiveHarness events={RUNNING} onInspectorPref={remember} />);
+    fireEvent.click(screen.getByRole("button", { name: "seat two" }));
+    expect(side().hidden).toBe(false);
+    expect(remember).not.toHaveBeenCalled();
+  });
+
+  it("on a phone: the run bar, a one-line step strip and the tabs stick together; Hall is the first tab; the status bar is pinned", () => {
+    matching = (query) => query === "(max-width: 767px)" || query === "(max-width: 639px)";
+    render(<LiveHarness events={RUNNING} />);
+    const head = document.querySelector<HTMLElement>(".rv-head")!;
+    expect(head.querySelector(".runbar")).not.toBeNull();
+    expect(head.querySelector(".ps-strip__count")?.textContent).toBe("2/5 · Critique");
+    expect(within(head).getByRole("tab", { name: "Hall" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.queryByRole("button", { name: "Inspector" })).toBeNull();
+    expect(shell().querySelector(":scope > .statusbar")).not.toBeNull();
+    expect(screen.queryByRole("toolbar")).toBeNull();
   });
 });

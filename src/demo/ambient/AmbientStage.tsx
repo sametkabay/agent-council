@@ -152,8 +152,13 @@ function useDocks(count: number, layout: AmbientLayout) {
     if (!element || typeof ResizeObserver !== "function") return;
     const observer = new ResizeObserver(measure);
     observer.observe(element);
+    // A card grows or shrinks without the scene changing size (text wraps, a name gets longer): its dock moves with it.
+    for (const dock of docks.current.slice(0, count)) {
+      const card = dock?.closest(".seat-unit");
+      if (card) observer.observe(card);
+    }
     return () => observer.disconnect();
-  }, [measure, layout]);
+  }, [measure, layout, count]);
 
   const dockRef = useCallback(
     (index: number) => (element: HTMLElement | null) => {

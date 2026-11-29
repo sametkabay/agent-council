@@ -1,23 +1,41 @@
 /*
- * The council stage (ui-ux-v2 §6), the phase stepper and the run footer.
+ * The council stage's frame, the phase stepper and the run footer. The parts of the stage itself
+ * (seat unit, idea card, table centre, status chip) are in `stage.css`; the live layout of the
+ * stage, the run bar and the status bar are at the end of this file (ui-ux-v3 §3.3, §4.3).
  *
- * CLS rules: the stage box is reserved before anything arrives (a fixed aspect ratio in the wide
- * layout, a fixed height per seat in the list layout); every card is a fixed box that clips its
- * text; motion is transform and opacity only. Nothing here changes the size of a box after it
- * has been drawn.
+ * CLS rules: every card has a body of a fixed number of lines and a reserved foot, the composer's
+ * preview has a fixed scene height and its skeleton the same, and motion is transform and opacity
+ * only. Nothing here changes the size of a box after it has been drawn.
  */
 
 .cs {
+  position: relative;
   width: 100%;
   margin: 0 auto;
   font-family: var(--font-body);
   color: var(--c-text);
+  /* Card widths by seat count (§3.3); the inspector beside the stage narrows them. */
+  --seat-w: 420px;
 }
+.cs[data-count="2"] { --seat-w: 440px; }
+.cs[data-count="5"],
+.cs[data-count="6"] { --seat-w: 380px; }
+.cs[data-compact="true"] { --seat-w: 300px; }
+.cs[data-compact="true"][data-count="2"] { --seat-w: 340px; }
+.cs[data-compact="true"][data-count="5"],
+.cs[data-compact="true"][data-count="6"] { --seat-w: 280px; }
+/* Five or six seats beside the inspector: the smaller card type. */
+.cs[data-compact="true"][data-count="5"] .idea-card,
+.cs[data-compact="true"][data-count="6"] .idea-card { --lh: var(--lh-card-sm); }
+.cs[data-compact="true"][data-count="5"] .idea-card__body,
+.cs[data-compact="true"][data-count="6"] .idea-card__body { font-size: var(--fs-card-sm); }
 
 .cs-scene {
   position: relative;
-  container-type: inline-size;
-  width: 100%;
+  display: grid;
+  align-content: center;
+  /* Room for the avatars that hang out of the cards' corners, and for the cards' shadows. */
+  padding: var(--sp-6) var(--sp-4);
 }
 
 .cs-sr {
@@ -29,327 +47,163 @@
   white-space: nowrap;
 }
 
-/* ---- Wide layout: seats around a table -------------------------------------------------- */
+/* ---- The ring and its table (§3.3) -------------------------------------------------------- */
 
-.cs-table {
-  position: absolute;
-  left: 25%;
-  top: 30.3%;
-  width: 50%;
-  height: 45.5%;
-  border-radius: 50%;
-  background: var(--c-surface-2);
-  border: 5px solid var(--c-border-strong);
+.cs-scene > .stage-ring { row-gap: var(--sp-6); }
+
+/*
+ * The table's middle sits where the ring leaves it room: with three seats the last one fills the
+ * bottom row, so the table rides up to the top row's middle; with five it drops to the empty place
+ * of the bottom row; with six the cards fill the whole ring and the phase becomes a strip above it.
+ */
+.cs[data-count="3"] .table-center[data-layout="table"] { top: 36%; height: 40%; width: 50%; }
+.cs[data-count="5"] .table-center[data-layout="table"] { top: 74%; height: 40%; width: 44%; }
+
+.cs[data-mode="ring"][data-count="6"] .cs-scene { grid-template-rows: auto 1fr; row-gap: var(--sp-3); }
+.cs[data-mode="ring"][data-count="6"] .table-center[data-layout="table"] {
+  position: static;
+  translate: none;
+  width: min(100%, 420px);
+  height: auto;
+  justify-self: center;
+  padding: var(--sp-2) var(--sp-6);
+  border-radius: var(--r-full);
 }
 
-.cs-referee {
-  position: absolute;
-  left: 50%;
-  top: 10.6%;
-  translate: -50% -50%;
+/* The grid and the list put the phase on a strip above the seats; the referee is a line under it. */
+.cs-lead { display: grid; gap: var(--sp-1); margin-bottom: var(--sp-3); }
+.cs-referee { margin: 0; color: var(--c-text-muted); font-size: var(--fs-xs); line-height: var(--lh-xs); text-align: center; }
+.cs-lead--skeleton { height: calc(44px + var(--sp-1) + var(--lh-xs)); margin-bottom: var(--sp-3); border-radius: var(--r-md); background: var(--c-surface-2); }
+
+.table-center__foot {
+  max-width: 100%;
+  margin: 2px 0 0;
+  overflow: hidden;
+  color: var(--c-text-muted);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.table-center__content { max-width: 100%; }
+
+/* ---- What a live card holds ---------------------------------------------------------------- */
+
+.live-text[data-stale="true"] { opacity: 0.55; }
+.live-text--thought { color: var(--c-text-muted); font-style: italic; }
+.live-hint { color: var(--c-text-subtle); }
+
+.live-lines { display: grid; gap: 8px; align-content: start; padding-top: 4px; }
+.live-lines i {
+  display: block;
+  height: 10px;
+  border-radius: var(--r-sm);
+  background: linear-gradient(90deg, var(--c-surface-2) 25%, var(--c-border) 50%, var(--c-surface-2) 75%);
+  background-size: 200% 100%;
+  animation: live-shimmer calc(1.6s * var(--cs-scale, 1)) linear infinite;
+}
+.live-lines i:nth-child(2) { width: 82%; }
+.live-lines i:nth-child(3) { width: 58%; }
+@keyframes live-shimmer { to { background-position: -200% 0; } }
+
+/* `.rv button` makes every replay button 44 px tall; the thought button is a 24 px chip (WCAG 2.5.8 for a fine pointer),
+   and a coarse pointer gets its 44 px target from ::after. */
+.cs .live-think {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: var(--sp-2);
-  max-width: 58%;
-  min-height: 28px;
-  padding: 4px 12px;
-  border: 1px solid var(--glass-border);
+  gap: var(--sp-1);
+  height: 24px;
+  min-height: 24px;
+  min-width: 0;
+  padding: 0 var(--sp-2);
+  border: 1px solid var(--c-border-strong);
   border-radius: var(--r-full);
-  background: var(--glass-bg);
-  font-size: var(--fs-sm);
-  line-height: var(--lh-sm);
-  white-space: nowrap;
-  box-sizing: border-box;
+  background: transparent;
+  color: var(--c-text-muted);
+  font: inherit;
+  font-size: var(--fs-xs);
+  line-height: 1;
+  cursor: pointer;
 }
-.cs-referee[data-present="false"] { color: var(--c-text-muted); border-style: dashed; }
-.cs-referee[data-state="writing"] { border-color: var(--c-accent); }
-.cs-referee-name { overflow: hidden; text-overflow: ellipsis; }
-.cs-referee-state { color: var(--c-text-muted); font-size: var(--fs-xs); }
-.cs-referee-state { display: none; }
-@media (min-width: 900px) { .cs-referee-state { display: inline; } }
-
-.cs-seats {
-  position: absolute;
-  inset: 0;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.cs-seat {
-  --r: clamp(20px, calc(var(--cs-av, 7.5) * 0.5cqw), 28px);
-  position: absolute;
-  left: var(--left);
-  top: var(--top);
-  width: 0;
-  height: 0;
-  animation: cs-seat-in calc(360ms * var(--cs-scale, 1)) var(--ease-out) both;
-  animation-delay: calc(var(--seat) * 70ms * var(--cs-scale, 1));
-}
-.cs-seat:hover,
-.cs-seat:focus-within { z-index: 3; }
-
-.cs-avatar {
-  position: absolute;
-  left: 0;
-  top: 0;
-  translate: -50% -50%;
-  display: grid;
-  place-items: center;
-  width: calc(var(--r) * 2);
-  aspect-ratio: 1;
-  padding: 0;
-  border: 3px solid var(--agent);
+.cs .live-think:hover { color: var(--c-text); border-color: var(--seat-color, var(--c-border-strong)); }
+.cs .live-think:focus-visible { outline: 3px solid var(--c-focus); outline-offset: 2px; }
+.cs .live-think[aria-expanded="true"] { background: var(--seat-soft, var(--c-surface-2)); color: var(--c-text); }
+.cs .live-think svg { flex: none; }
+.live-think__dot {
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
-  background: var(--c-surface);
-  color: var(--c-text);
-  box-shadow: var(--shadow-1);
-  transition: box-shadow var(--dur-fast) var(--ease-out);
+  background: var(--c-accent);
+  animation: live-pulse calc(1.4s * var(--cs-scale, 1)) ease-in-out infinite;
 }
-button.cs-avatar { cursor: pointer; }
-button.cs-avatar:hover { box-shadow: 0 0 0 4px color-mix(in srgb, var(--agent) 28%, transparent); }
-button.cs-avatar:focus-visible { outline: 3px solid var(--c-focus); outline-offset: 3px; }
-.cs-avatar .hs-glyph { width: 55%; height: 55%; }
+@keyframes live-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+@media (pointer: coarse) {
+  .cs .live-think::after { content: ""; position: absolute; inset: -10px -6px; }
+}
+/* A narrow card has no room for the word next to the kind: the icon stays, the word stays for a screen reader. */
+.idea-card__kind-row { container-type: inline-size; }
+@container (max-width: 230px) {
+  .live-think span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
 
-.cs-seat[data-status="writing"] .cs-avatar,
-.cs-seat[data-status="reading"] .cs-avatar { animation: cs-pulse calc(1400ms * var(--cs-scale, 1)) ease-in-out infinite; }
-.cs-seat[data-status="failed"] .cs-avatar { border-style: dashed; opacity: 0.6; }
-.cs-seat[data-winner="true"] .cs-avatar { box-shadow: 0 0 0 4px var(--c-accent); }
+.cs .score-badge {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--sp-1);
+  height: 22px;
+  padding: 0 var(--sp-2);
+  border-radius: var(--r-full);
+  background: var(--seat-soft, var(--c-surface-2));
+  color: var(--c-text);
+  font-size: var(--fs-sm);
+  line-height: 22px;
+  font-variant-numeric: tabular-nums;
+}
+.cs .score-badge small { color: var(--c-text-muted); font-size: var(--fs-xs); }
+.cs .idea-card__foot { min-height: 22px; }
 
-.cs-crown {
+/* The avatar of a live seat is its button (open this seat in the inspector). */
+.cs button.seat-unit__avatar {
+  min-width: var(--seat-avatar);
+  min-height: var(--seat-avatar);
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.cs button.seat-unit__avatar:hover { border-color: var(--seat-color); }
+.cs .seat-unit__avatar:focus-visible { outline: 3px solid var(--c-focus); outline-offset: 3px; }
+.seat-unit__number { color: var(--c-text-muted); font-size: var(--fs-sm); font-weight: 700; }
+.seat-unit__crown {
   position: absolute;
-  right: -6px;
   top: -10px;
+  right: -8px;
+  box-sizing: content-box;
   padding: 2px;
   border-radius: 50%;
   background: var(--c-accent);
   color: var(--c-on-accent);
-  box-sizing: content-box;
-  width: 14px;
-  height: 14px;
 }
+.cs-seat[data-winner="true"] .idea-card { border-color: var(--c-accent); }
 
-.cs-chip {
-  position: absolute;
-  left: 0;
-  translate: -50% 0;
-  width: 132px;
-  display: grid;
-  gap: 1px;
-  text-align: center;
-  line-height: 1.25;
-  pointer-events: none;
-}
-.cs-seat[data-chip="above"] .cs-chip { bottom: calc(var(--r) + 6px); }
-.cs-seat[data-chip="below"] .cs-chip { top: calc(var(--r) + 6px); }
-.cs-seat[data-align="outer-right"] .cs-chip { left: 0; translate: 0 0; text-align: left; }
-.cs-seat[data-align="outer-left"] .cs-chip { left: auto; right: 0; translate: 0 0; text-align: right; }
-.cs-chip-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--fs-sm);
-  font-weight: 600;
-}
-.cs-chip-state {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--fs-xs);
-  color: var(--c-text-muted);
-}
+/* ---- The composer's preview: a fixed scene height, one-line cards, and a skeleton of the same size ---- */
 
-/* ---- Idea cards ------------------------------------------------------------------------- */
+.cs[data-preview="true"] .cs-scene { min-height: 260px; }
+.cs[data-preview="true"][data-mode="stack"] .cs-scene { min-height: 0; }
+.cs-seat--skeleton { height: 88px; border-radius: var(--r-lg); background: var(--c-surface-2); }
+.cs[data-mode="stack"] .cs-seat--skeleton { height: calc(var(--seat-avatar) + var(--sp-1) + 52px); }
 
-.cs-card {
-  --cw: clamp(118px, calc(var(--cs-card-w, 0.195) * 100cqw), 187px);
-  position: absolute;
-  left: calc(var(--dx) * 1cqw);
-  top: calc(var(--dy) * 1cqw);
-  translate: -50% -50%;
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  align-content: start;
-  gap: 4px;
-  width: var(--cw);
-  height: calc(var(--cw) * 0.6);
-  padding: 8px 10px;
-  overflow: hidden;
-  border: 1px solid var(--c-border-strong);
-  border-left: 3px solid var(--agent);
-  border-radius: var(--r-md);
-  background: var(--c-surface);
-  box-shadow: var(--shadow-1);
-  font-size: 12px;
-  line-height: 1.35;
-  animation: cs-card-in calc(300ms * var(--cs-scale, 1)) var(--ease-out) both;
-  transition: opacity var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out);
+/* Reduced motion: no loops. Instant speed plays nothing. */
+.cs[data-reduced="true"] .live-lines i,
+.cs[data-reduced="true"] .live-think__dot,
+.cs[data-speed="instant"] .live-lines i,
+.cs[data-speed="instant"] .live-think__dot { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .live-lines i, .live-think__dot { animation: none; }
 }
-.cs[data-count="5"] .cs-card,
-.cs[data-count="6"] .cs-card {
-  --cw: clamp(100px, calc(var(--cs-card-w, 0.156) * 100cqw), 150px);
-  font-size: 11px;
-  padding: 6px 8px;
-}
-.cs-card[data-kind="revision"] { animation-name: cs-card-flip; animation-duration: calc(460ms * var(--cs-scale, 1)); }
-.cs-seat:hover .cs-card { box-shadow: var(--shadow-2); }
-.cs-card[data-state="idle"] { background: transparent; border-style: dashed; border-left-style: dashed; box-shadow: none; color: var(--c-text-subtle); }
-.cs-card[data-state="failed"] { border-left-style: dashed; border-color: var(--c-danger); }
-.cs-card[data-tone="win"] { border-color: var(--c-accent); background: color-mix(in srgb, var(--c-accent-soft) 70%, var(--c-surface)); }
-.cs-card[data-tone="dim"] { opacity: 0.62; }
-
-.cs-card-head { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-size: var(--fs-xs); color: var(--c-text-muted); white-space: nowrap; }
-.cs-card-kind { font-weight: 600; color: var(--c-text); }
-.cs-card-live { overflow: hidden; text-overflow: ellipsis; }
-.cs-card-text,
-.cs-card-empty {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  line-clamp: 3;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-}
-.cs[data-count="5"] .cs-card-text,
-.cs[data-count="6"] .cs-card-text { -webkit-line-clamp: 2; line-clamp: 2; }
-.cs-card-text[data-stale="true"] { opacity: 0.55; }
-.cs-card-lines { display: grid; gap: 6px; align-content: start; }
-.cs-card-lines i {
-  display: block;
-  height: 7px;
-  border-radius: 4px;
-  background: linear-gradient(90deg, var(--c-surface-3) 20%, var(--c-surface-2) 50%, var(--c-surface-3) 80%) 0 0 / 200% 100%;
-  animation: cs-shimmer calc(1200ms * var(--cs-scale, 1)) linear infinite;
-}
-.cs-card-lines i:nth-child(2) { width: 82%; }
-.cs-card-lines i:nth-child(3) { width: 58%; }
-.cs-card-tally { display: none; }
-.cs-card-score {
-  position: absolute;
-  right: 6px;
-  top: 4px;
-  padding: 0 7px;
-  border-radius: var(--r-full);
-  background: var(--c-accent-soft);
-  color: var(--c-accent-text);
-  font-weight: 700;
-  font-size: var(--fs-xs);
-  font-variant-numeric: tabular-nums;
-}
-.cs-card[data-state="reading"]::after {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 2px;
-  background: var(--agent);
-  opacity: 0.7;
-  animation: cs-scan calc(1600ms * var(--cs-scale, 1)) ease-in-out infinite alternate;
-}
-
-/* ---- Round banner ------------------------------------------------------------------------ */
-
-.cs-banner {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  translate: -50% -50%;
-  z-index: 4;
-  display: grid;
-  gap: 2px;
-  padding: 6px 18px;
-  border: 1px solid var(--c-accent);
-  border-radius: var(--r-lg);
-  background: var(--c-surface);
-  box-shadow: var(--shadow-2);
-  font-family: var(--font-body);
-  text-align: center;
-  text-wrap: balance;
-  pointer-events: none;
-  animation: cs-banner calc(1500ms * var(--cs-scale, 1)) var(--ease-out) both;
-}
-.cs-banner strong { font-size: var(--fs-h3); }
-.cs-banner span { font-family: var(--font-body); font-size: var(--fs-sm); color: var(--c-text-muted); }
-
-/* ---- Keyframes (transform and opacity only) --------------------------------------------- */
-
-@keyframes cs-seat-in { from { opacity: 0; transform: translateY(10px) scale(0.94); } to { opacity: 1; transform: none; } }
-@keyframes cs-card-in { from { opacity: 0; transform: translateY(6px) scale(0.97); } to { opacity: 1; transform: none; } }
-@keyframes cs-card-flip { from { opacity: 0; transform: perspective(600px) rotateY(-70deg); } to { opacity: 1; transform: none; } }
-@keyframes cs-pulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--agent) 45%, transparent); } 50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--agent) 0%, transparent); } }
-@keyframes cs-shimmer { to { background-position: -200% 0; } }
-@keyframes cs-scan { from { transform: translateY(0); } to { transform: translateY(calc(var(--cw) * 0.6 - 4px)); } }
-@keyframes cs-banner { 0% { opacity: 0; transform: scale(0.92); } 15%, 75% { opacity: 1; transform: none; } 100% { opacity: 0; } }
-@keyframes cs-fade { from { opacity: 0; } to { opacity: 1; } }
-/* Reduced motion: the banner fades in and out in place (150 ms each way); it never stays on the table. */
-@keyframes cs-banner-fade { 0% { opacity: 0; } 10%, 90% { opacity: 1; } 100% { opacity: 0; } }
-
-/* Reduced motion: a 150 ms fade in place, no loops. Instant speed plays nothing. */
-.cs[data-reduced="true"] .cs-seat,
-.cs[data-reduced="true"] .cs-card { animation: cs-fade 150ms both; animation-delay: 0s; }
-.cs[data-reduced="true"] .cs-banner { animation: cs-banner-fade 1500ms linear both; }
-.cs[data-reduced="true"] .cs-avatar,
-.cs[data-reduced="true"] .cs-card-lines i,
-.cs[data-reduced="true"] .cs-card::after { animation: none; }
-.cs[data-speed="instant"] .cs-seat,
-.cs[data-speed="instant"] .cs-card,
-.cs[data-speed="instant"] .cs-avatar,
-.cs[data-speed="instant"] .cs-card-lines i { animation: none; }
-.cs[data-speed="instant"] .cs-banner { display: none; }
-
-/* ---- List layout (narrow screens): one row per seat, a fixed height each ---------------- */
-
-.cs[data-layout="arc"] .cs-table { display: none; }
-.cs[data-layout="arc"] .cs-referee {
-  position: static;
-  translate: none;
-  width: fit-content;
-  max-width: 100%;
-  margin: 0 auto var(--sp-3);
-}
-.cs[data-layout="arc"] .cs-seats {
-  position: static;
-  display: grid;
-  gap: var(--sp-2);
-}
-.cs[data-layout="arc"] .cs-seat,
-.cs-seat--skeleton {
-  position: relative;
-  left: auto;
-  top: auto;
-  width: auto;
-  height: 132px;
-  display: grid;
-  grid-template-columns: 40px minmax(0, 1fr);
-  grid-template-rows: 40px 86px;
-  column-gap: var(--sp-3);
-  row-gap: 6px;
-  animation-name: cs-card-in;
-}
-.cs[data-layout="arc"] .cs-avatar { position: static; translate: none; width: 40px; }
-.cs[data-layout="arc"] .cs-chip {
-  position: static;
-  translate: none;
-  width: auto;
-  min-width: 0;
-  align-self: center;
-  text-align: left;
-}
-.cs[data-layout="arc"] .cs-card {
-  position: static;
-  translate: none;
-  grid-column: 1 / -1;
-  width: auto;
-  height: 86px;
-  --cw: 100%;
-  font-size: 12px;
-}
-.cs[data-layout="arc"] .cs-card-text { -webkit-line-clamp: 3; line-clamp: 3; }
-.cs[data-layout="arc"] .cs-card[data-state="reading"]::after { display: none; }
-.cs[data-layout="arc"] .cs-crown { right: -8px; top: -8px; }
-
-.cs-skeleton .cs-scene { background: var(--c-surface-2); border-radius: var(--r-lg); }
-.cs-skeleton[data-layout="arc"] .cs-scene { background: transparent; }
-.cs-seat--skeleton { display: block; border-radius: var(--r-md); background: var(--c-surface-2); animation: none; }
+html[data-motion="reduce"] .live-lines i,
+html[data-motion="reduce"] .live-think__dot { animation: none; }
 
 /* ---- Phase stepper ----------------------------------------------------------------------- */
 
@@ -409,6 +263,86 @@ button.cs-avatar:focus-visible { outline: 3px solid var(--c-focus); outline-offs
   .ps-step:not(:last-child)::after { margin-inline: 4px; flex-basis: 6px; min-width: 6px; }
 }
 
+/* A phone, live: "2/5 · Critique" and a dot per step on one line (§4.3). */
+.ps-strip { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); min-height: 32px; margin: 0 0 var(--sp-2); }
+.ps-strip__count { margin: 0; font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; }
+.ps--dots { flex: none; gap: 6px; margin: 0; overflow: visible; }
+.ps--dots .ps-step { flex: none; }
+.ps--dots .ps-step::after { display: none; }
+.ps--dots .ps-dot { width: 14px; height: 14px; border-width: 2px; }
+.ps--dots .ps-step[data-state="active"] .ps-dot::after { width: 6px; height: 6px; }
+.ps--dots .ps-dot svg { width: 9px; height: 9px; }
+
+/* ---- Run bar and status bar of a live session (§4.3) ------------------------------------------ */
+
+.runbar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: var(--runbar-h);
+  padding: var(--sp-1) var(--sp-3) var(--sp-1) var(--sp-4);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-lg);
+  background: var(--c-surface);
+}
+.runbar__q { display: flex; flex: 1 1 auto; align-items: center; gap: var(--sp-2); min-width: 0; }
+.runbar__q[data-open="true"] { align-items: flex-start; padding-block: var(--sp-2); }
+.runbar__mark { flex: none; color: var(--c-text-subtle); }
+.runbar__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--fs-question);
+  line-height: var(--lh-question);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.runbar__q[data-open="true"] .runbar__text { overflow: visible; overflow-wrap: anywhere; white-space: normal; }
+.runbar__chevron { transition: rotate var(--dur-base) var(--ease-out); }
+.runbar__q[data-open="true"] .runbar__chevron { rotate: 180deg; }
+.runbar__actions { display: flex; flex: none; align-items: center; gap: var(--sp-2); }
+.runbar__slot:empty { display: none; }
+
+.statusbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  min-height: var(--statusbar-h);
+  padding: 0 var(--sp-2) 0 var(--sp-4);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-lg);
+  background: var(--c-surface);
+  color: var(--c-text-muted);
+  font-size: var(--fs-sm);
+}
+.statusbar__text { min-width: 0; margin: 0; font-weight: 500; font-variant-numeric: tabular-nums; }
+.statusbar__skip { flex: none; }
+
+/* A phone: the run bar and the steps stick under the top bar with the tabs; the status bar is fixed to the bottom. */
+.rv-head { position: sticky; top: var(--bar-h); z-index: 9; padding-bottom: var(--sp-1); background: var(--c-bg); }
+.rv-head .rv-tabs { position: static; margin-bottom: var(--sp-1); }
+.rv-head .runbar { margin-bottom: var(--sp-2); }
+@media (max-width: 767px) {
+  .rv > .statusbar {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 10;
+    min-height: var(--statusbar-h);
+    padding: 0 var(--sp-3) env(safe-area-inset-bottom);
+    border-width: 1px 0 0;
+    border-radius: 0;
+    background: var(--c-bg);
+  }
+  .statusbar__skip .btn__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .statusbar__skip { min-width: 44px; }
+}
+/* A tablet: the status bar stays under the stage while the page scrolls. */
+@media (min-width: 768px) {
+  .rv-main > .statusbar { position: sticky; bottom: var(--sp-2); z-index: 5; box-shadow: var(--shadow-2); }
+}
+
 /* ---- Run footer -------------------------------------------------------------------------- */
 
 .rf {
@@ -425,55 +359,6 @@ button.cs-avatar:focus-visible { outline: 3px solid var(--c-focus); outline-offs
 .rf .rp-strip { margin: 0; font-weight: 500; color: var(--c-text-muted); }
 .rf-end { display: inline-flex; align-items: center; gap: var(--sp-3); }
 .rf-elapsed { font-variant-numeric: tabular-nums; }
-
-/* ---- Streaming (AGE-72): the card shows the end of the text as it grows, and a thought on request ---- */
-
-.cs-card-tail {
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  min-height: 0;
-  -webkit-line-clamp: unset;
-  line-clamp: unset;
-  -webkit-box-orient: unset;
-  mask-image: linear-gradient(to bottom, transparent 0, #000 0.7em);
-}
-.cs-card-thought { color: var(--c-text-muted); font-style: italic; }
-/* `.rv button` makes every replay button 44 px tall; the card is too small for that, so the chip is
-   24 px (WCAG 2.5.8 for a fine pointer) and a coarse pointer gets the 44 px target from ::after. */
-.cs .cs-card-think {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  min-height: 24px;
-  min-width: 24px;
-  margin: 0 0 0 auto;
-  padding: 0 6px;
-  border: 1px solid var(--c-border-strong);
-  border-radius: var(--r-full);
-  background: transparent;
-  color: var(--c-text-muted);
-  font: inherit;
-  font-size: var(--fs-xs);
-  line-height: 1.5;
-  cursor: pointer;
-}
-/* A narrow card has no room for the word next to the kind: the icons stay, the word stays for a screen reader. */
-.cs-card-head { container-type: inline-size; }
-.cs .cs-card-think svg { flex: none; }
-@container (max-width: 135px) {
-  .cs-card-think-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-}
-@media (pointer: coarse) {
-  .cs .cs-card-think::after { content: ""; position: absolute; inset: -8px -6px -14px; }
-}
-.cs-card-think:hover { color: var(--c-text); border-color: var(--agent); }
-.cs-card-think:focus-visible { outline: 3px solid var(--c-focus); outline-offset: 2px; }
-.cs-card-think[data-live="true"] { color: var(--c-accent-text); border-color: var(--c-accent); }
-.cs-card-think svg { transition: rotate var(--dur-base) var(--ease-out); }
-.cs-card-think[aria-expanded="true"] svg { rotate: 180deg; }
-.cs[data-reduced="true"] .cs-card-think svg { transition: none; }
 
 /* The failed-session banner (ui-ux-v2 §8.4): the actions drop under the text on a phone. */
 .result-failed .banner { flex-wrap: wrap; }

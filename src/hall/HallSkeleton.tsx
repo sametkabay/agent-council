@@ -1,30 +1,22 @@
-import { seatLayout } from "./geometry";
-import { useHallLayout } from "./useStage";
+import { useStageMode } from "@/stage/stageMode";
 
 /**
- * Stands where the stage will be while its chunk loads. It wears the stage's own classes and
- * proportions (the reserved scene box in the wide layout, one fixed-height row per seat in the
- * list layout), so the screen does not move when the real stage arrives.
+ * Stands where the composer's stage preview will be while its chunk loads. It wears the stage's own
+ * classes and proportions (the reserved scene box on the ring and the grid, one fixed-height row
+ * per seat on a phone), so the screen does not move when the real stage arrives.
  */
 export function HallSkeleton({ count }: { count: number }) {
-  const layout = useHallLayout();
-  const geo = seatLayout(count, layout);
+  const mode = useStageMode();
   return (
-    <section className="cs cs-skeleton" data-layout={layout} aria-hidden="true">
-      {layout === "wide" ? (
-        <div className="cs-scene" style={{ aspectRatio: `${geo.width} / ${geo.height}` }} />
-      ) : (
-        <div className="cs-scene">
-          <div className="cs-referee" style={{ visibility: "hidden" }}>
-            &nbsp;
-          </div>
-          <ul className="cs-seats">
-            {Array.from({ length: count }, (_, seat) => (
-              <li key={seat} className="cs-seat--skeleton" />
-            ))}
-          </ul>
-        </div>
-      )}
+    <section className="cs cs-skeleton" data-mode={mode} data-count={count} data-preview="true" aria-hidden="true">
+      <div className="cs-scene">
+        {mode === "ring" ? null : <div className="cs-lead cs-lead--skeleton" />}
+        <ul className="stage-ring" data-seats={count} data-layout={mode}>
+          {Array.from({ length: count }, (_, seat) => (
+            <li key={seat} className="cs-seat cs-seat--skeleton" />
+          ))}
+        </ul>
+      </div>
     </section>
   );
 }

@@ -61,8 +61,8 @@ test.describe("AGE-71 · per-seat timing and status", () => {
     await expect(stageSeat(0)).toHaveAttribute("data-status", "done", { timeout: 20_000 });
     await expect(stageSeat(1)).toHaveAttribute("data-status", "done");
     await expect(stageSeat(2)).toHaveAttribute("data-status", "writing");
-    await expect(stageSeat(0).locator(".cs-card-text")).toContainText("Answer");
-    await expect(stageSeat(2).locator(".cs-card-text")).toHaveCount(0);
+    await expect(stageSeat(0).locator(".live-text")).toContainText("Answer");
+    await expect(stageSeat(2).locator(".live-text")).toHaveCount(0);
     // And it gets there too.
     await expect(stageSeat(2)).toHaveAttribute("data-status", "done", { timeout: 20_000 });
 

@@ -78,7 +78,7 @@ describe("usePrefs", () => {
     expect(root.dataset.motion).toBe("reduce");
     first.unmount();
     const second = renderHook(() => usePrefs());
-    expect(second.result.current.prefs).toEqual({ locale: "tr", theme: "system", motion: "reduce", shortcuts: false });
+    expect(second.result.current.prefs).toEqual({ locale: "tr", theme: "system", motion: "reduce", shortcuts: false, inspectorOpen: false });
   });
 });
 

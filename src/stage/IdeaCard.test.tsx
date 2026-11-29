@@ -67,6 +67,26 @@ describe("IdeaCard", () => {
     expect(body().scrollTop).toBe(400);
     expect(screen.queryByRole("button", { name: "Jump to end" })).toBeNull();
   });
+
+  it("a detach does not outlive the stream: the next stream follows from the start", () => {
+    const card = (follow: boolean, text: string) => (
+      <IdeaCard seat={0} lines={4} follow={follow} scrollable jumpLabel="Jump to end">
+        {text}
+      </IdeaCard>
+    );
+    const { rerender } = render(card(true, "a"));
+    sized(body(), 400, 100);
+    rerender(card(true, "ab"));
+    body().scrollTop = 50;
+    fireEvent.scroll(body());
+    rerender(card(true, "abc"));
+    expect(screen.getByRole("button", { name: "Jump to end" })).not.toBeNull();
+    // The text is done, then a revision streams in.
+    rerender(card(false, "abc"));
+    rerender(card(true, "abcd"));
+    expect(screen.queryByRole("button", { name: "Jump to end" })).toBeNull();
+    expect(body().scrollTop).toBe(400);
+  });
 });
 
 describe("SeatUnit", () => {

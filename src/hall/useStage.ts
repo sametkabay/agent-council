@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { CouncilEvent } from "@/core/types";
-import { ARC_BELOW_PX, type HallLayout } from "./geometry";
 import { initialStage, type StageState } from "./stage";
 import { createStageDriver, type StageView } from "./stageDriver";
 import { isReducedMotion, useReducedMotion } from "@/ui/reducedMotion";
@@ -91,19 +90,4 @@ export function useStage(count: number, rounds?: number): UseStage {
     setMotionOffState(off);
   }, [motion]);
   return { view, reduced, push, skip, reset, flush, restore, busy, setFloor, setPace, setMotionOff, settled };
-}
-
-/** The wide table from 640 px up, the half-arc below (design note §1). */
-export function useHallLayout(): HallLayout {
-  const query = `(max-width: ${ARC_BELOW_PX - 1}px)`;
-  const [arc, setArc] = useState(() => globalThis.matchMedia?.(query).matches ?? false);
-  useEffect(() => {
-    const media = globalThis.matchMedia?.(query);
-    if (!media) return;
-    const update = () => setArc(media.matches);
-    update();
-    media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
-  }, [query]);
-  return arc ? "arc" : "wide";
 }
