@@ -92,4 +92,89 @@ describe("buildResultView", () => {
       expect(buildResultView([]).failedSeat).toBeNull();
     });
   });
+
+  describe("why the winner won (B9)", () => {
+    /** A log with a final ranking and nothing else the view needs. */
+    const ranked = (rows: Array<{ seat: number; median: number; borda: number }>): CouncilEvent[] => {
+      const base = { v: 1, sid: "S", ts: 1, t: 1, cls: "core", lvl: "info", round: null, phase: null, seat: null, call: null, att: null, parent: null } as const;
+      return [
+        { ...base, seq: 0, type: "session.created", data: { question: "Q?", seed: 1, config: { agentCount: rows.length, rounds: 2 } } },
+        { ...base, seq: 1, type: "ranking.final", data: { ranking: rows.map((row) => ({ ...row, votes: 2 })), winnerSeat: rows[0]!.seat } },
+        { ...base, seq: 2, type: "session.completed", data: {} },
+      ] as unknown as CouncilEvent[];
+    };
+
+    it("a score ahead of the rest is simply the highest", () => {
+      expect(buildResultView(ranked([{ seat: 2, median: 8.7, borda: 2 }, { seat: 0, median: 8, borda: 1 }, { seat: 1, median: 7, borda: 0 }])).why).toEqual({ kind: "top", median: 8.7 });
+    });
+
+    it("a tied score that the judges' ranking separates says the ranking did it, and against whom", () => {
+      expect(buildResultView(ranked([{ seat: 2, median: 8.5, borda: 2 }, { seat: 1, median: 8.5, borda: 1 }, { seat: 0, median: 7.5, borda: 0 }])).why).toEqual({ kind: "ranked", median: 8.5, rank: 2 });
+    });
+
+    it("a tie in both is told as a tie", () => {
+      expect(buildResultView(ranked([{ seat: 0, median: 8, borda: 1 }, { seat: 1, median: 8, borda: 1 }])).why).toEqual({ kind: "tie", median: 8 });
+    });
+  });
+
+  describe("a session that did not finish", () => {
+    const council = { question: "Pick one.", agentCount: 3, rounds: 2, seed: 3, hakemProfileId: null };
+    const broken = (message: string): ModelClient => ({
+      async complete(request) {
+        if (request.seat === 1 && request.phase === "answer") throw new Error(message);
+        return createMockModel(3).complete(request);
+      },
+    });
+
+    it("names the call, the reason, the seats that finished and the answers they gave", async () => {
+      const error = await runCouncil(council, broken("HTTP 400: The model does not exist")).catch((failure: unknown) => failure as { events: never[] });
+      const view = buildResultView(error.events);
+      expect(view.failedCall).toMatchObject({ seat: 1, phase: "answer", round: 1 });
+      expect(view.failedCall?.call).toBe("answer.1.1");
+      expect(view.reason).toEqual({ kind: "model_not_found", status: 400 });
+      expect(view.seats).toEqual([
+        { seat: 0, state: "done" },
+        { seat: 1, state: "failed" },
+        { seat: 2, state: "done" },
+      ]);
+      expect(view.completed.map((item) => item.seat)).toEqual([0, 2]);
+      expect(view.progress).toEqual({ done: 2, total: 3 });
+      expect(view.winner).toBeNull();
+    });
+
+    it("tells a stop from a failure: nobody to blame, no reason", async () => {
+      const error = await runCouncil(council, broken("Cancelled")).catch((failure: unknown) => failure as { events: never[] });
+      const view = buildResultView(error.events);
+      expect(view.stopped).toBe(true);
+      expect(view.failedCall).toBeNull();
+      expect(view.reason).toBeNull();
+    });
+
+    it("a finished session has no failure and no unfinished seats", async () => {
+      const result = await runCouncil({ ...council, hakemProfileId: null }, createMockModel(3));
+      const view = buildResultView(result.events);
+      expect(view.reason).toBeNull();
+      expect(view.failedCall).toBeNull();
+      expect(view.seats).toEqual([]);
+      expect(view.completed).toEqual([]);
+      expect(view.agents).toBe(3);
+      expect(view.rounds).toBe(2);
+      expect(view.ranked.map((answer) => answer.rank)).toEqual([1, 2, 3]);
+    });
+  });
+
+  describe("what changed", () => {
+    it("counts the words the winner's revision added and removed, and its accepted notes; none when it never revised", async () => {
+      const result = await runCouncil({ question: "Q?", seed: 4, agentCount: 3, rounds: 2, hakemProfileId: null }, createMockModel(4));
+      const view = buildResultView(result.events);
+      // Seed 4 of the mock model: the winner adds three words, drops none, and takes in four notes without accepting any.
+      expect(view.changes).toMatchObject({ added: 3, removed: 0, accepted: 0 });
+      expect(view.changes?.notes).toHaveLength(4);
+      expect(view.changes?.draft).not.toBe(view.changes?.revised);
+    });
+
+    it("is null without a winner", () => {
+      expect(buildResultView([]).changes).toBeNull();
+    });
+  });
 });

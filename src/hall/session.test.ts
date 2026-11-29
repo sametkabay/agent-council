@@ -53,7 +53,7 @@ describe("a council over fake providers", () => {
     expect(view.winner?.text).toBe(LONG.trim());
     expect(view.others).toHaveLength(2);
     expect(view.others.map((answer) => answer.rank)).toEqual([2, 3]);
-    expect(view.why?.tr).toContain("medyan");
+    expect(view.why).toMatchObject({ kind: "ranked", rank: 2 });
     expect(view.winner?.long).toBe(true);
   });
 
