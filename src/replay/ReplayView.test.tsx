@@ -183,7 +183,10 @@ describe("ReplayView", () => {
     expect(position()).toBe(`Step 0 / ${total}`);
     key(shell(), { key: "End" });
     expect(position()).toBe(`Step ${total} / ${total}`);
-    expect(screen.getByRole("list", { name: "Standing" })).toBeTruthy();
+    // The standing names a seat as its card does ("Amber"), not "Seat 1" and not by the model.
+    const standing = screen.getByRole("list", { name: "Standing" });
+    expect(standing.textContent).toMatch(/Amber|Birch|Cedar/);
+    expect(standing.textContent).not.toMatch(/Seat \d/);
     fireEvent.click(screen.getByRole("tab", { name: /Log/ }));
     const current = document.querySelector("[aria-current='step']");
     expect(current?.getAttribute("data-now")).toBe("true");

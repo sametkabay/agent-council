@@ -1,0 +1,293 @@
+/*
+ * The result and failure screens (ui-ux-v3 §4.5, §4.6; WP6). The result is the table's last scene:
+ * the aurora of the home screen keeps going behind it, the seats line up on a podium, the winner's
+ * card takes its own colour, and a session that did not finish says what happened and what to do.
+ * Entrances move with `transform` and `opacity` only (no layout shift); reduced motion fades for
+ * `--dur-fast` and nothing else. Colour is never the only cue: a glyph, a crown, a `!` or a word
+ * always sits beside it.
+ */
+
+.result { position: relative; isolation: isolate; max-width: 56rem; }
+
+/* ---- The aurora behind the result: the home screen's light, held still or drifting slowly ------ */
+
+.result-aurora {
+  position: fixed;
+  inset: var(--bar-h) 0 0;
+  z-index: -1;
+  background:
+    radial-gradient(38% 46% at 18% 28%, color-mix(in srgb, var(--c-agent-1) 15%, transparent), transparent 72%),
+    radial-gradient(34% 44% at 82% 24%, color-mix(in srgb, var(--c-agent-2) 13%, transparent), transparent 72%),
+    radial-gradient(40% 44% at 76% 78%, color-mix(in srgb, var(--c-agent-3) 13%, transparent), transparent 72%),
+    radial-gradient(34% 40% at 24% 76%, color-mix(in srgb, var(--c-agent-4) 10%, transparent), transparent 72%);
+  pointer-events: none;
+  animation: result-fade var(--dur-stage) var(--ease-out) both;
+}
+
+@keyframes result-fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* ---- Head: the question, then what the session was ----------------------------------------- */
+
+.result-head { display: grid; gap: var(--sp-1); }
+.result-eyebrow { margin: 0; color: var(--c-text-muted); font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.result-question { margin: 0; font-size: var(--fs-h1); line-height: var(--lh-h1); font-weight: 600; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.result-metaline { margin: 0; color: var(--c-text-muted); font-size: var(--fs-sm); line-height: var(--lh-sm); }
+
+/* ---- Podium: the seats in ranking order ------------------------------------------------------ */
+
+.podium {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--sp-3) var(--sp-4);
+  margin: 0;
+  padding: var(--sp-4);
+  list-style: none;
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-lg);
+  background: var(--glass-bg);
+}
+
+.podium__seat { min-width: 0; animation: result-rise var(--dur-stage) var(--ease-out) both; }
+.podium__seat:nth-child(2) { animation-delay: 70ms; }
+.podium__seat:nth-child(3) { animation-delay: 140ms; }
+.podium__seat:nth-child(n + 4) { animation-delay: 210ms; }
+
+@keyframes result-rise {
+  from { opacity: 0; transform: translateY(var(--shift, 12px)); }
+  to { opacity: 1; transform: none; }
+}
+
+.podium__go {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-width: 0;
+  max-width: 100%;
+  min-height: 56px;
+  padding: var(--sp-2) var(--sp-3) var(--sp-2) var(--sp-2);
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+
+button.podium__go { cursor: pointer; }
+button.podium__go:hover:not(:disabled) { background: var(--seat-soft); }
+button.podium__go:focus-visible { outline: none; box-shadow: var(--ring); }
+.podium__go--static { cursor: default; }
+
+.podium__avatar {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 2px solid var(--seat-line);
+  border-radius: 50%;
+  background: var(--c-surface);
+  box-shadow: var(--shadow-1);
+}
+
+/* The winner: the large avatar, the crown, the shadow in its own colour (B11). */
+.podium__seat[data-winner="true"] .podium__avatar {
+  width: 64px;
+  height: 64px;
+  border-color: var(--seat-color);
+  box-shadow: var(--shadow-winner);
+}
+
+.podium__crown {
+  position: absolute;
+  top: -14px;
+  left: 50%;
+  translate: -50% 0;
+  color: var(--c-warning);
+  fill: color-mix(in srgb, var(--c-warning) 30%, var(--c-surface));
+}
+
+.podium__avatar[data-failed="true"] { border-color: var(--c-danger); }
+
+.podium__alert {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--c-surface);
+  border-radius: 50%;
+  background: var(--c-danger);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.podium__text { display: grid; min-width: 0; line-height: var(--lh-sm); }
+.podium__name { overflow: hidden; font-size: var(--fs-body); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.podium__model { overflow: hidden; color: var(--c-text-muted); font-size: var(--fs-xs); line-height: var(--lh-xs); white-space: nowrap; }
+.podium__meta { color: var(--c-text); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; font-weight: 600; }
+.podium__meta[data-state="failed"] { color: var(--c-danger); }
+.podium__meta[data-state="open"] { color: var(--c-text-muted); font-weight: 500; }
+
+/* ---- The winner's card: its own colour round it ----------------------------------------------- */
+
+.result-winner {
+  border-color: var(--seat-line);
+  background: linear-gradient(var(--seat-soft), var(--seat-soft)), var(--c-surface);
+  box-shadow: var(--shadow-winner);
+  animation: result-expand var(--dur-stage) var(--ease-out) 160ms both;
+  transform-origin: 50% 0;
+}
+
+@keyframes result-expand {
+  from { opacity: 0; transform: scale(var(--scale-from, 0.985)); }
+  to { opacity: 1; transform: none; }
+}
+
+.result-winner:focus-visible { outline: none; box-shadow: var(--shadow-winner), var(--ring); }
+
+.result-winner__title {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: 0 0 var(--sp-2);
+  font-size: var(--fs-h3);
+  line-height: var(--lh-h3);
+}
+
+.result-winner__title svg { color: var(--c-warning); }
+
+.result-winner .markdown { font-size: var(--fs-body-lg); line-height: var(--lh-body-lg); max-width: 720px; }
+.result-winner .why { margin: var(--sp-2) 0; }
+.result-winner .why button { vertical-align: middle; }
+.result-hint { margin: 0; max-width: 320px; font-size: var(--fs-sm); line-height: var(--lh-sm); }
+
+/* A seat as the cards say it: glyph, own name, then the model. */
+.result-who { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-weight: 600; color: var(--c-text); }
+.result-who__glyph { display: inline-grid; flex: none; place-items: center; width: 26px; height: 26px; border: 2px solid var(--agent); border-radius: 50%; background: var(--c-surface); }
+.result-who__name { flex: none; }
+.result-who__model { min-width: 0; overflow: hidden; color: var(--c-text-muted); font-size: var(--fs-sm); font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---- What changed: closed, with its summary line always showing (B8) --------------------------- */
+
+.result-changes { margin: var(--sp-3) 0 0; border-top: 1px solid var(--c-border); padding-top: var(--sp-3); }
+.result-changes > summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); min-height: 32px; }
+.result-changes__title { font-weight: 600; }
+.result-changes__sum { color: var(--c-text-muted); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.result-changes .ins-diff { margin-top: var(--sp-3); }
+.result-changes__notes { margin: var(--sp-3) 0 var(--sp-1); font-size: var(--fs-sm); font-weight: 600; }
+.result-notes { display: grid; gap: var(--sp-2); margin: 0; padding: 0; list-style: none; font-size: var(--fs-sm); line-height: var(--lh-sm); }
+.result-notes__verdict { color: var(--c-text-muted); }
+
+/* ---- Answers that open: a button with a chevron and "Read" (B10) ------------------------------- */
+
+.answer-row { border-top: 1px solid var(--c-border); }
+.answer-row:first-of-type { border-top: 0; }
+
+.answer-row__head {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+  grid-template-areas: "chevron place who meta read";
+  align-items: center;
+  gap: var(--sp-1) var(--sp-3);
+  width: 100%;
+  min-height: 48px;
+  padding: var(--sp-2) var(--sp-2);
+  border: 0;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+
+/* No place number (finished answers of a failed or stopped session): no empty column. */
+.answer-row__head--bare {
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-areas: "chevron who meta read";
+}
+
+.answer-row__head:hover:not(:disabled) { background: var(--seat-soft); }
+.answer-row__head:focus-visible { outline: none; box-shadow: var(--ring); }
+.answer-row__chevron { grid-area: chevron; color: var(--c-text-muted); transition: transform var(--dur-fast) var(--ease-out); }
+.answer-row[data-open="true"] .answer-row__chevron { transform: rotate(90deg); }
+.answer-row__place { grid-area: place; color: var(--c-text-muted); font-variant-numeric: tabular-nums; font-weight: 600; }
+.answer-row__head .result-who { grid-area: who; }
+.answer-row__meta { grid-area: meta; color: var(--c-text); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+.answer-row__read { grid-area: read; color: var(--c-accent-text); font-size: var(--fs-sm); font-weight: 600; }
+.answer-row__body { padding: var(--sp-1) var(--sp-3) var(--sp-3) calc(18px + var(--sp-2) + var(--sp-3)); }
+.answer-row__body[hidden] { display: none; }
+
+/* A phone: the first line is place, glyph and model; the score and "Read" drop to a second line. */
+@media (max-width: 639px) {
+  .answer-row__head {
+    grid-template-columns: auto auto minmax(0, 1fr);
+    grid-template-areas:
+      "chevron place who"
+      ". meta read";
+  }
+  .answer-row__head--bare {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "chevron who who"
+      ". meta read";
+  }
+  .answer-row__meta { justify-self: start; }
+  .answer-row__read { justify-self: end; }
+  .answer-row__body { padding-left: var(--sp-3); }
+  /* Three to a row, each seat stacked: avatar over name, so six seats take two short rows. */
+  .podium { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); align-items: start; gap: var(--sp-2); padding: var(--sp-3); }
+  .podium__go { flex-direction: column; width: 100%; gap: var(--sp-1); padding: var(--sp-3) var(--sp-1) var(--sp-2); text-align: center; }
+  .podium__text { justify-items: center; width: 100%; }
+  .podium__seat[data-winner="true"] .podium__avatar { width: 56px; height: 56px; }
+  .result-question { font-size: var(--fs-h2); line-height: var(--lh-h2); }
+}
+
+/* ---- The failure banner: what happened, what to do ---------------------------------------------- */
+
+.result-failed .banner { flex-wrap: wrap; }
+.result-failed .banner__body { flex: 1 1 14rem; }
+.result-failed__line { margin: var(--sp-1) 0 0; font-size: var(--fs-body); line-height: var(--lh-body); overflow-wrap: anywhere; }
+.result-failed__where { margin: 0; color: var(--c-text-muted); font-size: var(--fs-sm); }
+
+/* "Technical detail": closed by default; the redacted text in a mono box that scrolls, and Copy. */
+.result-tech { margin-top: var(--sp-2); font-size: var(--fs-sm); }
+.result-tech > summary { width: fit-content; cursor: pointer; color: var(--c-text-muted); font-weight: 600; }
+.result-tech > summary:focus-visible { outline: none; border-radius: var(--r-sm); box-shadow: var(--ring); }
+.result-tech[open] > summary { color: var(--c-text); }
+.result-tech__box {
+  max-height: 11rem;
+  margin: var(--sp-2) 0;
+  padding: var(--sp-2) var(--sp-3);
+  overflow: auto;
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-md);
+  background: var(--c-surface);
+  color: var(--c-text);
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.result-tech__box:focus-visible { outline: none; box-shadow: var(--ring); }
+.result-tech__actions { display: flex; align-items: center; gap: var(--sp-2); }
+.result-tech__note { color: var(--c-text-muted); font-size: var(--fs-xs); }
+.result-failed__actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-3); }
+
+/* ---- Motion: reduced motion fades and nothing more --------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .result-aurora { animation: none; }
+  .podium__seat, .result-winner { animation-name: result-fade; animation-delay: 0ms; }
+  .answer-row__chevron { transition: none; }
+}
+
+html[data-motion="reduce"] .result-aurora { animation: none; }
+html[data-motion="reduce"] .podium__seat,
+html[data-motion="reduce"] .result-winner { animation-name: result-fade; animation-delay: 0ms; }
+html[data-motion="reduce"] .answer-row__chevron { transition: none; }

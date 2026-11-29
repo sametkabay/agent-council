@@ -58,7 +58,8 @@ describe("keyless demo", () => {
   it("is deterministic for a seed", async () => {
     const run = (seed: number) =>
       runDemo({ agentCount: 3, rounds: 2, locale: "en", seed, sleep: instant }).then((record) =>
-        record.events.map((event) => [event.type, event.seat, event.data]),
+        // latencyMs is the wall clock of the call (AGE-71), so it is the one field a seed does not fix.
+        record.events.map((event) => [event.type, event.seat, { ...event.data, latencyMs: undefined }]),
       );
     expect(await run(5)).toEqual(await run(5));
     expect(await run(5)).not.toEqual(await run(6));

@@ -260,7 +260,8 @@
   .rv-bar .rp-play { inline-size: 44px; }
 }
 .rv-tabs { display: flex; gap: 0.25rem; margin-bottom: var(--sp-2); }
-.rv-tabs button { flex: 1 1 0; min-height: 44px; border-radius: var(--r-sm) var(--r-sm) 0 0; border-width: 0 0 3px; border-style: solid; border-color: transparent; background: transparent; color: var(--c-text); font: inherit; cursor: pointer; }
+/* One line each, whatever the language: the Log tab carries its count and error pills and takes the room it needs (AGE-176). */
+.rv-tabs button { flex: 1 1 auto; min-width: 0; padding-inline: var(--sp-2); white-space: nowrap; min-height: 44px; border-radius: var(--r-sm) var(--r-sm) 0 0; border-width: 0 0 3px; border-style: solid; border-color: transparent; background: transparent; color: var(--c-text); font: inherit; cursor: pointer; }
 .rv-tabs button[aria-selected="true"] { font-weight: 800; border-color: var(--c-accent); }
 @media (max-width: 767px) { .rv-tabs { position: sticky; top: var(--bar-h); z-index: 9; background: var(--c-bg); } }
 
