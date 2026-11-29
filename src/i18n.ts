@@ -5,6 +5,7 @@ import { inspectorEn, inspectorTr } from "./i18nInspector";
 import { modelsEn, modelsTr } from "./i18nModels";
 import { shellEn, shellTr } from "./i18nShell";
 import { readerEn, readerTr } from "./i18nReader";
+import { resultEn, resultTr } from "./i18nResult";
 import { stageEn, stageTr } from "./i18nStage";
 
 export type Locale = "en" | "tr";
@@ -121,6 +122,7 @@ const en = {
   ...inspectorEn,
   ...stageEn,
   ...readerEn,
+  ...resultEn,
   ...shellEn,
   ...homeEn,
   ...modelsEn,
@@ -243,6 +245,7 @@ const tr: Messages = {
   ...inspectorTr,
   ...stageTr,
   ...readerTr,
+  ...resultTr,
   ...shellTr,
   ...homeTr,
   ...modelsTr,

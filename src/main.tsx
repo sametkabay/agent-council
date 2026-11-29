@@ -8,6 +8,7 @@ import "@/styles/ui.css";
 import "@/styles/models.css";
 import "@/styles/composer.css";
 import "@/styles/hall.css";
+import "@/styles/result.css";
 import "@/styles/stage.css";
 import "@/styles/ambient.css";
 import "@/styles/inspector.css";

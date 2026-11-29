@@ -55,7 +55,7 @@ describe("a stopped session with scores", () => {
     render(<ResultScreen locale="en" view={buildResultView(record.events)} record={record} onSummarize={async () => ({ ok: false, reason: "x" })} onNew={() => undefined} />);
     expect(screen.getByText("What was finished is saved in History. Scores so far are kept.")).toBeTruthy();
     expect(screen.queryByText(/Nothing was scored/)).toBeNull();
-    const items = [...screen.getByRole("region", { name: "Finished answers (2/3)" }).querySelectorAll<HTMLElement>("details")];
+    const items = [...screen.getByRole("region", { name: "Finished answers (2/3)" }).querySelectorAll<HTMLElement>(".answer-row")];
     expect(items[0]!.textContent).toContain("score 8");
     expect(items[0]!.textContent).not.toContain("not scored");
     expect(items[1]!.textContent).toContain("not scored");
@@ -76,9 +76,11 @@ describe("a stopped session on the result screen", () => {
   it("lists the answers that finished, each readable in full, and says they were not scored", async () => {
     await renderStopped();
     const list = screen.getByRole("region", { name: "Finished answers (2/3)" });
-    const items = [...list.querySelectorAll<HTMLElement>("details")];
+    const items = [...list.querySelectorAll<HTMLElement>(".answer-row")];
     expect(items).toHaveLength(2);
     expect(items[0]!.textContent).toContain("not scored");
+    // The row opens with its own button, and its reader button is there once it is open.
+    fireEvent.click(within(items[0]!).getByRole("button", { expanded: false }));
     fireEvent.click(within(items[0]!).getByRole("button", { name: /Open in reader|Read more/ }));
     expect(screen.getByTestId("seat-reader")).toBeTruthy();
     expect(screen.getByTestId("seat-reader").getAttribute("data-seat")).toBe("0");

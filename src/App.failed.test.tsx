@@ -74,9 +74,9 @@ async function openFailed(question: string) {
 }
 
 describe("failed session in the app", () => {
-  it("Test model opens Settings → Models on the row of the model that failed, and tests nothing", async () => {
+  it("Fix the model opens Settings → Models on the row of the model that failed, and tests nothing", async () => {
     const alert = await openFailed("Whose quota ran out");
-    fireEvent.click(within(alert).getByRole("button", { name: "Test model" }));
+    fireEvent.click(within(alert).getByRole("button", { name: "Fix the model" }));
     await waitFor(() => expect(settings().open).toBe(true));
     expect(location.hash).toBe("#settings/models");
     const row = await waitFor(() => {
@@ -92,16 +92,16 @@ describe("failed session in the app", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it("Details opens the inspector for that session", async () => {
+  it("Open the call opens the inspector for that session", async () => {
     const alert = await openFailed("Whose quota ran out");
-    fireEvent.click(within(alert).getByRole("button", { name: "Details" }));
+    fireEvent.click(within(alert).getByRole("button", { name: "Open the call" }));
     await waitFor(() => expect(screenName()).toBe("replay"));
     expect(await screen.findByRole("button", { name: "Inspector" })).toBeTruthy();
   });
 
-  it("a session whose failing model is no longer in the library has Details only", async () => {
+  it("a session whose failing model is no longer in the library has Open the call only", async () => {
     const alert = await openFailed("Which model was retired");
-    expect(within(alert).getByRole("button", { name: "Details" })).toBeTruthy();
-    expect(within(alert).queryByRole("button", { name: "Test model" })).toBeNull();
+    expect(within(alert).getByRole("button", { name: "Open the call" })).toBeTruthy();
+    expect(within(alert).queryByRole("button", { name: "Fix the model" })).toBeNull();
   });
 });
