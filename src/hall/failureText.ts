@@ -23,7 +23,9 @@ export function technicalText(view: ResultView, secrets: readonly string[]): str
     if (call.message) lines.push(`message: ${call.message}`);
   }
   const session = view.failure;
-  if (session && session.message && session.message !== call?.message) lines.push(`session ${session.code}: ${session.message}`);
+  // The session line usually repeats the call's own message; it is shown when it says something more.
+  const repeats = session !== null && call !== null && call.message !== "" && session.message.includes(call.message);
+  if (session && session.message && !repeats) lines.push(`session ${session.code}: ${session.message}`);
   const text = redactText(lines.join("\n"), secrets);
   return text.length <= TECHNICAL_LIMIT ? text : `${text.slice(0, TECHNICAL_LIMIT - CUT_MARK.length)}${CUT_MARK}`;
 }

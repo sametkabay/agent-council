@@ -69,6 +69,8 @@ describe("Technical detail of a failed session", () => {
     expect(box.textContent).toContain("seat: 2");
     expect(box.textContent).toContain("phase: answer · round 1");
     expect(box.textContent).toContain("The model `evren/gone` does not exist");
+    // The session line repeated the call's message: it is not printed twice.
+    expect(box.textContent?.match(/does not exist/g)).toHaveLength(1);
   });
 
   it("shows [REDACTED] on screen and copies [REDACTED] when a 400 body reflects the key", async () => {
