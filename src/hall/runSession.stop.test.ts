@@ -1,6 +1,6 @@
 import "fake-indexeddb/auto";
 import { describe, expect, it } from "vitest";
-import { createCouncilServer, openAiEvent, type FakeReply } from "@/testing/fakeFetch";
+import { createCouncilServer, openAiEvent, openAiUser, type FakeReply } from "@/testing/fakeFetch";
 import { memoryStorage } from "@/testing/memoryStorage";
 import { testConfig, type ModelSpec } from "@/testing/testConfig";
 import { KeyVault } from "@/vault/keyVault";
@@ -47,6 +47,10 @@ describe("stopping a session", () => {
       },
     });
     expect(record.status).toBe("failed");
+    // The open SSE request itself is cut: its fetch signal is aborted, so the browser closes the stream.
+    const open = server.calls.filter((call) => openAiUser(call).includes("Write your own answer"));
+    expect(open).toHaveLength(3);
+    expect(open[2]?.signal?.aborted).toBe(true);
     expect(wasStopped(record.events)).toBe(true);
     expect(answerProgress(record.events)).toEqual({ done: 2, total: 3 });
     const view = buildResultView(record.events);
