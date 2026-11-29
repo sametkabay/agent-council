@@ -160,6 +160,24 @@ describe("streaming through the engine", () => {
   });
 });
 
+describe("a stop does not retry the calls it cuts short", () => {
+  it("records each cut call once: no call.retry, no second attempt", async () => {
+    const controller = new AbortController();
+    const model: ModelClient = {
+      async complete() {
+        controller.abort();
+        throw new Error("Cancelled");
+      },
+    };
+    const error = await runCouncil(config, model, { ...det(), signal: controller.signal, maxRetries: 1 }).catch((caught) => caught);
+    const events = error.events as CouncilEvent[];
+    expect(ofType(events, "call.failed").length).toBeGreaterThan(0);
+    expect(ofType(events, "call.retry")).toHaveLength(0);
+    expect(events.filter((event) => event.type === "call.started" && event.att === 2)).toHaveLength(0);
+    expect(error.message).toMatch(/failed: Cancelled$/);
+  });
+});
+
 describe("mock model streaming", () => {
   it("stops between pieces when the signal aborts", async () => {
     const controller = new AbortController();

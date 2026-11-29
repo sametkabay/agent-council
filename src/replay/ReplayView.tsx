@@ -6,7 +6,7 @@ import { GlyphIcon } from "@/hall/glyphs";
 import { numberFormat } from "@/hall/hallText";
 import { PhaseStepper } from "@/hall/PhaseStepper";
 import { liveStatusText } from "@/hall/liveStatus";
-import { answerProgress } from "@/hall/stopped";
+import { answerProgress, hasScores } from "@/hall/stopped";
 import { stageStopped } from "@/stage/liveView";
 import { RunFooter } from "@/hall/RunFooter";
 import { useElapsed } from "@/hall/useElapsed";
@@ -227,6 +227,8 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
         return;
       }
     }
+    // Keys pressed inside a dialog (the seat reader's arrows, Space in its text) are the dialog's own: the replay keeps its place.
+    if (event.target instanceof Element && event.target.closest("dialog, [role=dialog]")) return;
     // A live session has no replay controls: the arrows, Space and Home/End do nothing there.
     if (live) return;
     const action = actionForKey(event.nativeEvent, targetInfo(event.target as Element));
@@ -448,7 +450,7 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
           {live && mobile ? null : <PhaseStepper state={state} locale={locale} />}
           {stage.view.state.status === "failed" && stageStopped(stage.view.state) ? (
             <Banner tone="info" role="status" title={t("stopped_title", { n: answers.done, m: answers.total })}>
-              {t("stopped_body")}
+              {t(hasScores(snapshot.applied) ? "stopped_bodyScored" : "stopped_body")}
             </Banner>
           ) : stage.view.state.status === "failed" ? (
             <Banner

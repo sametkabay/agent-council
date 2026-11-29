@@ -9,12 +9,20 @@ import { makeEvent, sampleEvents } from "@/testing/sampleEvents";
 import { ReplayView, type ReplaySource } from "./ReplayView";
 import { useReplay } from "./useReplay";
 
+/** When true, the hall mock shows an open dialog (the seat reader sits on top of the hall in the app). */
+let mockHallDialog = false;
+
 vi.mock("@/hall/CouncilHall", () => ({
   CouncilHall: ({ onSeat, pace, live, compact }: { onSeat?: (seat: number) => void; pace?: number; live?: boolean; compact?: boolean }) => (
     <div data-testid="hall" data-pace={pace} data-live={live ? "true" : undefined} data-compact={compact ? "true" : undefined}>
       <button type="button" onClick={() => onSeat?.(1)}>
         seat two
       </button>
+      {mockHallDialog ? (
+        <dialog open aria-label="Seat reader">
+          <button type="button">inside the reader</button>
+        </dialog>
+      ) : null}
     </div>
   ),
 }));
@@ -692,5 +700,27 @@ describe("ReplayView: stopping a live session (ui-ux-v3 §4.3)", () => {
     expect(banner.textContent).toBe("You stopped the session · 3/3 answers finished");
     expect(banner.closest("[role=alert]")).toBeNull();
     expect(screen.queryByText(/Session stopped:/)).toBeNull();
+  });
+});
+
+describe("ReplayView: keys pressed inside a dialog", () => {
+  afterEach(() => {
+    mockHallDialog = false;
+  });
+
+  it("do not move the replay; the same keys outside the dialog still do", () => {
+    mockHallDialog = true;
+    render(<Harness />);
+    const inside = screen.getByRole("button", { name: "inside the reader" });
+    expect(position()).toContain("Step 0 /");
+
+    // Checked after each key: a replay that moved and came back would otherwise pass.
+    for (const init of [{ key: "ArrowRight" }, { key: "End" }, { key: " " }, { key: "ArrowLeft" }, { key: "Home" }]) {
+      key(inside, init);
+      expect(position()).toContain("Step 0 /");
+    }
+
+    key(shell(), { key: "ArrowRight" });
+    expect(position()).toContain("Step 1 /");
   });
 });

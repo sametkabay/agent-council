@@ -4,9 +4,10 @@ import type { CouncilEvent } from "@/core/types";
  * "Stopped" is not a storage state (ui-ux-v3 §10.1). A session the user stopped is stored as a failed
  * one, and it is told apart from the core events: the provider client turns a call cut short by the
  * abort signal into `Cancelled`, and the engine's `session.failed` names that call
- * ("answer.1.0 failed: Cancelled"). Every other failure carries a different reason.
+ * ("answer.1.0 failed: Cancelled"). The pattern matches the engine's own "<call> failed: <reason>" form
+ * only, so a provider's "HTTP 499: Cancelled" stays a plain failure.
  */
-const CANCELLED_TAIL = /:\s*(?:cancelled|canceled|aborted)\.?\s*$/i;
+const CANCELLED_TAIL = / failed: (?:cancelled|canceled|aborted)\.?\s*$/i;
 
 /** The failure message of a session the user stopped. */
 export function isStoppedMessage(message: string | null | undefined): boolean {
@@ -20,6 +21,11 @@ export function wasStopped(events: readonly CouncilEvent[]): boolean {
     if (event.type === "session.failed") return isStoppedMessage(typeof event.data.message === "string" ? event.data.message : null);
   }
   return false;
+}
+
+/** True once the log has a scoring round: a stopped session may still have scores from an earlier round. */
+export function hasScores(events: readonly CouncilEvent[]): boolean {
+  return events.some((event) => event.type === "scores.computed");
 }
 
 export interface AnswerProgress {

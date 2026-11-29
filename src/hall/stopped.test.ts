@@ -8,6 +8,7 @@ describe("a stopped session is told from the events, not from storage", () => {
     expect(isStoppedMessage("answer.1.0 failed: cancelled.")).toBe(true);
     expect(isStoppedMessage("critique.1.2 failed: Aborted")).toBe(true);
     expect(isStoppedMessage("answer.1.0 failed: HTTP 401")).toBe(false);
+    expect(isStoppedMessage("answer.1.0 failed: HTTP 499: Cancelled")).toBe(false);
     expect(isStoppedMessage("Cancelled the plan, then timed out")).toBe(false);
     expect(isStoppedMessage(null)).toBe(false);
     expect(isStoppedMessage(undefined)).toBe(false);

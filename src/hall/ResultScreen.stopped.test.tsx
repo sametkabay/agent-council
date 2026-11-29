@@ -34,6 +34,34 @@ async function renderStopped(locale: "en" | "tr" = "en", extra: { onInspect?: ()
   return view;
 }
 
+/** A scoring round finished before the stop: seat 0 has a median score, seat 1 has none. */
+function withScore(record: SessionRecord): SessionRecord {
+  const scores: CouncilEvent = {
+    seq: 999,
+    cls: "core",
+    type: "scores.computed",
+    seat: null,
+    round: 1,
+    phase: "score",
+    data: { round: 1, table: [{ seat: 0, median: 8 }] },
+  } as unknown as CouncilEvent;
+  const at = record.events.findIndex((event) => event.type === "session.failed");
+  return { ...record, events: [...record.events.slice(0, at), scores, ...record.events.slice(at)] };
+}
+
+describe("a stopped session with scores", () => {
+  it("says the scores so far are kept, and shows the score on the answer that has one", async () => {
+    const record = withScore(await stoppedRecord());
+    render(<ResultScreen locale="en" view={buildResultView(record.events)} record={record} onSummarize={async () => ({ ok: false, reason: "x" })} onNew={() => undefined} />);
+    expect(screen.getByText("What was finished is saved in History. Scores so far are kept.")).toBeTruthy();
+    expect(screen.queryByText(/Nothing was scored/)).toBeNull();
+    const items = [...screen.getByRole("region", { name: "Finished answers (2/3)" }).querySelectorAll<HTMLElement>("details")];
+    expect(items[0]!.textContent).toContain("score 8");
+    expect(items[0]!.textContent).not.toContain("not scored");
+    expect(items[1]!.textContent).toContain("not scored");
+  });
+});
+
 describe("a stopped session on the result screen", () => {
   it("is a partial result: a neutral banner with the count, never the danger one", async () => {
     const view = await renderStopped();

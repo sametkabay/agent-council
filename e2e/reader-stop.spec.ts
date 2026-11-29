@@ -4,15 +4,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
-import { addModel, FAKE_KEY } from "./helpers.ts";
-import {
-  chooseReferee,
-  chooseSeat,
-  form,
-  mockCouncil,
-  question,
-  startButton,
-} from "./session.ts";
+import { addModel, FAKE_KEY, seedPrefs, storedPrefs } from "./helpers.ts";
+import { chooseReferee, chooseSeat, mockCouncil, question } from "./session.ts";
 
 declare global {
   interface Window {
@@ -113,10 +106,10 @@ async function streamUntilStopped(page: Page): Promise<void> {
 const release = (page: Page, stage: number) =>
   page.evaluate((value) => (window.__gate = value), stage);
 // The run bar on a desktop, the status bar on a phone: not the confirm's own "Stop".
-const stopButton = (page: Page) =>
+const stopButton = (page: Page, name: string) =>
   page
     .locator(".runbar, .statusbar")
-    .getByRole("button", { name: "Stop", exact: true })
+    .getByRole("button", { name, exact: true })
     .filter({ visible: true });
 
 /** Serious and critical axe findings on the screen as it is now (the open reader is a modal, so it alone is scanned then). */
@@ -146,122 +139,173 @@ async function serious(page: Page): Promise<string[]> {
     );
 }
 
-for (const theme of ["light", "dark"] as const) {
-  test.describe(`AGE-157 · reader and stop, ${theme} theme`, () => {
-    test("read a seat while it writes and after it finishes, then stop: partial result and a Stopped row in History", async ({
-      page,
-    }, info) => {
-      test.setTimeout(120_000);
-      await page.emulateMedia({ colorScheme: theme });
-      await mockCouncil(page);
-      await streamUntilStopped(page);
-      await addModel(page, "OpenAI", "gpt-x");
-      await page.evaluate(() => sessionStorage.clear());
+// The copy the spec looks for, as the app shows it in each locale (the values of src/i18n*.ts).
+const COPY = {
+  en: {
+    composer: /What do you want to ask the council\?/,
+    start: /Start the council/,
+    referee: /No referee/,
+    enterKey: "Enter the key",
+    keyTitle: "Enter the API key",
+    saveStart: "Save and start",
+    keyField: "API key",
+    stopButton: "Stop",
+    stopTitle: "Stop the session?",
+    stopBody: "Finished answers are saved.",
+    keepGoing: "Keep going",
+    stopConfirm: "Stop",
+    stoppedTitle: "You stopped the session · 1/3 answers finished",
+    answer: "Answer",
+    writing: "Writing",
+    closeReader: "Close the reader",
+    newSession: "New session",
+    history: "History",
+    stopped: "Stopped",
+  },
+  tr: {
+    composer: /Kurula ne sormak istersin\?/,
+    start: /Kurulu başlat/,
+    referee: /Hakem yok/,
+    enterKey: "Anahtarı gir",
+    keyTitle: "API anahtarını gir",
+    saveStart: "Kaydet ve başlat",
+    keyField: "API anahtarı",
+    stopButton: "Durdur",
+    stopTitle: "Oturum durdurulsun mu?",
+    stopBody: "Tamamlanan cevaplar kaydedilir.",
+    keepGoing: "Vazgeç",
+    stopConfirm: "Durdur",
+    stoppedTitle: "Oturumu durdurdun · 1/3 cevap tamamlandı",
+    answer: "Cevap",
+    writing: "Yazıyor",
+    closeReader: "Okuyucuyu kapat",
+    newSession: "Yeni oturum",
+    history: "Geçmiş",
+    stopped: "Durduruldu",
+  },
+} as const;
 
-      await page.goto("/");
-      await expect(form(page)).toBeVisible();
-      await question(page).fill("Should the main street close at weekends?");
-      for (const n of [0, 1, 2]) await chooseSeat(page, n, /gpt-x/);
-      await chooseReferee(page, /No referee/);
-      await startButton(page).click();
-      const needsKey = page
-        .locator(".error-summary")
-        .getByRole("button", { name: "Enter the key" });
-      if (await needsKey.isVisible().catch(() => false)) {
-        await needsKey.click();
-        const dialog = page
+for (const locale of ["en", "tr"] as const) {
+  const copy = COPY[locale];
+
+  for (const theme of ["light", "dark"] as const) {
+    test.describe(`AGE-157 · reader and stop, ${locale} ${theme} theme`, () => {
+      test("read a seat while it writes and after it finishes, then stop: partial result and a Stopped row in History", async ({
+        page,
+      }, info) => {
+        test.setTimeout(120_000);
+        await page.emulateMedia({ colorScheme: theme });
+        await mockCouncil(page);
+        await streamUntilStopped(page);
+        await addModel(page, "OpenAI", "gpt-x");
+        await page.evaluate(() => sessionStorage.clear());
+        // The setup above runs in English; the session itself runs in the locale under test.
+        if (locale === "tr") await seedPrefs(page, { ...(await storedPrefs(page)), locale: "tr" });
+
+        await page.goto("/");
+        const composer = page.getByRole("form", { name: copy.composer });
+        await expect(composer).toBeVisible();
+        await question(page).fill("Should the main street close at weekends?");
+        for (const n of [0, 1, 2]) await chooseSeat(page, n, /gpt-x/);
+        await chooseReferee(page, copy.referee);
+        await page.getByRole("button", { name: copy.start }).click();
+        const needsKey = page
+          .locator(".error-summary")
+          .getByRole("button", { name: copy.enterKey });
+        if (await needsKey.isVisible().catch(() => false)) {
+          await needsKey.click();
+          const dialog = page
+            .locator("dialog[open]")
+            .filter({ hasText: copy.keyTitle });
+          await dialog.getByLabel(copy.keyField, { exact: true }).fill(FAKE_KEY);
+          await dialog.getByRole("button", { name: copy.saveStart }).click();
+        }
+
+        const readButton = (n: number) =>
+          page.locator(`.cs-seat[data-seat="${n}"] .idea-card__read`);
+        const reader = page.getByTestId("seat-reader");
+
+        // The top bar's "New session" waits while the run goes on.
+        await expect(
+          page.getByRole("button", { name: copy.newSession }).first(),
+        ).toBeDisabled({ timeout: 20_000 });
+
+        // While seat 1 writes: its text is partial, and the reader shows it and keeps growing.
+        await release(page, 2);
+        await expect(readButton(0)).toBeVisible({ timeout: 20_000 });
+        await readButton(0).click();
+        await expect(reader).toBeVisible();
+        await expect(
+          reader.getByRole("region", { name: copy.answer }),
+        ).toContainText("Close the street on weekends");
+        await expect(reader).toContainText(copy.writing);
+        await release(page, 3);
+        await expect(
+          reader.getByRole("region", { name: copy.answer }),
+        ).toContainText("and review it", { timeout: 20_000 });
+        await expect(reader).toHaveCSS("opacity", "1");
+        await page.screenshot({ path: info.outputPath(`${locale}-reader-writing.png`) });
+
+        // Esc closes it and the focus is back on the card's button.
+        await page.keyboard.press("Escape");
+        await expect(reader).toHaveCount(0);
+        await expect(readButton(0)).toBeFocused();
+
+        // After seat 1 finishes, the reader shows the whole text; → goes to the next seat.
+        await release(page, 4);
+        await expect(
+          page.locator('.cs-seat[data-seat="0"] .status-chip'),
+        ).toHaveAttribute("data-status", "done", { timeout: 20_000 });
+        await readButton(0).click();
+        await expect(
+          reader.getByRole("region", { name: copy.answer }),
+        ).toContainText("after a season.");
+        await page.keyboard.press("ArrowRight");
+        await expect(reader).toHaveAttribute("data-seat", "1");
+        await page.keyboard.press("Escape");
+        await expect(reader).toHaveCount(0);
+
+        // The open reader is axe-clean (axe runs in a page of its own, so it is closed with its button).
+        await readButton(2).click();
+        await expect(reader).toBeVisible();
+        expect(await serious(page), "the open reader").toEqual([]);
+        await page.getByRole("button", { name: copy.closeReader }).click();
+        await expect(reader).toHaveCount(0);
+
+        // Stop: the confirm starts on "Keep going"; keeping going changes nothing, stopping ends the run.
+        await stopButton(page, copy.stopButton).click();
+        const confirm = page
           .locator("dialog[open]")
-          .filter({ hasText: "Enter the API key" });
-        await dialog.getByLabel("API key", { exact: true }).fill(FAKE_KEY);
-        await dialog.getByRole("button", { name: "Save and start" }).click();
-      }
+          .filter({ hasText: copy.stopTitle });
+        await expect(confirm).toContainText(copy.stopBody);
+        await expect(
+          confirm.getByRole("button", { name: copy.keepGoing }),
+        ).toBeFocused();
+        await expect(confirm).toHaveCSS("opacity", "1");
+        await page.screenshot({ path: info.outputPath(`${locale}-stop-confirm.png`) });
+        await confirm.getByRole("button", { name: copy.keepGoing }).click();
+        await expect(confirm).toHaveCount(0);
+        await expect(stopButton(page, copy.stopButton)).toBeVisible();
+        await stopButton(page, copy.stopButton).click();
+        await confirm.getByRole("button", { name: copy.stopConfirm, exact: true }).click();
 
-      const readButton = (n: number) =>
-        page.locator(`.cs-seat[data-seat="${n}"] .idea-card__read`);
-      const reader = page.getByTestId("seat-reader");
+        // A partial result, with a neutral banner and the count; nothing is said about a failure.
+        await expect(page.locator(".result")).toBeVisible({ timeout: 30_000 });
+        await expect(page.getByText(copy.stoppedTitle)).toBeVisible();
+        await expect(page.locator(".result .banner--danger")).toHaveCount(0);
+        expect(await serious(page), "the stopped result").toEqual([]);
+        await page.screenshot({ path: info.outputPath(`${locale}-stopped-result.png`) });
 
-      // The top bar's "New session" waits while the run goes on.
-      await expect(
-        page.getByRole("button", { name: /New session/ }).first(),
-      ).toBeDisabled({ timeout: 20_000 });
-
-      // While seat 1 writes: its text is partial, and the reader shows it and keeps growing.
-      await release(page, 2);
-      await expect(readButton(0)).toBeVisible({ timeout: 20_000 });
-      await readButton(0).click();
-      await expect(reader).toBeVisible();
-      await expect(
-        reader.getByRole("region", { name: "Answer" }),
-      ).toContainText("Close the street on weekends");
-      await expect(reader).toContainText("Writing");
-      await release(page, 3);
-      await expect(
-        reader.getByRole("region", { name: "Answer" }),
-      ).toContainText("and review it", { timeout: 20_000 });
-      await expect(reader).toHaveCSS("opacity", "1");
-      await page.screenshot({ path: info.outputPath("reader-writing.png") });
-
-      // Esc closes it and the focus is back on the card's button.
-      await page.keyboard.press("Escape");
-      await expect(reader).toHaveCount(0);
-      await expect(readButton(0)).toBeFocused();
-
-      // After seat 1 finishes, the reader shows the whole text; → goes to the next seat.
-      await release(page, 4);
-      await expect(
-        page.locator('.cs-seat[data-seat="0"] .status-chip'),
-      ).toHaveAttribute("data-status", "done", { timeout: 20_000 });
-      await readButton(0).click();
-      await expect(
-        reader.getByRole("region", { name: "Answer" }),
-      ).toContainText("after a season.");
-      await page.keyboard.press("ArrowRight");
-      await expect(reader).toHaveAttribute("data-seat", "1");
-      await page.keyboard.press("Escape");
-      await expect(reader).toHaveCount(0);
-
-      // The open reader is axe-clean (axe runs in a page of its own, so it is closed with its button).
-      await readButton(2).click();
-      await expect(reader).toBeVisible();
-      expect(await serious(page), "the open reader").toEqual([]);
-      await page.getByRole("button", { name: "Close the reader" }).click();
-      await expect(reader).toHaveCount(0);
-
-      // Stop: the confirm starts on "Keep going"; keeping going changes nothing, stopping ends the run.
-      await stopButton(page).click();
-      const confirm = page
-        .locator("dialog[open]")
-        .filter({ hasText: "Stop the session?" });
-      await expect(confirm).toContainText("Finished answers are saved.");
-      await expect(
-        confirm.getByRole("button", { name: "Keep going" }),
-      ).toBeFocused();
-      await expect(confirm).toHaveCSS("opacity", "1");
-      await page.screenshot({ path: info.outputPath("stop-confirm.png") });
-      await confirm.getByRole("button", { name: "Keep going" }).click();
-      await expect(confirm).toHaveCount(0);
-      await expect(stopButton(page)).toBeVisible();
-      await stopButton(page).click();
-      await confirm.getByRole("button", { name: "Stop", exact: true }).click();
-
-      // A partial result, with a neutral banner and the count; nothing is said about a failure.
-      await expect(page.locator(".result")).toBeVisible({ timeout: 30_000 });
-      await expect(
-        page.getByText("You stopped the session · 1/3 answers finished"),
-      ).toBeVisible();
-      await expect(page.locator(".result .banner--danger")).toHaveCount(0);
-      expect(await serious(page), "the stopped result").toEqual([]);
-      await page.screenshot({ path: info.outputPath("stopped-result.png") });
-
-      // History keeps it as a stopped session.
-      await page.getByRole("button", { name: "History", exact: true }).click();
-      const row = page.locator("dialog.hd[open] li.hd__row").first();
-      await expect(row).toContainText(
-        "Should the main street close at weekends?",
-      );
-      await expect(row).toContainText("Stopped");
-      await expect(page.locator("dialog.hd[open]")).toHaveCSS("opacity", "1");
-      await page.screenshot({ path: info.outputPath("history-stopped.png") });
+        // History keeps it as a stopped session.
+        await page.getByRole("button", { name: copy.history, exact: true }).click();
+        const row = page.locator("dialog.hd[open] li.hd__row").first();
+        await expect(row).toContainText(
+          "Should the main street close at weekends?",
+        );
+        await expect(row).toContainText(copy.stopped);
+        await expect(page.locator("dialog.hd[open]")).toHaveCSS("opacity", "1");
+        await page.screenshot({ path: info.outputPath(`${locale}-history-stopped.png`) });
+      });
     });
-  });
+  }
 }

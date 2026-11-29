@@ -1,6 +1,7 @@
 import { useState, type CSSProperties } from "react";
 import { BookOpen, Check, Download, Zap, Microscope, Plus } from "lucide-react";
 import { translate, type Locale, type MessageKey } from "@/i18n";
+import type { CouncilEvent } from "@/core/types";
 import type { LazySummary, SessionRecord } from "@/storage/db";
 import { Banner } from "@/ui/Banner";
 import { Button } from "@/ui/Button";
@@ -11,7 +12,8 @@ import { SeatReader } from "@/stage/SeatReader";
 import { modelLabels } from "@/stage/agentNames";
 import { agentColor, glyphChar } from "./glyphChars";
 import { GlyphIcon } from "./glyphs";
-import { seatName } from "./hallText";
+import { numberFormat, seatName } from "./hallText";
+import { hasScores } from "./stopped";
 import { Markdown } from "./Markdown";
 import type { AnswerView, ResultView } from "./resultView";
 
@@ -187,6 +189,15 @@ function Other({ locale, answer, canSummarize, lazy, onSummarize, names, onRead 
   );
 }
 
+
+/** "score 8" when the log has the seat's score (the latest scoring round), else "not scored". */
+function stoppedScoreLabel(locale: Locale, events: readonly CouncilEvent[], seat: number): string {
+  const score = readerFromEvents(events, seat).score;
+  return score === null
+    ? translate(locale, "stopped_notScored")
+    : translate(locale, "reader_noteScore", { n: numberFormat(locale).format(score) });
+}
+
 export function ResultScreen({ locale, view, record, onSummarize, onNew, onInspect, onExport, onTestModel, seatNames }: ResultScreenProps) {
   const t = (key: MessageKey, vars?: Record<string, string | number>) => translate(locale, key, vars);
   const canSummarize = record.config.referee.profileId !== null;
@@ -223,7 +234,7 @@ export function ResultScreen({ locale, view, record, onSummarize, onNew, onInspe
                 }
               : {})}
           >
-            {t("stopped_body")}
+            {t(hasScores(record.events) ? "stopped_bodyScored" : "stopped_body")}
           </Banner>
         </div>
       ) : null}
@@ -234,7 +245,7 @@ export function ResultScreen({ locale, view, record, onSummarize, onNew, onInspe
           {view.completed.map((item) => (
             <details className="other" key={item.seat}>
               <summary>
-                <Who locale={locale} seat={item.seat} names={seatNames} /> · {t("stopped_notScored")}
+                <Who locale={locale} seat={item.seat} names={seatNames} /> · {stoppedScoreLabel(locale, record.events, item.seat)}
               </summary>
               <Markdown>{item.text}</Markdown>
               <p className="result-read">

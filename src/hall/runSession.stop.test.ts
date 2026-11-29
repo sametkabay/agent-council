@@ -53,5 +53,9 @@ describe("stopping a session", () => {
     expect(view.stopped).toBe(true);
     expect(view.completed).toHaveLength(2);
     expect(view.failedSeat).toBeNull();
+    // The call cut by the stop is recorded once: no call.retry and no second attempt (a "0 ms" retry).
+    expect(record.events.filter((event) => event.type === "call.retry")).toHaveLength(0);
+    expect(record.events.filter((event) => event.call === "answer.1.2" && event.type === "call.started")).toHaveLength(1);
+    expect(record.events.filter((event) => event.call === "answer.1.2" && event.type === "call.failed")).toHaveLength(1);
   });
 });
