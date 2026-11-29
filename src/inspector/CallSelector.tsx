@@ -1,4 +1,4 @@
-import { useEffect, useRef, type KeyboardEvent, type ReactElement } from "react";
+import { useCallback, useEffect, useRef, type KeyboardEvent, type ReactElement } from "react";
 import { glyphChar } from "@/hall/glyphChars";
 import { GlyphIcon } from "@/hall/glyphs";
 import type { EventPhase } from "@/core/types";
@@ -58,15 +58,30 @@ export function CallSelector(props: CallSelectorProps): ReactElement {
 
   // The open call stays in view in the list: following a replay to its last step must not leave it below the fold.
   // Only the list scrolls (never the panel or the page), and only when the row is out of sight.
-  useEffect(() => {
+  const reveal = useCallback(() => {
     const list = listRef.current;
     const row = selected === null ? undefined : itemRefs.current.get(selected);
-    if (!list || !row) return;
+    // A hidden list (the Inspector tab on a phone, a closed drawer) measures 0: nothing to do until it is shown.
+    if (!list || !row || list.clientHeight === 0) return;
     const above = row.offsetTop;
     const below = above + row.offsetHeight;
     if (above < list.scrollTop) list.scrollTop = above;
     else if (below > list.scrollTop + list.clientHeight) list.scrollTop = below - list.clientHeight;
-  }, [selected, visible.length]);
+  }, [selected]);
+
+  useEffect(() => {
+    reveal();
+  }, [reveal, visible.length]);
+
+  // The list may be shown after the call was selected: the same scroll runs once it has a size.
+  const hasList = visible.length > 0;
+  useEffect(() => {
+    const list = listRef.current;
+    if (!hasList || !list || typeof ResizeObserver !== "function") return;
+    const observer = new ResizeObserver(reveal);
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, [hasList, reveal]);
 
   const seatChips: ChipSpec<string>[] = [
     { id: "all", name: t("insp_all"), label: t("insp_all") },

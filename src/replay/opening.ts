@@ -20,12 +20,17 @@ export function replayOpening(events: readonly CouncilEvent[], kind: ReplaySourc
     }
   }
   if (failedAt < 0 || wasStopped(events)) return "end";
-  // The last call that failed before the session did: its retries ran out, so it is the one that ended the session.
+  // `session.failed` names the call that took the session down (the message starts with the call id, then "failed:").
+  // Seats run in parallel, so the last failure in the log may be another seat's attempt that a retry already repaired.
+  const message = (events[failedAt] as CouncilEvent).data.message;
+  let fallback: number | null = null;
   for (let index = failedAt - 1; index >= 0; index -= 1) {
     const event = events[index] as CouncilEvent;
-    if (event.type === "call.failed") return { seq: event.seq };
+    if (event.type !== "call.failed") continue;
+    if (typeof message === "string" && event.call && message.startsWith(`${event.call} failed:`)) return { seq: event.seq };
+    fallback ??= event.seq;
   }
-  return "end";
+  return fallback === null ? "end" : { seq: fallback };
 }
 
 /** The sample record plays itself from the start. Everything else waits for Play. */

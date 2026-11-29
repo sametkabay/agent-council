@@ -28,6 +28,31 @@ describe("where a replay opens", () => {
     expect(replayOpening(log, "history")).toEqual({ seq: 6 });
   });
 
+  it("with seats in parallel it opens on the call session.failed names, not on another seat's repaired attempt", () => {
+    const seat0 = { call: "answer.1.0", phase: "answer" as const, round: 1, seat: 0, att: 1 };
+    const seat1 = { call: "answer.1.1", phase: "answer" as const, round: 1, seat: 1, att: 1 };
+    const log = [
+      makeEvent(1, "session.created"),
+      makeEvent(2, "call.started", seat0),
+      makeEvent(3, "call.started", seat1),
+      makeEvent(4, "call.failed", { ...seat0, lvl: "error", data: { message: "HTTP 401" } }),
+      makeEvent(5, "call.failed", { ...seat1, lvl: "error", data: { message: "HTTP 503" } }),
+      makeEvent(6, "call.retry", { ...seat1, data: { next: 2 } }),
+      makeEvent(7, "session.failed", { lvl: "error", data: { message: "answer.1.0 failed: HTTP 401" } }),
+    ];
+    expect(replayOpening(log, "history")).toEqual({ seq: 4 });
+  });
+
+  it("falls back to the last failed call when session.failed names none", () => {
+    const base = { call: "answer.1.2", phase: "answer" as const, round: 1, seat: 2, att: 1 };
+    const log = [
+      makeEvent(1, "session.created"),
+      makeEvent(2, "call.failed", { ...base, lvl: "error", data: { message: "x" } }),
+      makeEvent(3, "session.failed", { lvl: "error", data: { message: "boom" } }),
+    ];
+    expect(replayOpening(log, "history")).toEqual({ seq: 2 });
+  });
+
   it("a session that failed with no failed call opens on its last step", () => {
     const log = [makeEvent(1, "session.created"), makeEvent(2, "session.failed", { lvl: "error", data: { message: "boom" } })];
     expect(replayOpening(log, "history")).toBe("end");
