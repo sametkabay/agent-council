@@ -287,7 +287,8 @@ export async function runCouncil(
           parent: started - 1,
           data: { class: "error", message, latencyMs: latency() },
         });
-        if (att - firstAttempt >= maxRetries) {
+        // A stop is not a failure to retry: the call is recorded once and the run ends at once.
+        if (options.signal?.aborted || att - firstAttempt >= maxRetries) {
           throw new CouncilError("call_failed", `${call} failed: ${message}`);
         }
         buffer.push({

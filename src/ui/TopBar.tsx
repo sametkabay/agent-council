@@ -48,7 +48,7 @@ export function TopBar({
           onClick={onSettings}
         />
         {busy ? (
-          <Tooltip label={t("navBusy")} align="end">
+          <Tooltip label={t("navBusyStop")} align="end">
             <Button className="topbar__new" variant="primary" icon={<Plus size={18} strokeWidth={1.75} />} disabled>
               {t("navNew")}
             </Button>

@@ -43,7 +43,8 @@ const STATUS_WORDS: Record<CallStatus, StatusKey | MessageKey> = {
   skipped: "insp_status_skipped",
 };
 
-function callStatusText(status: CallStatus, t: Translate): string {
+function callStatusText(status: CallStatus, t: Translate, writing = false): string {
+  if (writing && status === "running") return statusText("writing", t);
   const word = STATUS_WORDS[status];
   return isStatusKey(word) ? statusText(word, t) : t(word);
 }
@@ -82,6 +83,12 @@ function StatusIcon({ status }: { status: CallStatus }): ReactElement {
           <path d="M5 -1 A5 5 0 1 0 3.5 3.5 M5 -5 V-1 H1" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       );
+    case "cancelled":
+      return (
+        <svg {...common}>
+          <rect x="-4" y="-4" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
+        </svg>
+      );
     default:
       return (
         <svg {...common}>
@@ -92,12 +99,12 @@ function StatusIcon({ status }: { status: CallStatus }): ReactElement {
 }
 
 /** Status as an outline icon plus its word. Colour is a bonus. */
-export function StatusBadge({ status, t, extra }: { status: CallStatus; t: Translate; extra?: string }): ReactElement {
+export function StatusBadge({ status, t, extra, writing = false }: { status: CallStatus; t: Translate; extra?: string; writing?: boolean }): ReactElement {
   return (
     <span className="ins-status" data-status={status}>
       <StatusIcon status={status} />
       <span>
-        {callStatusText(status, t)}
+        {callStatusText(status, t, writing)}
         {extra ? ` ${extra}` : ""}
       </span>
     </span>

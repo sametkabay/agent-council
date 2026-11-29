@@ -4,9 +4,13 @@ import { useEffect, type ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useStage } from "@/hall/useStage";
 import type { CouncilEvent } from "@/core/types";
+import { installDialogPolyfill } from "@/testing/domHelpers";
 import { makeEvent, sampleEvents } from "@/testing/sampleEvents";
 import { ReplayView, type ReplaySource } from "./ReplayView";
 import { useReplay } from "./useReplay";
+
+/** When true, the hall mock shows an open dialog (the seat reader sits on top of the hall in the app). */
+let mockHallDialog = false;
 
 vi.mock("@/hall/CouncilHall", () => ({
   CouncilHall: ({ onSeat, pace, live, compact }: { onSeat?: (seat: number) => void; pace?: number; live?: boolean; compact?: boolean }) => (
@@ -14,6 +18,11 @@ vi.mock("@/hall/CouncilHall", () => ({
       <button type="button" onClick={() => onSeat?.(1)}>
         seat two
       </button>
+      {mockHallDialog ? (
+        <dialog open aria-label="Seat reader">
+          <button type="button">inside the reader</button>
+        </dialog>
+      ) : null}
     </div>
   ),
 }));
@@ -462,11 +471,13 @@ function LiveHarness({
   question = "Should a small city close its main street to cars on weekends?",
   inspectorPref,
   onInspectorPref,
+  onStop,
 }: {
   events?: CouncilEvent[];
   question?: string;
   inspectorPref?: boolean;
   onInspectorPref?: (open: boolean) => void;
+  onStop?: () => void;
 }): ReactElement {
   const stage = useStage(3, 2);
   const { push, flush } = stage;
@@ -490,6 +501,7 @@ function LiveHarness({
       question={question}
       {...(inspectorPref === undefined ? {} : { inspectorPref })}
       {...(onInspectorPref ? { onInspectorPref } : {})}
+      {...(onStop ? { onStop } : {})}
     />
   );
 }
@@ -602,5 +614,113 @@ describe("ReplayView: a live session (ui-ux-v3 §4.3)", () => {
     expect(screen.queryByRole("button", { name: "Inspector" })).toBeNull();
     expect(shell().querySelector(":scope > .statusbar")).not.toBeNull();
     expect(screen.queryByRole("toolbar")).toBeNull();
+  });
+});
+
+describe("ReplayView: stopping a live session (ui-ux-v3 §4.3)", () => {
+  beforeEach(installDialogPolyfill);
+
+  it("has a Stop button in the run bar, and asks first; focus starts on Keep going", () => {
+    const onStop = vi.fn();
+    render(<LiveHarness events={RUNNING} onStop={onStop} />);
+    fireEvent.click(within(document.querySelector<HTMLElement>(".runbar")!).getByRole("button", { name: "Stop" }));
+    const dialog = screen.getByRole("dialog", { hidden: true });
+    expect(dialog.textContent).toContain("Stop the session?");
+    expect(dialog.textContent).toContain("Finished answers are saved.");
+    expect(onStop).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Keep going" }));
+    expect(onStop).not.toHaveBeenCalled();
+  });
+
+  it("confirming stops once, and the button then says it is stopping", async () => {
+    const onStop = vi.fn();
+    render(<LiveHarness events={RUNNING} onStop={onStop} />);
+    const runbar = document.querySelector<HTMLElement>(".runbar")!;
+    fireEvent.click(within(runbar).getByRole("button", { name: "Stop" }));
+    const dialog = screen.getByRole("dialog", { hidden: true });
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole("button", { name: "Stop" }));
+    });
+    expect(onStop).toHaveBeenCalledTimes(1);
+    expect(within(runbar).getByRole("button", { name: "Stopping…" })).toBeTruthy();
+  });
+
+  it("is on the status bar on a phone", () => {
+    matching = (query) => query === "(max-width: 767px)" || query === "(max-width: 639px)";
+    render(<LiveHarness events={RUNNING} onStop={() => {}} />);
+    expect(within(screen.getByRole("group", { name: "Session status" })).getByRole("button", { name: "Stop" })).toBeTruthy();
+    expect(document.querySelector(".runbar")?.querySelector(".runbar__slot button")).toBeNull();
+  });
+
+  it("is not offered once the session is over, in a replay, or when nobody can stop it", () => {
+    render(<LiveHarness events={RUNNING} />);
+    expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
+    cleanup();
+    render(<LiveHarness events={sampleEvents()} onStop={() => {}} />);
+    expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
+    cleanup();
+    render(<Harness />);
+    expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
+  });
+
+  it("a stopped session ends in a neutral banner with the count, not in a danger one", () => {
+    const failed = makeEvent(900, "session.failed", { lvl: "error", data: { message: "answer.1.2 failed: Cancelled" } });
+    const all = [...RUNNING, failed];
+    function Fed(): ReactElement {
+      const stage = useStage(3, 2);
+      const { controller, snapshot } = useReplay(stage, 3, 2);
+      const { push, flush } = stage;
+      useEffect(() => {
+        controller.startLive();
+        for (const event of all) {
+          push(event);
+          controller.pushLive(event);
+        }
+        flush();
+      }, [controller, push, flush]);
+      return (
+        <ReplayView
+          controller={controller}
+          snapshot={snapshot}
+          stage={stage}
+          locale="en"
+          seatNames={["Ada", "Bo", "Cy"]}
+          refereeName={null}
+          source={null}
+          onImportFile={() => {}}
+          importError={null}
+          secrets={() => []}
+          question="Q?"
+          onStop={() => {}}
+        />
+      );
+    }
+    render(<Fed />);
+    const banner = screen.getByText(/You stopped the session/);
+    expect(banner.textContent).toBe("You stopped the session · 3/3 answers finished");
+    expect(banner.closest("[role=alert]")).toBeNull();
+    expect(screen.queryByText(/Session stopped:/)).toBeNull();
+  });
+});
+
+describe("ReplayView: keys pressed inside a dialog", () => {
+  afterEach(() => {
+    mockHallDialog = false;
+  });
+
+  it("do not move the replay; the same keys outside the dialog still do", () => {
+    mockHallDialog = true;
+    render(<Harness />);
+    const inside = screen.getByRole("button", { name: "inside the reader" });
+    expect(position()).toContain("Step 0 /");
+
+    // Checked after each key: a replay that moved and came back would otherwise pass.
+    for (const init of [{ key: "ArrowRight" }, { key: "End" }, { key: " " }, { key: "ArrowLeft" }, { key: "Home" }]) {
+      key(inside, init);
+      expect(position()).toContain("Step 0 /");
+    }
+
+    key(shell(), { key: "ArrowRight" });
+    expect(position()).toContain("Step 1 /");
   });
 });

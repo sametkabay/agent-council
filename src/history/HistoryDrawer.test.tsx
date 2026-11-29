@@ -232,3 +232,19 @@ describe("HistoryDrawer", () => {
     expect(rows()).toHaveLength(3);
   });
 });
+
+describe("HistoryDrawer: a stopped session", () => {
+  it("is a failed row with a neutral Stopped chip; a plain failure keeps its own", () => {
+    setup({ stopped: new Set(["b"]) });
+    const [, failedRow] = rows();
+    expect(failedRow!.textContent).toContain("Stopped");
+    expect(failedRow!.textContent).not.toContain("Failed");
+    expect(rows()[0]!.textContent).not.toContain("Stopped");
+  });
+
+  it("says it in Turkish", () => {
+    setup({ stopped: new Set(["b"]) }, "tr");
+    expect(rows()[1]!.textContent).toContain("Durduruldu");
+  });
+});
+

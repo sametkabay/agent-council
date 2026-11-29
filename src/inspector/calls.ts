@@ -8,7 +8,12 @@ export interface CallRow extends CallListItem {
   status: CallStatus;
   /** Time the call took: the attempts' own `latencyMs`, or for old recordings the clock from the first `call.started` to the last end. Null while running. */
   durationMs: number | null;
+  /** A call running now whose reply text has begun to arrive: its word is "Writing", not "Thinking". Live rows only. */
+  writing?: boolean;
 }
+
+/** What the provider client says for a call the user's stop cut short (`ProviderError("Cancelled")`). */
+const CANCELLED = /^(?:cancelled|canceled|aborted)\.?$/i;
 
 export interface CallSelection {
   seat: Seat | "all";
@@ -30,8 +35,10 @@ export function callRows(events: readonly CouncilEvent[]): CallRow[] {
   const finished = new Set<string>();
   const closed = new Map<string, "done" | "failed">();
   const retrying = new Set<string>();
+  const lastFailure = new Map<string, string>();
   for (const event of events) {
     if (event.call === null) continue;
+    if (event.type === "call.failed") lastFailure.set(event.call, typeof event.data.message === "string" ? event.data.message.trim() : "");
     if (event.type === "call.started" && !firstStart.has(event.call)) firstStart.set(event.call, event.t);
     if (event.type === "call.completed" || event.type === "call.failed") {
       lastEnd.set(event.call, event.t);
@@ -50,7 +57,7 @@ export function callRows(events: readonly CouncilEvent[]): CallRow[] {
     let status: CallStatus;
     if (closedAs) status = closedAs;
     else if (item.outcome === "completed") status = "done";
-    else if (item.outcome === "failed") status = retrying.has(item.call) ? "retry" : "failed";
+    else if (item.outcome === "failed") status = retrying.has(item.call) ? "retry" : CANCELLED.test(lastFailure.get(item.call) ?? "") ? "cancelled" : "failed";
     else if (item.attempts === 0) status = "queued";
     else status = item.attempts > 1 ? "retry" : "running";
     const start = firstStart.get(item.call);

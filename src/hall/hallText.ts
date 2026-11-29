@@ -20,8 +20,8 @@ export function seatName(names: readonly string[], seat: number, t: Translate): 
  * here. A finished call says how long it took, measured: "Bitti · 7,0 sn", or "Bitti · —" when the log
  * has no time (never "0"). `waitedMs` is how long a call has waited for its first token.
  */
-export function seatStateText(seat: SeatState, t: Translate, locale: Locale, waitedMs = 0): string {
-  const key = seatStatusKey(seat, waitedMs);
+export function seatStateText(seat: SeatState, t: Translate, locale: Locale, waitedMs = 0, stopped = false): string {
+  const key = seatStatusKey(seat, waitedMs, stopped);
   if (key === "thinking" || key === "writing") {
     if (seat.retry !== null) return t("hallState_retry", { n: seat.retry });
   }

@@ -6,6 +6,8 @@ import { GlyphIcon } from "@/hall/glyphs";
 import { numberFormat } from "@/hall/hallText";
 import { PhaseStepper } from "@/hall/PhaseStepper";
 import { liveStatusText } from "@/hall/liveStatus";
+import { answerProgress, hasScores } from "@/hall/stopped";
+import { stageStopped } from "@/stage/liveView";
 import { RunFooter } from "@/hall/RunFooter";
 import { useElapsed } from "@/hall/useElapsed";
 import { PACE } from "@/hall/tokens";
@@ -19,6 +21,7 @@ import { useMediaQuery, useTranslate } from "@/inspector/hooks";
 import { Tabs, type TabSpec } from "@/inspector/ui";
 import { Banner } from "@/ui/Banner";
 import { Button, IconButton } from "@/ui/Button";
+import { useConfirm } from "@/ui/useConfirm";
 import { useFlash } from "@/ui/useFlash";
 import type { CouncilEvent } from "@/core/types";
 import { REPLAY_SPEEDS, type ReplayController, type ReplaySnapshot, type ReplaySpeed } from "./controller";
@@ -63,6 +66,8 @@ interface ReplayViewProps {
   /** Live only: the user's last pick for the inspector beside the stage (closed until they open it), and how to remember a new one. */
   inspectorPref?: boolean;
   onInspectorPref?: (open: boolean) => void;
+  /** Live only: stops the session (its calls are cut short). The view asks "Stop the session?" first. Left out, there is no Stop. */
+  onStop?: () => void;
 }
 
 const MOBILE_QUERY = "(max-width: 767px)";
@@ -124,6 +129,7 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
   const board = useMemo(() => standing(snapshot.applied), [snapshot.applied]);
   const numbers = numberFormat(locale);
   const shown: ShellTab = mobile ? tab : tab === "hall" ? "inspector" : tab;
+  const answers = useMemo(() => answerProgress(snapshot.applied), [snapshot.applied]);
   const errors = useMemo(() => snapshot.all.filter((event) => event.lvl === "error").length, [snapshot.all]);
 
   // A replay opens paused with the cursor on Play.
@@ -139,6 +145,19 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
   }, [live, setPace]);
   const running = stage.view.state.status === "running";
   const elapsed = useElapsed(live && running);
+  // Stop is offered until the session is over; once asked it waits for the calls to wind down.
+  const [stopping, setStopping] = useState(false);
+  const confirm = useConfirm({ cancel: t("stop_keepGoing"), close: t("confirmClose") });
+  const { ask } = confirm;
+  const { onStop } = props;
+  const sessionOver = stage.view.state.status === "completed" || stage.view.state.status === "failed";
+  const requestStop = useCallback(async () => {
+    const ok = await ask({ title: t("stop_title"), body: t("stop_body"), confirmLabel: t("stop_confirm") });
+    if (!ok) return;
+    setStopping(true);
+    onStop?.();
+  }, [ask, t, onStop]);
+  const stopControl = live && onStop && !sessionOver ? { stopping, onStop: () => void requestStop() } : undefined;
 
   // A hidden tab must not keep playing.
   useEffect(() => {
@@ -208,6 +227,8 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
         return;
       }
     }
+    // Keys pressed inside a dialog (the seat reader's arrows, Space in its text) are the dialog's own: the replay keeps its place.
+    if (event.target instanceof Element && event.target.closest("dialog, [role=dialog]")) return;
     // A live session has no replay controls: the arrows, Space and Home/End do nothing there.
     if (live) return;
     const action = actionForKey(event.nativeEvent, targetInfo(event.target as Element));
@@ -339,9 +360,15 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
   const state = stage.view.state;
   /** Live: the run bar (question, inspector toggle, stop slot), under the top bar on every width. */
   const runbar = live ? (
-    <Runbar question={props.question ?? ""} t={t} toggleRef={toggleButton} {...(mobile ? {} : { inspector: { open: inspectorOpen, onToggle: toggleInspector } })} />
+    <Runbar
+      question={props.question ?? ""}
+      t={t}
+      toggleRef={toggleButton}
+      {...(mobile ? {} : { inspector: { open: inspectorOpen, onToggle: toggleInspector } })}
+      {...(!mobile && stopControl ? { stop: stopControl } : {})}
+    />
   ) : null;
-  const statusbar = live ? <LiveStatusBar locale={locale} text={liveStatusText(state, t)} onSkip={running ? stage.skip : undefined} /> : null;
+  const statusbar = live ? <LiveStatusBar locale={locale} text={liveStatusText(state, t)} onSkip={running ? stage.skip : undefined} stop={mobile ? stopControl : undefined} /> : null;
   const tabs = mobile ? <Tabs label={t("insp_shell_label")} tabs={shellTabs} active={shown} onChange={setTab} idBase="rv-shell" className="rv-tabs" /> : null;
 
   return (
@@ -421,7 +448,11 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
             </p>
           )}
           {live && mobile ? null : <PhaseStepper state={state} locale={locale} />}
-          {stage.view.state.status === "failed" ? (
+          {stage.view.state.status === "failed" && stageStopped(stage.view.state) ? (
+            <Banner tone="info" role="status" title={t("stopped_title", { n: answers.done, m: answers.total })}>
+              {t(hasScores(snapshot.applied) ? "stopped_bodyScored" : "stopped_body")}
+            </Banner>
+          ) : stage.view.state.status === "failed" ? (
             <Banner
               tone="danger"
               title={t("runFailedTitle")}
@@ -433,7 +464,7 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
               </details>
             </Banner>
           ) : null}
-          {strip.stopped !== null ? (
+          {strip.stopped !== null && !stageStopped(stage.view.state) ? (
             <p className="ins-error" role="status">
               {t("rp_stopped", { reason: strip.stopped })}
             </p>
@@ -445,6 +476,7 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
             refereeName={refereeName}
             pace={live ? PACE.live : PACE.replay}
             onSeat={showSeat}
+            events={snapshot.applied}
             {...(live ? { live, elapsedMs: elapsed } : {})}
             {...(!mobile && inspectorOpen && wide ? { compact: true } : {})}
           />
@@ -535,6 +567,7 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
         {announcement}
       </div>
       {dragging ? <div className="rv-drop">{t("io_dropHere")}</div> : null}
+      {confirm.element}
     </section>
   );
 }

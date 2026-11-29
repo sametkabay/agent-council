@@ -290,7 +290,9 @@ mark.hit { background: var(--c-warning-soft); color: var(--c-text); text-decorat
   white-space: normal; overflow-wrap: anywhere;
 }
 .ins-chip[aria-checked="true"], .ins-chip[aria-pressed="true"] { border-width: 3px; font-weight: 700; }
-.ins-chip[aria-disabled="true"] { opacity: 0.55; text-decoration: line-through; cursor: not-allowed; }
+/* A filter with nothing in this log is plain and says so ("Critique 0"): never struck through (ui-ux-v3 §4.4). */
+.ins-chip[aria-disabled="true"] { border-style: dashed; border-color: var(--c-border); color: var(--c-text-subtle); cursor: not-allowed; }
+.ins-chip__count { color: var(--c-text-subtle); font-variant-numeric: tabular-nums; }
 .ins-switch { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 44px; border: 0; background: transparent; border-radius: 8px; }
 .ins-switch-track { width: 34px; height: 18px; border: 2px solid var(--c-border-strong); border-radius: 999px; display: inline-block; position: relative; flex: none; }
 .ins-switch-knob { position: absolute; top: 1px; left: 1px; width: 12px; height: 12px; border-radius: 50%; background: var(--c-text); transition: translate 150ms; }
@@ -302,6 +304,12 @@ mark.hit { background: var(--c-warning-soft); color: var(--c-text); text-decorat
 .ins-selector { max-height: 38%; overflow: auto; margin-bottom: 0.5rem; }
 @media (max-width: 767px) { .ins-selector { max-height: none; } }
 .ins-sel-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; }
+/* The filters are one line each: seats and phases scroll sideways instead of wrapping (§4.4). */
+.ins-selector .ins-sel-row { flex-wrap: nowrap; }
+.ins-selector .ins-label { flex: none; }
+.ins-selector .ins-chips { flex: 1 1 auto; flex-wrap: nowrap; min-width: 0; margin: 0; padding-bottom: 2px; overflow-x: auto; scrollbar-width: thin; }
+.ins-selector .ins-chip { flex: none; min-height: 36px; white-space: nowrap; }
+@media (pointer: coarse) { .ins-selector .ins-chip { min-height: 44px; } }
 .ins-calls { list-style: none; margin: 0; padding: 0; max-height: 25rem; overflow: auto; }
 .ins-call {
   display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.6rem; min-height: 48px; padding: 0.2rem 0.5rem;
@@ -416,8 +424,13 @@ mark.hit { background: var(--c-warning-soft); color: var(--c-text); text-decorat
 @media (max-width: 767px) { .ins-detail { max-height: 50dvh; } }
 
 /* Streaming (AGE-72): a call that is running, and the thought of a call that thought */
-.ins-live .ins-pre { max-height: 18rem; }
+.ins-live .ins-follow { max-height: 18rem; }
+.ins-live .ins-follow--thought { max-height: 14rem; }
+/* The follow box scrolls, so the text inside it does not: it only keeps the pre's look. */
+.ins-pre--flat { overflow: visible; max-height: none; margin: 0; }
+.ins-follow .follow-box__scroll { border-radius: 8px; }
 .ins-thought { margin: 0.4rem 0; }
 .ins-thought > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 0.4rem; font-weight: 600; }
 .ins-thought > summary:focus-visible { outline: 3px solid var(--c-focus); outline-offset: 2px; }
 .ins-thought .ins-pre { color: var(--c-text-muted); font-style: italic; max-height: 14rem; }
+.ins-thought .ins-pre--flat { max-height: none; }

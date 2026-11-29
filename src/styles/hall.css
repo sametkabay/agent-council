@@ -317,8 +317,9 @@ html[data-motion="reduce"] .live-think__dot { animation: none; }
   color: var(--c-text-muted);
   font-size: var(--fs-sm);
 }
-.statusbar__text { min-width: 0; margin: 0; font-weight: 500; font-variant-numeric: tabular-nums; }
+.statusbar__text { flex: 1 1 auto; min-width: 0; margin: 0; font-weight: 500; font-variant-numeric: tabular-nums; }
 .statusbar__skip { flex: none; }
+.statusbar__stop { flex: none; min-height: 44px; }
 
 /* A phone: the run bar and the steps stick under the top bar with the tabs; the status bar is fixed to the bottom. */
 .rv-head { position: sticky; top: var(--bar-h); z-index: 9; padding-bottom: var(--sp-1); background: var(--c-bg); }

@@ -2,6 +2,7 @@ import { replaySession, type ReplayState } from "@/core/replay";
 import { LIMITS } from "@/core/types";
 import type { CouncilEvent } from "@/core/types";
 import { whyWinner } from "@/core/why";
+import { answerProgress, wasStopped, type AnswerProgress } from "./stopped";
 
 export interface AnswerView {
   seat: number;
@@ -25,6 +26,23 @@ export interface ResultView {
   others: AnswerView[];
   summary: ReplayState["summary"];
   why: { en: string; tr: string } | null;
+  /** The user stopped the session (it is stored as failed; ui-ux-v3 §10.1). */
+  stopped: boolean;
+  /** Answers finished, of the seats the session had. */
+  progress: AnswerProgress;
+  /** A stopped session's answers: the latest text of each seat that wrote one, in seat order. Not scored. */
+  completed: Array<{ seat: number; text: string }>;
+}
+
+/** The latest answer or revision of every seat that submitted one. */
+function completedAnswers(events: readonly CouncilEvent[]): Array<{ seat: number; text: string }> {
+  const latest = new Map<number, string>();
+  for (const event of events) {
+    if ((event.type === "answer.submitted" || event.type === "revision.submitted") && typeof event.seat === "number" && typeof event.data.text === "string") {
+      latest.set(event.seat, event.data.text);
+    }
+  }
+  return [...latest].sort(([a], [b]) => a - b).map(([seat, text]) => ({ seat, text }));
 }
 
 function thresholdOf(events: readonly CouncilEvent[]): number {
@@ -74,10 +92,12 @@ export function buildResultView(events: readonly CouncilEvent[]): ResultView {
     };
   });
   const winner = state.winnerSeat === null ? null : (answers.find((a) => a.seat === state.winnerSeat) ?? null);
+  const stopped = state.status === "failed" && wasStopped(events);
   return {
     status: state.status,
     failure: state.failure,
-    failedSeat: state.status === "failed" ? failedSeatOf(events) : null,
+    // A stop is nobody's fault: no seat is to blame and there is no model to test.
+    failedSeat: state.status === "failed" && !stopped ? failedSeatOf(events) : null,
     question: state.question,
     threshold,
     winner,
@@ -86,5 +106,8 @@ export function buildResultView(events: readonly CouncilEvent[]): ResultView {
     why: winner
       ? { en: whyWinner(winner.seat, winner.median, "en"), tr: whyWinner(winner.seat, winner.median, "tr") }
       : null,
+    stopped,
+    progress: answerProgress(events),
+    completed: stopped ? completedAnswers(events) : [],
   };
 }

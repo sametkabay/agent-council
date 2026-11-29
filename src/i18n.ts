@@ -4,6 +4,7 @@ import { homeEn, homeTr } from "./i18nHome";
 import { inspectorEn, inspectorTr } from "./i18nInspector";
 import { modelsEn, modelsTr } from "./i18nModels";
 import { shellEn, shellTr } from "./i18nShell";
+import { readerEn, readerTr } from "./i18nReader";
 import { stageEn, stageTr } from "./i18nStage";
 
 export type Locale = "en" | "tr";
@@ -119,6 +120,7 @@ const en = {
   hallNote_sessionFailed: "The council did not finish",
   ...inspectorEn,
   ...stageEn,
+  ...readerEn,
   ...shellEn,
   ...homeEn,
   ...modelsEn,
@@ -240,6 +242,7 @@ const tr: Messages = {
   hallNote_sessionFailed: "Kurul tamamlanamadı",
   ...inspectorTr,
   ...stageTr,
+  ...readerTr,
   ...shellTr,
   ...homeTr,
   ...modelsTr,
