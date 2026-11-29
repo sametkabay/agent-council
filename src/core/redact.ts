@@ -67,6 +67,13 @@ const OPEN_SECRET_AT_END: readonly RegExp[] = [
   /--(?:api-key|token)(?:(?:\s+|=)\S*)?$/i,
 ];
 
+/**
+ * The most text an open secret may hold back. Past this the whole held part is released as one
+ * `[REDACTED]` and the rest of that run of non-space characters is dropped as it arrives, so the
+ * scan per chunk stays bounded however long the run gets (a real key or JWT is far shorter).
+ */
+export const MAX_HELD_CHARS = 8192;
+
 export interface StreamRedactor {
   /** Adds a chunk. Returns the part that is safe to show: no secret in it, whole or in part. */
   push(chunk: string): string;
@@ -128,17 +135,34 @@ export function createStreamRedactor(secrets: readonly string[] = []): StreamRed
     return Math.max(0, cut);
   };
 
+  /** True while the rest of an over-long held run is being dropped. */
+  let swallowing = false;
+
   return {
     push(chunk) {
-      pending += chunk;
+      let rest = chunk;
+      if (swallowing) {
+        const tail = /^\S*/.exec(rest)?.[0].length ?? 0;
+        rest = rest.slice(tail);
+        if (rest === "") return "";
+        swallowing = false;
+      }
+      pending += rest;
       const cut = safeCut();
       const out = pending.slice(0, cut);
+      if (pending.length - cut > MAX_HELD_CHARS) {
+        // Too long to keep scanning: everything held could be a secret, so none of it is shown.
+        pending = "";
+        swallowing = true;
+        return `${redactText(out, secrets)}[REDACTED]`;
+      }
       pending = pending.slice(cut);
       return redactText(out, secrets);
     },
     flush() {
       const out = pending;
       pending = "";
+      swallowing = false;
       return redactText(out, secrets);
     },
   };

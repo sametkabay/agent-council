@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createStreamRedactor, redactText } from "./redact.ts";
+import { createStreamRedactor, MAX_HELD_CHARS, redactText } from "./redact.ts";
 
 describe("redactText: provider key shapes", () => {
   it("masks the key shapes of every provider the app can call, with no vault list at all", () => {
@@ -86,6 +86,35 @@ describe("createStreamRedactor", () => {
     const out = guard.push(text) + guard.flush();
     expect(out).not.toContain("sk-live");
     expect(out).toContain("[REDACTED]");
+  });
+
+  it("keeps an open secret that never ends cheap, and shows none of it", () => {
+    // A 64 KB token in 16-byte pieces: rescanning everything held on each piece was O(n²).
+    const token = `eyJ${"A".repeat(32 * 1024)}.${"B".repeat(32 * 1024)}`;
+    const guard = createStreamRedactor([]);
+    const pieces: string[] = [guard.push("auth ")];
+    const started = performance.now();
+    for (let at = 0; at < token.length; at += 16) pieces.push(guard.push(token.slice(at, at + 16)));
+    const elapsed = performance.now() - started;
+    pieces.push(guard.push(" then plain text"), guard.flush());
+    expect(elapsed).toBeLessThan(1000);
+    const out = pieces.join("");
+    expect(out).toBe("auth [REDACTED] then plain text");
+    for (const piece of pieces) expect(piece).not.toMatch(/eyJ|AAAA|BBBB/);
+  });
+
+  it("drops the rest of an over-long run even when it ends inside a later piece", () => {
+    const guard = createStreamRedactor([]);
+    const head = guard.push(`x sk-${"k".repeat(MAX_HELD_CHARS + 10)}`);
+    expect(head).toBe("x [REDACTED]");
+    expect(guard.push("kkkk")).toBe("");
+    expect(guard.push("kk tail") + guard.flush()).toBe(" tail");
+  });
+
+  it("holds an open secret just under the limit and redacts it as usual", () => {
+    const body = "k".repeat(MAX_HELD_CHARS - 10);
+    const out = run([`x sk-${body}`, " ok"], []);
+    expect(out.join("")).toBe("x [REDACTED] ok");
   });
 
   it("scrubs the home directory too, across a boundary", () => {
