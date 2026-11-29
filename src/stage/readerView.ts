@@ -141,7 +141,8 @@ export function readerFromEvents(events: readonly CouncilEvent[], seat: number):
  * time and the score the stage already shows. `flowing` is true while the answer text is arriving.
  */
 export function withLive(data: ReaderData, seat: SeatState): { data: ReaderData; flowing: boolean; thoughtFlowing: boolean } {
-  const streamed = seat.status === "writing" ? streamedAnswer(seat.stream) : "";
+  // A failed seat shows what its cut-short call had streamed, but nothing is arriving any more.
+  const streamed = seat.status === "writing" || seat.status === "failed" ? streamedAnswer(seat.stream) : "";
   const thought = seat.thought.trim() !== "" ? seat.thought : data.thought;
   const active = seat.status === "writing" || seat.status === "reading";
   return {
@@ -152,7 +153,7 @@ export function withLive(data: ReaderData, seat: SeatState): { data: ReaderData;
       ms: seat.ms ?? data.ms,
       score: seat.score ?? data.score,
     },
-    flowing: streamed !== "",
+    flowing: seat.status === "writing" && streamed !== "",
     thoughtFlowing: active && seat.thought.trim() !== "" && seat.stream.raw === "",
   };
 }

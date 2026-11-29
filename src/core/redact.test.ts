@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { createStreamRedactor, MAX_HELD_CHARS, redactText } from "./redact.ts";
+import type { CouncilEvent } from "./types.ts";
+import { createStreamRedactor, MAX_HELD_CHARS, redactEvent, redactText } from "./redact.ts";
 
 describe("redactText: provider key shapes", () => {
   it("masks the key shapes of every provider the app can call, with no vault list at all", () => {
@@ -171,5 +172,41 @@ describe("createStreamRedactor", () => {
 
   it("ignores secrets that are too short to be told apart from words", () => {
     expect(run(["a sk b"], ["sk"]).join("")).toBe("a sk b");
+  });
+});
+
+describe("redactEvent: the partial reply of a call cut short", () => {
+  it("masks a provider key and a literal secret inside partialText and partialReasoning", () => {
+    const event = {
+      v: 1,
+      sid: "01TEST",
+      seq: 4,
+      ts: 1,
+      t: 40,
+      type: "call.failed",
+      cls: "core",
+      lvl: "error",
+      round: 1,
+      phase: "answer",
+      seat: 0,
+      call: "answer.1.0",
+      att: 1,
+      parent: 2,
+      data: {
+        class: "error",
+        message: "Cancelled",
+        latencyMs: 12,
+        partialText: "use sk-ant-api03-AbCdEf_1234567890 or LITERALKEY12345 here",
+        partialReasoning: "weighing LITERALKEY12345",
+      },
+    } as CouncilEvent;
+    const clean = redactEvent(event, ["LITERALKEY12345"]);
+    const text = JSON.stringify(clean);
+    expect(text).not.toContain("sk-ant-api03");
+    expect(text).not.toContain("LITERALKEY12345");
+    expect(clean.data.partialText).toBe("use [REDACTED] or [REDACTED] here");
+    expect(clean.data.partialReasoning).toBe("weighing [REDACTED]");
+    expect(clean.data.message).toBe("Cancelled");
+    expect(event.data.partialText).toContain("sk-ant-api03");
   });
 });

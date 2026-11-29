@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactElement, type ReactNode } from "react";
 import type { CouncilEvent } from "@/core/types";
 import { DecisionSeal } from "@/hall/glyphs";
 import { glyphChar } from "@/hall/glyphChars";
+import { isCancelledCallMessage } from "@/hall/stopped";
 import type { Locale } from "@/i18n";
 import { buildCallView, type CallAttemptView, type CallView } from "./callView";
 import { callRows, type CallStatus } from "./calls";
@@ -101,6 +102,8 @@ function StreamPanel({ view, t }: { view: CallView; t: Translate }): ReactElemen
   const att = picked ?? lastAttempt(view)?.att ?? 0;
   const attempt = view.attempts.find((item) => item.att === att) ?? null;
   const streamed = attempt && attempt.deltas.length > 0;
+  // A log without trace keeps a cut-short call's reply only in its `call.failed`: shown as one piece.
+  const partial = attempt && !streamed ? attempt.partial : null;
   return (
     <div>
       <AttemptPicker view={view} value={att} onChange={setPicked} t={t} />
@@ -110,6 +113,11 @@ function StreamPanel({ view, t }: { view: CallView; t: Translate }): ReactElemen
           <p className="ins-meta">{t("insp_streamChunks", { n: attempt.deltas.length })}</p>
           <TextBlock text={attempt.streamed} label={t("insp_tab_stream")} t={t} />
           <p className="ins-note">{t("insp_streamNote")}</p>
+        </>
+      ) : partial !== null && attempt ? (
+        <>
+          <p className="ins-meta">{t(isCancelledCallMessage(attempt.error) ? "insp_streamPartialStopped" : "insp_streamPartialFailed")}</p>
+          <TextBlock text={partial} label={t("insp_tab_stream")} t={t} />
         </>
       ) : (
         <>

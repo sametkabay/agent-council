@@ -185,3 +185,25 @@ describe("InspectorPanel seat filter", () => {
     vi.restoreAllMocks();
   });
 });
+
+describe("inspector: a call cut short", () => {
+  it("shows its partial reply on the Stream tab, in one piece, with a label that says it was stopped", async () => {
+    const { makeEvent } = await import("@/testing/sampleEvents");
+    const base = { phase: "answer", round: 1, seat: 0, call: "answer.1.0", att: 1 } as const;
+    const events = [
+      makeEvent(1, "call.started", { ...base, data: { prompt: "p" } }),
+      makeEvent(2, "call.failed", { ...base, lvl: "error", data: { message: "Cancelled", latencyMs: 60, partialText: "Close the street" } }),
+    ];
+    render(<InspectorPanel events={events} seatNames={["Ada", "Bo", "Cy"]} locale="en" started onFilterLog={() => {}} />);
+    fireEvent.click(screen.getByRole("tab", { name: "Stream" }));
+    expect(screen.queryByText(/No stream events for this call/)).toBeNull();
+    expect(screen.getByText("Partial: stopped before it finished. What streamed by then, in one piece:")).toBeTruthy();
+    expect(screen.getByText("Close the street")).toBeTruthy();
+    cleanup();
+    // A provider error cut the reply short: the same reply, labelled as a failure, not a stop.
+    const failedEvents = [events[0]!, makeEvent(2, "call.failed", { ...base, lvl: "error", data: { message: "HTTP 503", latencyMs: 60, partialText: "Close the street" } })];
+    render(<InspectorPanel events={failedEvents} seatNames={["Ada", "Bo", "Cy"]} locale="en" started onFilterLog={() => {}} />);
+    fireEvent.click(screen.getByRole("tab", { name: "Stream" }));
+    expect(screen.getByText("Partial: the call failed before it finished. What streamed by then, in one piece:")).toBeTruthy();
+  });
+});

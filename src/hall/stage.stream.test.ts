@@ -100,3 +100,38 @@ describe("stage: streamed reply and thought", () => {
     }
   });
 });
+
+describe("stage: a call cut short keeps its reply", () => {
+  const failed = (data: Record<string, unknown>, seq = 4) =>
+    makeEvent(seq, "call.failed", { seat: 0, phase: "answer", round: 1, call: "answer.1.0", att: 1, lvl: "error", data: { message: "Cancelled", latencyMs: 30, ...data } });
+
+  it("keeps the streamed reply and the thought on the failed seat, not live any more", () => {
+    const state = feed([started(0), delta(0, "answer", { text: "Close the ", reasoning: "Weigh " }), delta(0, "answer", { text: "street", reasoning: "it." }), failed({ partialText: "Close the street", partialReasoning: "Weigh it." })]);
+    const seat = state.seats[0]!;
+    expect(seat.failed).toBe(true);
+    expect(seat.status).toBe("failed");
+    expect(streamedAnswer(seat.stream)).toBe("Close the street");
+    expect(seat.thought).toBe("Weigh it.");
+  });
+
+  it("feeds a stored session the same way: the failed call alone carries the reply", () => {
+    const state = feed([started(0), failed({ partialText: "Close the street" })]);
+    expect(state.seats[0]!.status).toBe("failed");
+    expect(streamedAnswer(state.seats[0]!.stream)).toBe("Close the street");
+  });
+
+  it("an older failed call with no partial reply leaves nothing to show", () => {
+    const state = feed([started(0), failed({})]);
+    expect(state.seats[0]!.failed).toBe(true);
+    expect(streamedAnswer(state.seats[0]!.stream)).toBe("");
+    expect(state.seats[0]!.thought).toBe("");
+  });
+
+  it("a retry starts from nothing, and the partial reply of the failed attempt goes with it", () => {
+    let state = feed([started(0), failed({ partialText: "half an" }), makeEvent(5, "call.retry", { seat: 0, phase: "answer", round: 1, call: "answer.1.0", att: 1, data: { next: 2 } })]);
+    expect(streamedAnswer(state.seats[0]!.stream)).toBe("half an");
+    state = feed([makeEvent(6, "call.started", { seat: 0, phase: "answer", round: 1, call: "answer.1.0", att: 2 })], state);
+    expect(state.seats[0]!.stream.raw).toBe("");
+    expect(state.seats[0]!.failed).toBe(false);
+  });
+});

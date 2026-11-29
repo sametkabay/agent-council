@@ -144,3 +144,32 @@ describe("a long wait for a first token", () => {
     expect(chip(0)).toBe("Thinking");
   });
 });
+
+describe("stage card of a call cut short", () => {
+  it("keeps the streamed reply under Stopped, and it is not drawn as live", () => {
+    const failed = makeEvent(3, "call.failed", {
+      seat: 0,
+      phase: "answer",
+      round: 1,
+      call: "answer.1.0",
+      att: 1,
+      lvl: "error",
+      data: { message: "Cancelled", latencyMs: 40, partialText: "Close the street" },
+    });
+    // The session ends on the stop: its failure names the cut call, which is how the hall knows it was stopped.
+    const ended = makeEvent(5, "session.failed", { round: null, phase: null, seat: null, data: { code: "call_failed", message: "answer.1.0 failed: Cancelled" } });
+    const state = [failed, ended].reduce(reduceStage, writing(delta({ text: "Close the street" })));
+    show(state);
+    const text = card(0).querySelector(".live-text")!;
+    expect(text.textContent).toBe("Close the street");
+    expect(text.getAttribute("data-live")).toBeNull();
+    expect(card(0).querySelector(".live-lines")).toBeNull();
+    expect(chip(0)).toBe("Stopped");
+  });
+
+  it("shows the placeholder for a failed seat that streamed nothing", () => {
+    show(reduceStage(writing(), makeEvent(3, "call.failed", { seat: 0, phase: "answer", round: 1, call: "answer.1.0", att: 1, data: { message: "HTTP 503" } })));
+    expect(card(0).querySelector(".live-text")).toBeNull();
+    expect(card(0).textContent).toContain("No answer came from this seat.");
+  });
+});

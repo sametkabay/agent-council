@@ -14,6 +14,11 @@ export interface CallAttemptView {
   deltas: string[];
   /** The deltas joined. */
   streamed: string;
+  /**
+   * What a cut-short attempt had streamed, from `call.failed` (`partialText`). It is the reply in one
+   * piece for a log that kept no `call.delta`; null when the attempt did not fail mid-reply.
+   */
+  partial: string | null;
   /** What the model thought before it answered: the completed call's record, or the streamed pieces. Null when it did not think. */
   reasoning: string | null;
   /** Raw model output from `call.raw`, when the log kept trace events. */
@@ -214,6 +219,7 @@ export function buildCallView(events: readonly CouncilEvent[], call: string): Ca
           repair: data.repair === true,
           deltas: [],
           streamed: "",
+          partial: null,
           reasoning: null,
           raw: null,
           stderr: null,
@@ -249,6 +255,12 @@ export function buildCallView(events: readonly CouncilEvent[], call: string): Ca
           attempt.outcome = event.type === "call.completed" ? "completed" : "failed";
           attempt.chars = typeof data.chars === "number" ? data.chars : null;
           if (typeof data.reasoning === "string" && data.reasoning !== "") attempt.reasoning = data.reasoning;
+          if (event.type === "call.failed") {
+            const partial = text(data.partialText);
+            if (partial !== null && partial !== "") attempt.partial = partial;
+            const thought = text(data.partialReasoning);
+            if (thought !== null && thought !== "" && attempt.reasoning === null) attempt.reasoning = thought;
+          }
           attempt.error = event.type === "call.failed" ? text(data.message) : null;
           attempt.durationMs = latencyOf(event) ?? clockMs(started.get(event.att), event.t);
         }

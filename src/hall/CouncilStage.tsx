@@ -126,7 +126,8 @@ function SeatItem({ seat, state, agent, model, t, locale, mode, lines, preview, 
   const label = t("hallSeatLabel", { n: number, glyph: glyphChar(seat.seat), name: empty ? heading : model === "" ? agent : `${agent} (${model})`, state: stateText });
 
   const text = seat.text === null ? "" : plainText(seat.text);
-  const streamed = seat.status === "writing" ? plainText(streamedAnswer(seat.stream)) : "";
+  // A failed seat keeps what its cut-short call streamed (not live any more), so the card does not go blank.
+  const streamed = seat.status === "writing" || seat.status === "failed" ? plainText(streamedAnswer(seat.stream)) : "";
   const thought = seat.thought.trim();
   const showThought = thoughtOpen && thought !== "";
   const flowing = seat.status === "writing" || seat.status === "reading";
@@ -146,7 +147,7 @@ function SeatItem({ seat, state, agent, model, t, locale, mode, lines, preview, 
   else if (status === "failed" && text === "" && streamed === "") body = <span className="live-hint">{t("stage_failedBody")}</span>;
   else if (streamed !== "") {
     body = (
-      <span className="live-text" data-live="true">
+      <span className="live-text" data-live={seat.status === "writing" ? "true" : undefined}>
         {streamed}
       </span>
     );

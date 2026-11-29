@@ -240,3 +240,37 @@ describe("export leak test", () => {
     expect(JSON.stringify(gated.session)).not.toContain(leaks[0]);
   });
 });
+
+describe("import of a call cut short", () => {
+  // Appended after the sample's own events, so the seq keeps rising.
+  const failedEvent = (data: Record<string, unknown>, seq: number) => ({ ...events[0], seq, type: "call.failed", cls: "core", lvl: "error", data });
+  const nextSeq = (base: CouncilEvent[]) => (base.at(-1)?.seq ?? 0) + 1;
+
+  it("accepts the partial reply of a stopped call and keeps it", () => {
+    const base = events.filter((event) => event.type !== "call.failed");
+    const file = JSON.stringify({
+      kind: SESSION_KIND,
+      v: 1,
+      events: [...base, failedEvent({ class: "error", message: "Cancelled", latencyMs: 9, partialText: "Close the", partialReasoning: "hm" }, nextSeq(base))],
+    });
+    const result = importSession(file);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const kept = result.session.events.find((event) => event.type === "call.failed")!;
+    expect(kept.data.partialText).toBe("Close the");
+    expect(kept.data.partialReasoning).toBe("hm");
+  });
+
+  it("reads an older call.failed that has no partial reply as before", () => {
+    const base = events.filter((event) => event.type !== "call.failed");
+    const old = failedEvent({ class: "error", message: "HTTP 503", latencyMs: 9 }, nextSeq(base));
+    const result = importSession(JSON.stringify({ kind: SESSION_KIND, v: 1, events: [...base, old] }));
+    expect(result.ok).toBe(true);
+  });
+
+  it("refuses a partial reply that is not text", () => {
+    const base = events.filter((event) => event.type !== "call.failed");
+    const broken = failedEvent({ class: "error", message: "x", partialText: 42 }, nextSeq(base));
+    expect(bad(JSON.stringify({ kind: SESSION_KIND, v: 1, events: [...base, broken] }))).toMatch(/call\.failed\): data\.partialText/);
+  });
+});
