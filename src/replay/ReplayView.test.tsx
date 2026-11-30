@@ -204,6 +204,20 @@ describe("ReplayView", () => {
     expect(position()).toContain(`Step ${total} / ${total}`);
   });
 
+  it("the Log badge's error count is taken over the same events as its total, even when a hidden trace event carries an error level (AGE-202)", () => {
+    // Engine errors are core events; this stray trace event stands in for a recording that marks one as an error.
+    const base = sampleEvents();
+    const stray = makeEvent(0, "call.delta", { round: 1, seat: 0, call: "answer.1.0", att: 1, lvl: "error", data: { text: "x" } });
+    const events = [...base.slice(0, 3), stray, ...base.slice(3)].map((event, index) => ({ ...event, seq: index + 1 }));
+    const errors = events.filter((event) => event.cls === "core" && event.lvl === "error").length;
+    expect(errors).toBeGreaterThan(0);
+    render(<Harness events={events} />);
+    const logTab = screen.getByRole("tab", { name: new RegExp(`^Log, ${total} events, ${errors} errors`) });
+    const pills = logTab.querySelectorAll(".ins-count-pill");
+    expect(pills[0]?.textContent).toBe(String(total));
+    expect(pills[1]?.textContent?.trim()).toBe(`!${errors}`);
+  });
+
   it("imports a file dropped on the replay (the button lives in History)", () => {
     const onImport = vi.fn();
     render(<Harness onImport={onImport} />);

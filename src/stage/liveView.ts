@@ -40,10 +40,17 @@ export function stageStopped(state: StageState): boolean {
   return (state.status === "failed" || state.phase === "failed") && isStoppedMessage(state.failure);
 }
 
-/** "7,0" / "7.0": one decimal, the language's own separator. `null` when there is no measured time (never "0"). */
-export function formatSeconds(ms: number | null, locale: Locale): string | null {
+/**
+ * A measured time with its unit: "6 ms" under a second, "7.0 s" / "7,0 sn" from there (one decimal, the
+ * language's own separator). A time that rounds to nothing is "<1 ms", never "0" (AGENTS.md: no 0 ms).
+ * `null` when no time was measured (a missing or zero value).
+ */
+export function formatMeasured(ms: number | null, locale: Locale): string | null {
   if (ms === null || !Number.isFinite(ms) || ms <= 0) return null;
-  return new Intl.NumberFormat(locale === "tr" ? "tr-TR" : "en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(ms / 1000);
+  const whole = Math.round(ms);
+  if (whole < 1000) return whole < 1 ? "<1 ms" : `${whole} ms`;
+  const seconds = new Intl.NumberFormat(locale === "tr" ? "tr-TR" : "en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(ms / 1000);
+  return `${seconds} ${locale === "tr" ? "sn" : "s"}`;
 }
 
 export type CardKindKey = { key: "answer" | "revising" | "revised"; round: number };

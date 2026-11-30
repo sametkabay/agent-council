@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { initialStage, type SeatState, type StageState } from "@/hall/stage";
 import { THINK_LONG_MS } from "@/ui/motion";
 import { agentName, modelLabels, SEAT_AGENT_NAMES } from "./agentNames";
-import { cardKind, cardLines, finishedSeats, formatSeconds, hasTokens, seatStatusKey, stageStopped, tablePhase } from "./liveView";
+import { cardKind, cardLines, finishedSeats, formatMeasured, hasTokens, seatStatusKey, stageStopped, tablePhase } from "./liveView";
 import { stageModeForWidth } from "./stageMode";
 
 const seat = (patch: Partial<SeatState> = {}): SeatState => ({ ...initialStage(2).seats[0]!, ...patch });
@@ -35,15 +35,30 @@ describe("seatStatusKey", () => {
   });
 });
 
-describe("formatSeconds", () => {
-  it("is one decimal in the language's own separator, and null for no time (never 0)", () => {
-    expect(formatSeconds(7040, "en")).toBe("7.0");
-    expect(formatSeconds(7040, "tr")).toBe("7,0");
-    expect(formatSeconds(72_300, "en")).toBe("72.3");
-    expect(formatSeconds(0, "en")).toBeNull();
-    expect(formatSeconds(null, "en")).toBeNull();
-    expect(formatSeconds(Number.NaN, "en")).toBeNull();
-    expect(formatSeconds(-5, "en")).toBeNull();
+describe("formatMeasured", () => {
+  it("is one decimal in seconds from a second on, in the language's own separator", () => {
+    expect(formatMeasured(7040, "en")).toBe("7.0 s");
+    expect(formatMeasured(7040, "tr")).toBe("7,0 sn");
+    expect(formatMeasured(72_300, "en")).toBe("72.3 s");
+  });
+
+  it("is whole milliseconds under a second, never 0.0 s (AGE-202)", () => {
+    expect(formatMeasured(6, "en")).toBe("6 ms");
+    expect(formatMeasured(42.4, "en")).toBe("42 ms");
+    expect(formatMeasured(820, "tr")).toBe("820 ms");
+    expect(formatMeasured(0.4, "en")).toBe("<1 ms");
+  });
+
+  it("moves to seconds where the rounded milliseconds reach a whole second", () => {
+    expect(formatMeasured(999.6, "en")).toBe("1.0 s");
+    expect(formatMeasured(999, "en")).toBe("999 ms");
+  });
+
+  it("is null for no time: a missing, zero or negative value (never 0)", () => {
+    expect(formatMeasured(0, "en")).toBeNull();
+    expect(formatMeasured(null, "en")).toBeNull();
+    expect(formatMeasured(Number.NaN, "en")).toBeNull();
+    expect(formatMeasured(-5, "en")).toBeNull();
   });
 });
 
