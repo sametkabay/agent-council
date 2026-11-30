@@ -129,7 +129,8 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
   const numbers = numberFormat(locale);
   const shown: ShellTab = mobile ? tab : tab === "hall" ? "inspector" : tab;
   const answers = useMemo(() => answerProgress(snapshot.applied), [snapshot.applied]);
-  const errors = useMemo(() => snapshot.all.filter((event) => event.lvl === "error").length, [snapshot.all]);
+  // The badge counts the same events as its total: the log's pool (`steps`), not the trace that is hidden from it.
+  const errors = useMemo(() => snapshot.steps.filter((event) => event.lvl === "error").length, [snapshot.steps]);
 
   // A replay opens with the cursor on Play. The sample record also starts by itself; leaving the view pauses it.
   const autoplay = source !== null && autoplays(source.kind);

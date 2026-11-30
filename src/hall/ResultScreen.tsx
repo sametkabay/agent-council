@@ -13,6 +13,7 @@ import { readerFromEvents } from "@/stage/readerView";
 import { SeatReader } from "@/stage/SeatReader";
 import { agentName, modelLabels } from "@/stage/agentNames";
 import { shortenModelName } from "@/stage/modelName";
+import { useMediaQuery } from "@/ui/useMediaQuery.ts";
 import { agentColor, glyphChar } from "./glyphChars";
 import { GlyphIcon } from "./glyphs";
 import { numberFormat } from "./hallText";
@@ -25,6 +26,9 @@ import type { AnswerView, ResultView, WhyView } from "./resultView";
 
 /** A model name next to a seat's name keeps at most this many characters; the full name sits in `title`. */
 const WHO_MODEL_MAX = 30;
+/** On a phone the answer row has the width of one column: the model name is cut shorter (AGE-196). */
+const WHO_MODEL_MAX_NARROW = 16;
+const PHONE_QUERY = "(max-width: 639px)";
 
 interface ResultScreenProps {
   locale: Locale;
@@ -52,6 +56,7 @@ type Translator = (key: MessageKey, vars?: Record<string, string | number>) => s
  */
 function Who({ locale, seat, model }: { locale: Locale; seat: number; model: string | undefined }) {
   const name = agentName(locale, seat);
+  const modelMax = useMediaQuery(PHONE_QUERY) ? WHO_MODEL_MAX_NARROW : WHO_MODEL_MAX;
   return (
     <span className="result-who" style={{ "--agent": agentColor(seat) } as CSSProperties}>
       <span className="result-who__glyph">
@@ -61,7 +66,7 @@ function Who({ locale, seat, model }: { locale: Locale; seat: number; model: str
       <span className="result-who__name">{name}</span>
       {model ? (
         <span className="result-who__model" title={model}>
-          {shortenModelName(model, WHO_MODEL_MAX)}
+          {shortenModelName(model, modelMax)}
         </span>
       ) : null}
     </span>

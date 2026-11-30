@@ -19,6 +19,16 @@ describe("shortenModelName (ui-ux-v3 §2.2, B23)", () => {
     expect(cut.endsWith("2026")).toBe(true);
   });
 
+  it("on a narrow phone column the provider goes first, and the model name stays whole when it fits (AGE-196)", () => {
+    expect(shortenModelName("evren/gemma-4-31b", 12)).toBe("gemma-4-31b");
+    expect(shortenModelName("evren/deepseek-v4.1-flash", 16)).toBe("deepseek-…-flash");
+    expect(shortenModelName("evren/deepseek-v4.1-flash", 16, 0.4)).toBe("deepse…4.1-flash");
+    for (const name of ["evren/gemma-4-31b", "evren/qwen3.8-flash-next", "evren/deepseek-v4.1-flash"]) {
+      expect(shortenModelName(name, 12).length).toBeLessThanOrEqual(12);
+      expect(shortenModelName(name, 12).includes("evren")).toBe(false);
+    }
+  });
+
   it("keeps the requested length and never returns more than the maximum", () => {
     for (const max of [2, 5, 9, 20]) {
       expect(shortenModelName("provider/a-very-long-model-identifier-v3", max).length).toBeLessThanOrEqual(max);

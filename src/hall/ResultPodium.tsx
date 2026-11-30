@@ -4,12 +4,16 @@ import type { Locale, MessageKey } from "@/i18n";
 import { translate } from "@/i18n";
 import { agentName } from "@/stage/agentNames";
 import { shortenModelName } from "@/stage/modelName";
+import { useMediaQuery } from "@/ui/useMediaQuery.ts";
 import { glyphChar } from "./glyphChars";
 import { GlyphIcon } from "./glyphs";
 import { numberFormat } from "./hallText";
 
 /** A model name on the podium keeps at most this many characters; the full name sits in `title`. */
 const PODIUM_MODEL_MAX = 24;
+/** On a phone a seat is one third of the width (ui-ux-v3 §5.3): the name is cut shorter, so it stays in its column. */
+const PODIUM_MODEL_MAX_NARROW = 12;
+const PHONE_QUERY = "(max-width: 639px)";
 
 export interface PodiumSeat {
   seat: number;
@@ -45,6 +49,7 @@ interface PodiumProps {
 export function ResultPodium({ locale, seats, models, label, canGo, onGo, stopped = false }: PodiumProps): ReactElement {
   const t = (key: MessageKey, vars?: Record<string, string | number>) => translate(locale, key, vars);
   const numbers = numberFormat(locale);
+  const modelMax = useMediaQuery(PHONE_QUERY) ? PODIUM_MODEL_MAX_NARROW : PODIUM_MODEL_MAX;
   return (
     <ol className="podium" aria-label={label}>
       {seats.map((item) => {
@@ -79,7 +84,7 @@ export function ResultPodium({ locale, seats, models, label, canGo, onGo, stoppe
               </span>
               {model ? (
                 <span className="podium__model" title={model}>
-                  {shortenModelName(model, PODIUM_MODEL_MAX)}
+                  {shortenModelName(model, modelMax)}
                 </span>
               ) : null}
               <span className="podium__meta" data-state={item.state}>

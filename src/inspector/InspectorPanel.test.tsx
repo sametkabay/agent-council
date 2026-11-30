@@ -206,4 +206,18 @@ describe("inspector: a call cut short", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Stream" }));
     expect(screen.getByText("Partial: the call failed before it finished. What streamed by then, in one piece:")).toBeTruthy();
   });
+
+  it("a call that ended while the session runs (not in the log yet) shows its time, never a dash (AGE-196)", () => {
+    const stream = { call: "critique.1.0", seat: 0 as const, phase: "critique" as const, round: 1, att: 1, text: "", reasoning: "", done: true, ms: 12_900 };
+    render(<InspectorPanel events={[]} seatNames={["Ada", "Bo", "Cy"]} locale="en" started onFilterLog={() => {}} streams={[stream]} />);
+    const row = screen.getByRole("option");
+    expect(row.textContent).toMatch(/12\.9 s/);
+    expect(row.textContent).not.toMatch(/—/);
+  });
+
+  it("a finished call with no measured time at all still says '—', and why", () => {
+    const stream = { call: "critique.1.0", seat: 0 as const, phase: "critique" as const, round: 1, att: 1, text: "", reasoning: "", done: true, ms: null };
+    render(<InspectorPanel events={[]} seatNames={["Ada", "Bo", "Cy"]} locale="en" started onFilterLog={() => {}} streams={[stream]} />);
+    expect(screen.getByRole("option").textContent).toMatch(/—/);
+  });
 });

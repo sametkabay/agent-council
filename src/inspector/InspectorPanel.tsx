@@ -31,7 +31,10 @@ interface InspectorPanelProps {
 
 const NO_STREAMS: readonly LiveStream[] = [];
 
-/** A running call as a row of the list, until the log has it. */
+/**
+ * A running call as a row of the list, until the log has it. A call that has ended but is not in the log
+ * yet (its phase is still open) takes its time from the stream, so it reads "Done 12.9 s", not "Done —".
+ */
 function liveRow(stream: LiveStream): CallRow {
   return {
     call: stream.call,
@@ -42,7 +45,7 @@ function liveRow(stream: LiveStream): CallRow {
     attempts: stream.att,
     firstSeq: Number.MAX_SAFE_INTEGER,
     status: stream.done ? "done" : "running",
-    durationMs: null,
+    durationMs: stream.done ? (stream.ms ?? null) : null,
     ...(stream.done || stream.text === "" ? {} : { writing: true }),
   };
 }

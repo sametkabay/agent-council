@@ -171,7 +171,8 @@ button.podium__go:focus-visible { outline: none; box-shadow: var(--ring); }
 .result-who { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-weight: 600; color: var(--c-text); }
 .result-who__glyph { display: inline-grid; flex: none; place-items: center; width: 26px; height: 26px; border: 2px solid var(--agent); border-radius: 50%; background: var(--c-surface); }
 .result-who__name { flex: none; }
-.result-who__model { min-width: 0; overflow: hidden; color: var(--c-text-muted); font-size: var(--fs-sm); font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+/* The name is shortened by `shortenModelName` before it gets here; CSS only keeps it from spilling over its neighbour. */
+.result-who__model { min-width: 0; overflow: hidden; color: var(--c-text-muted); font-size: var(--fs-sm); font-weight: 400; text-overflow: clip; white-space: nowrap; }
 
 /* ---- What changed: closed, with its summary line always showing (B8) --------------------------- */
 
@@ -242,7 +243,9 @@ button.podium__go:focus-visible { outline: none; box-shadow: var(--ring); }
   /* Three to a row, each seat stacked: avatar over name, so six seats take two short rows. */
   .podium { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); align-items: start; gap: var(--sp-2); padding: var(--sp-3); }
   .podium__go { flex-direction: column; width: 100%; gap: var(--sp-1); padding: var(--sp-3) var(--sp-1) var(--sp-2); text-align: center; }
-  .podium__text { justify-items: center; width: 100%; }
+  /* The text cells stretch to their column: a centred child would take its full width and spill over the next seat (AGE-196). */
+  .podium__text { justify-items: stretch; width: 100%; min-width: 0; text-align: center; }
+  .podium__name, .podium__model { min-width: 0; max-width: 100%; }
   .podium__seat[data-winner="true"] .podium__avatar { width: 56px; height: 56px; }
   .result-question { font-size: var(--fs-h2); line-height: var(--lh-h2); }
 }

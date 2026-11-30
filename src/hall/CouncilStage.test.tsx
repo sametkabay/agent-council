@@ -179,6 +179,21 @@ describe("council stage markup", () => {
     expect(html).toContain("Starting");
   });
 
+  it("a seat stopped before its answer says so, and shows no loading lines (AGE-196)", async () => {
+    const events = await log();
+    let state = stateAt(events, 3, (e) => e.type === "phase.started" && e.phase === "answer");
+    for (const seat of [0, 1, 2]) {
+      state = reduceStage(
+        state,
+        makeEvent(900 + seat, "call.failed", { seat, phase: "answer", round: 1, call: `answer.1.${seat}`, att: 1, data: { class: "error", message: "Cancelled", latencyMs: 800 } }),
+      );
+    }
+    state = reduceStage(state, makeEvent(950, "session.failed", { data: { code: "call_failed", message: "answer.1.0 failed: Cancelled" } }));
+    const html = render(state);
+    expect(count(html, 'class="live-lines"')).toBe(0);
+    expect(count(html, "Stopped before an answer came.")).toBe(3);
+  });
+
   it("a writing seat shows placeholder lines and 'Thinking' in the chip, and the table says so too", async () => {
     const events = await log();
     const writing = stateAt(events, 3, (e) => e.type === "phase.started" && e.phase === "answer");
