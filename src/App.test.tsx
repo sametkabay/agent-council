@@ -40,13 +40,30 @@ async function openSample() {
 }
 
 describe("sample record from History", () => {
-  it("opens the recording at step 0 and steps through it without a single network call", async () => {
-    // The counter counts steps (core events), the same unit as the Log badge.
-    const total = sample.events.filter((event) => event.cls === "core").length;
+  // The counter counts steps (core events), the same unit as the Log badge.
+  const total = sample.events.filter((event) => event.cls === "core").length;
+  const position = () => document.querySelector(".rp-position")?.textContent ?? "";
+
+  it("plays by itself from the start, and Pause stops it where it is", async () => {
     render(<App />);
     await openSample();
-    await waitFor(() => expect(document.querySelector(".rp-position")?.textContent).toContain(`Step 0 / ${total}`), { timeout: 3000 });
+    expect(await screen.findByRole("button", { name: "Pause" })).toBeTruthy();
+    // The sample is there to be watched: the position moves on without a click.
+    await waitFor(() => expect(position()).toMatch(/^Step [1-9]\d* \//), { timeout: 3000 });
+
+    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+    expect(screen.getByRole("button", { name: "Play" })).toBeTruthy();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("opens the recording at step 0 and steps through it without a single network call", async () => {
+    render(<App />);
+    await openSample();
+    // Autoplay moves the position as soon as the recording opens, so a check of step 0 has to come after Pause.
+    fireEvent.click(await screen.findByRole("button", { name: "Pause" }));
     expect(screen.getByRole("note").textContent).toContain("no provider calls");
+    fireEvent.click(screen.getByRole("button", { name: "To start" }));
+    await waitFor(() => expect(position()).toContain(`Step 0 / ${total}`));
 
     fireEvent.click(screen.getByRole("button", { name: "Step forward" }));
     fireEvent.click(screen.getByRole("button", { name: "To end" }));
