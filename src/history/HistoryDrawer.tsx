@@ -34,7 +34,8 @@ export interface HistoryDrawerProps {
   /** The session's result screen. */
   onOpen: (sid: string) => void;
   onReplay: (sid: string) => void;
-  onExport: (sid: string) => void;
+  /** Resolves true once the file was downloaded; the toast waits for it. */
+  onExport: (sid: string) => Promise<boolean>;
   /** Deletes the session and, when it can, hands back the way to bring it back (the toast's Undo). */
   onDelete: (sid: string) => Promise<(() => Promise<void>) | undefined>;
   /** The pinned sample recording. */
@@ -173,10 +174,11 @@ export function HistoryDrawer(props: HistoryDrawerProps) {
                         {
                           label: t("hsExport"),
                           icon: <Download size={16} strokeWidth={1.75} />,
-                          onSelect: () => {
-                            props.onExport(item.sid);
-                            toast({ tone: "success", message: t("hsExported") });
-                          },
+                          onSelect: () =>
+                            void props.onExport(item.sid).then(
+                              (ok) => toast(ok ? { tone: "success", message: t("hsExported") } : { tone: "danger", message: t("hsExportFailed") }),
+                              () => toast({ tone: "danger", message: t("hsExportFailed") }),
+                            ),
                         },
                         { label: t("hsDelete"), icon: <Trash2 size={16} strokeWidth={1.75} />, danger: true, onSelect: () => void remove(item) },
                       ]}

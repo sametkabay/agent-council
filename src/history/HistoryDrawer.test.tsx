@@ -32,7 +32,7 @@ function setup(over: Partial<HistoryDrawerProps> = {}, locale: Locale = "en") {
     onDismissError: vi.fn(),
     onOpen: vi.fn(),
     onReplay: vi.fn(),
-    onExport: vi.fn(),
+    onExport: vi.fn(async () => true),
     onDelete: vi.fn(async () => undefined),
     onSample: vi.fn(),
     onImport: vi.fn(),
@@ -173,6 +173,24 @@ describe("HistoryDrawer", () => {
     rowMenu("Rewrite it in Rust?", "Export");
     expect(props.onExport).toHaveBeenCalledWith("b");
     expect(await screen.findByText("Record downloaded (.json)")).toBeTruthy();
+  });
+
+  it("the export toast waits for the download: no success while it runs, an error when it fails (N2)", async () => {
+    let finish: (ok: boolean) => void = () => {};
+    setup({ onExport: vi.fn(() => new Promise<boolean>((resolve) => (finish = resolve))) });
+    rowMenu("Rewrite it in Rust?", "Export");
+    await Promise.resolve();
+    expect(screen.queryByText("Record downloaded (.json)")).toBeNull();
+    finish(false);
+    expect(await screen.findByText("The record could not be exported.")).toBeTruthy();
+    expect(screen.queryByText("Record downloaded (.json)")).toBeNull();
+  });
+
+  it("a rejected export says it failed, not that it was downloaded", async () => {
+    setup({ onExport: vi.fn(async () => Promise.reject(new Error("idb"))) });
+    rowMenu("Rewrite it in Rust?", "Export");
+    expect(await screen.findByText("The record could not be exported.")).toBeTruthy();
+    expect(screen.queryByText("Record downloaded (.json)")).toBeNull();
   });
 
   it("each row says what its actions do: Open and Replay are labelled, Export and Delete wait behind ⋯ (B26)", () => {

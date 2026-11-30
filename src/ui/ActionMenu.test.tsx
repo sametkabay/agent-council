@@ -21,6 +21,24 @@ describe("ActionMenu", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("gives the focus back to its trigger once an action is chosen (N1)", () => {
+    let focusedAtSelect: Element | null = null;
+    render(<ActionMenu label="More actions" items={[{ label: "Export", onSelect: () => (focusedAtSelect = document.activeElement) }]} />);
+    const trigger = screen.getByRole("button", { name: "More actions" });
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole("button", { name: "Export" }));
+    expect(document.activeElement).toBe(trigger);
+    expect(focusedAtSelect).toBe(trigger);
+  });
+
+  it("a labelled trigger gets the focus back too", () => {
+    render(<ActionMenu label="Seat shortcuts" text="Seat shortcuts" items={[{ label: "Clear", onSelect: () => {} }]} />);
+    const trigger = screen.getByRole("button", { name: "Seat shortcuts" });
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    expect(document.activeElement).toBe(trigger);
+  });
+
   it("a labelled trigger shows its text with a chevron; a disabled item says why and does nothing", () => {
     const onCopy = vi.fn();
     render(<ActionMenu label="Seat shortcuts" text="Seat shortcuts" items={[{ label: "Duplicate", hint: "The library is full.", disabled: true, onSelect: onCopy }]} />);

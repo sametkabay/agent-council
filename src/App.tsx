@@ -393,10 +393,12 @@ export default function App() {
     openReplay(found.events, { kind: "history" }, namesFromConfig(found.config), found.config);
   };
 
-  const exportRecord = (target: SessionRecord) => {
+  /** Downloads the record; false when it has no session start to name the file by. */
+  const exportRecord = (target: SessionRecord): boolean => {
     const meta = metaFromEvents(target.events, target.config);
-    if (!meta) return;
+    if (!meta) return false;
     downloadText(exportFileName(meta.sid), buildExport(meta, target.events, vault.secrets(), false));
+    return true;
   };
 
   const openSession = async (sid: string) => {
@@ -419,9 +421,14 @@ export default function App() {
     };
   };
 
-  const exportSaved = async (sid: string) => {
-    const found = await storeRef.current?.getSession(sid);
-    if (found) exportRecord(found);
+  /** True only once the file was handed to the browser: a missing or unreadable record says so. */
+  const exportSaved = async (sid: string): Promise<boolean> => {
+    try {
+      const found = await storeRef.current?.getSession(sid);
+      return found ? exportRecord(found) : false;
+    } catch {
+      return false;
+    }
   };
 
   const clearSessions = async () => {
@@ -647,7 +654,7 @@ export default function App() {
             closeOverlay();
             void replaySaved(sid);
           }}
-          onExport={(sid) => void exportSaved(sid)}
+          onExport={exportSaved}
           onDelete={deleteSession}
           onSample={() => {
             closeOverlay();
