@@ -127,9 +127,13 @@ export function ModelForm({
   useEffect(() => onDirty(dirty), [dirty, onDirty]);
   useEffect(() => () => onDirty(false), [onDirty]);
   useEffect(() => () => abort.current?.abort(), []);
+  // The form replaces what opened it (a row's "⋯", a provider card), so it takes the focus: the key
+  // field when the "no key" chip led here, else the first field.
+  const modelFieldId = field("model");
   useEffect(() => {
     if (focusKey && keyField.current) keyField.current.focus();
-  }, [focusKey]);
+    else document.getElementById(modelFieldId)?.focus({ preventScroll: true });
+  }, [focusKey, modelFieldId]);
 
   const patch = useCallback((next: Partial<FormValues>) => setValues((current) => ({ ...current, ...next })), []);
 

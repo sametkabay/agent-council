@@ -511,11 +511,12 @@ html[data-theme="dark"] .segmented__thumb { background: var(--c-accent-soft); bo
 .tabs__tab[aria-selected="true"] { color: var(--c-accent-text); }
 .tabs__icon { display: inline-flex; }
 
-.tabs__panels { flex: 1 1 auto; min-height: 0; overflow: auto; padding: var(--sp-4); }
+/* `--panel-pad` is read by content that bleeds to the panel's edges (the model form's action bar). */
+.tabs__panels { --panel-pad: var(--sp-4); flex: 1 1 auto; min-height: 0; overflow: auto; padding: var(--panel-pad); }
 .tabs__panel[hidden] { display: none; }
 
 @media (min-width: 640px) {
-  .tabs__panels { padding: var(--sp-6); }
+  .tabs__panels { --panel-pad: var(--sp-6); }
 }
 
 @media (pointer: coarse) {

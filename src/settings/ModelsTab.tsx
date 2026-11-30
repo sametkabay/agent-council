@@ -34,6 +34,9 @@ function EmptyTable() {
   );
 }
 
+/** `returnFocus` target when the last row is deleted. */
+const EMPTY = "\u0000empty";
+
 interface NewFlow {
   provider: ProviderId | null;
   from: ModelEntry | null;
@@ -119,6 +122,24 @@ export function ModelsTab({
     return () => clearTimeout(timer);
   }, [marked]);
 
+  // The row's "⋯" goes away while its form shows, and a deleted row takes it along. Where the focus
+  // goes when the list is back: that row's "⋯", or with no row left the empty state's action.
+  const returnFocus = useRef<string | null>(null);
+  useEffect(() => {
+    const target = returnFocus.current;
+    if (!target || view !== "list" || !library.ready) return;
+    let element: HTMLElement | null | undefined;
+    if (target === EMPTY) {
+      if (models.length > 0) return;
+      element = document.querySelector<HTMLElement>(".models .empty-state__action button");
+    } else {
+      const row = [...(listRef.current?.querySelectorAll<HTMLElement>("[data-model-id]") ?? [])].find((item) => item.dataset.modelId === target);
+      element = row?.querySelector<HTMLElement>(".model-row__actions [aria-haspopup]");
+    }
+    returnFocus.current = null;
+    element?.focus({ preventScroll: true });
+  }, [view, library.ready, models]);
+
   const trackDirty = useCallback(
     (value: boolean) => {
       dirty.current = value;
@@ -164,6 +185,9 @@ export function ModelsTab({
   };
 
   const remove = async (entry: ModelEntry) => {
+    const at = models.findIndex((model) => model.id === entry.id);
+    const neighbour = models[at + 1] ?? models[at - 1];
+    returnFocus.current = neighbour ? neighbour.id : EMPTY;
     const removed = await library.remove(entry);
     toast({
       message: t("mdlDeleted", { name: entry.label }),
@@ -178,6 +202,7 @@ export function ModelsTab({
 
   const duplicate = (entry: ModelEntry) => {
     if (full) return;
+    returnFocus.current = entry.id;
     setFlow({ provider: entry.provider, from: entry });
     onNavigate("new");
   };
@@ -324,10 +349,14 @@ export function ModelsTab({
               now={now}
               canDuplicate={!full}
               onTest={() => void library.test(entry)}
-              onEdit={() => onNavigate(entry.id)}
+              onEdit={() => {
+                returnFocus.current = entry.id;
+                onNavigate(entry.id);
+              }}
               onDuplicate={() => duplicate(entry)}
               onDelete={() => void remove(entry)}
               onFixKey={() => {
+                returnFocus.current = entry.id;
                 setFocusKey(true);
                 onNavigate(entry.id);
               }}

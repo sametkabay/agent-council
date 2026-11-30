@@ -135,7 +135,12 @@
 
 /* ---- Model form -------------------------------------------------------------------------- */
 
-.model-form { display: grid; gap: var(--sp-4); }
+/* A column, so a short form still reaches the panel's foot and its action bar sits on the dialog's floor. */
+.model-form { display: flex; flex-direction: column; gap: var(--sp-4); }
+.tabs__panels:has(.model-form) { display: flex; flex-direction: column; }
+.tabs__panel:not([hidden]):has(.model-form),
+.models:has(> .model-form) { display: flex; flex-direction: column; flex: 1 0 auto; }
+.models > .model-form { flex: 1 0 auto; }
 /* "← Provider" sits on the title's line (ui-ux-v3 §4.9, B24); on a phone the title wraps beside its badge. */
 .model-form__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); }
 .model-form__back { flex: none; margin-left: calc(var(--sp-2) * -1); }
@@ -179,10 +184,12 @@
 /* The action bar sticks to the bottom of the scrolling panel so Save is never out of reach. It is one
    row, 64 px (72 px on a phone); the last test, or what a test costs, is a thin strip above it (B24). */
 .model-form__actions {
+  --pad: var(--panel-pad, var(--sp-4));
   position: sticky;
-  bottom: calc(var(--sp-4) * -1);
+  /* One pixel past the padding: a rounded scroll height otherwise leaves a sliver of the form below the bar. */
+  bottom: calc(var(--pad) * -1 - 1px);
   display: grid;
-  margin: 0 calc(var(--sp-4) * -1) calc(var(--sp-4) * -1);
+  margin: auto calc(var(--pad) * -1) calc(var(--pad) * -1);
   border-top: 1px solid var(--c-border);
   background: var(--c-surface);
 }
