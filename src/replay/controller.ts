@@ -4,7 +4,7 @@ import { initialStage, reduceStage, type StageState } from "@/hall/stage";
 import type { StageDriver } from "@/hall/stageDriver";
 import type { Speed } from "@/hall/tokens";
 import { clockMs, latencyOf } from "@/inspector/callView";
-import { nextPhaseSeq, previousPhaseSeq } from "@/inspector/calls";
+import { CANCELLED_CALL, nextPhaseSeq, previousPhaseSeq } from "@/inspector/calls";
 import {
   append,
   appliedCount,
@@ -60,6 +60,8 @@ export interface LiveStream {
   reasoning: string;
   /** The call has ended (completed or failed). */
   done: boolean;
+  /** How it ended, when it did not complete: an error, or a stop (`Cancelled`). A failed call is never "done" to the reader. */
+  ended?: "failed" | "cancelled";
   /** `t` of its `call.started`, to time the call from the clock when the event has no `latencyMs`. */
   startT?: number | null;
   /** The measured time once the call has ended; null (or left out) while it runs or when no time was measured. */
@@ -325,11 +327,18 @@ export class ReplayController {
         return true;
       }
       case "call.completed":
-      case "call.failed":
+      case "call.failed": {
         if (!known) return false;
         // The same time the log gives the call: its measured latency, else the clock from its start. Never a zero.
-        this.streams.set(call, { ...known, done: true, ms: latencyOf(event) ?? clockMs(known.startT ?? undefined, event.t) });
+        const ms = latencyOf(event) ?? clockMs(known.startT ?? undefined, event.t);
+        if (event.type === "call.completed") {
+          this.streams.set(call, { ...known, done: true, ms });
+          return true;
+        }
+        const message = typeof event.data.message === "string" ? event.data.message.trim() : "";
+        this.streams.set(call, { ...known, done: true, ms, ended: CANCELLED_CALL.test(message) ? "cancelled" : "failed" });
         return true;
+      }
       default:
         return false;
     }

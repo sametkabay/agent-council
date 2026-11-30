@@ -36,16 +36,17 @@ const NO_STREAMS: readonly LiveStream[] = [];
  * yet (its phase is still open) takes its time from the stream, so it reads "Done 12.9 s", not "Done —".
  */
 function liveRow(stream: LiveStream): CallRow {
+  const completed = stream.done && stream.ended === undefined;
   return {
     call: stream.call,
     phase: stream.phase,
     round: stream.round,
     seat: stream.seat,
-    outcome: stream.done ? "completed" : "pending",
+    outcome: completed ? "completed" : stream.done ? "failed" : "pending",
     attempts: stream.att,
     firstSeq: Number.MAX_SAFE_INTEGER,
-    status: stream.done ? "done" : "running",
-    durationMs: stream.done ? (stream.ms ?? null) : null,
+    status: completed ? "done" : (stream.ended ?? "running"),
+    durationMs: completed ? (stream.ms ?? null) : null,
     ...(stream.done || stream.text === "" ? {} : { writing: true }),
   };
 }

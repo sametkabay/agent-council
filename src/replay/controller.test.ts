@@ -388,6 +388,20 @@ describe("live progress", () => {
     expect(stage.calls).toEqual([]);
   });
 
+  it("a running call that fails is ended as failed, a stopped one as cancelled, and a retry runs again (ui-ux-v4 §4.1)", () => {
+    const { controller } = setup();
+    controller.startLive();
+    const stream = () => controller.getSnapshot().streams.find((entry) => entry.call === key.call);
+    controller.pushProgress(progressOf(makeEvent(1, "call.started", { ...key, seat: 0 })));
+    controller.pushProgress(progressOf(makeEvent(2, "call.failed", { ...key, seat: 0, data: { message: "HTTP 404: model does not exist", latencyMs: 14 } })));
+    expect(stream()).toMatchObject({ done: true, ended: "failed" });
+    controller.pushProgress(progressOf(makeEvent(3, "call.started", { ...key, seat: 0, att: 2 })));
+    expect(stream()?.done).toBe(false);
+    expect(stream()?.ended).toBeUndefined();
+    controller.pushProgress(progressOf(makeEvent(4, "call.failed", { ...key, seat: 0, att: 2, data: { message: "Cancelled" } })));
+    expect(stream()).toMatchObject({ done: true, ended: "cancelled" });
+  });
+
   describe("a restore erases the effect of progress the log has not caught up with", () => {
     const event = makeEvent(6, "answer.submitted", { ...key, seat: 0, data: { text: "x" } });
 

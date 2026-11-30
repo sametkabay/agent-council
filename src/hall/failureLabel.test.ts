@@ -29,10 +29,11 @@ describe("failure words on a seat (ui-ux-v4 §4.1)", () => {
     expect(failureReasonText(reason, tr)).toBe("sağlayıcı 503 döndü");
   });
 
-  it("announces the failed seat with its state, in both languages", () => {
+  it("announces the failed seat with its cause, in both languages", () => {
     const names = ["Ada", "Bo", "Cy"];
     const note = { id: 1, kind: "seatError" as const, seat: 2, failure: { kind: "model_not_found" as const, status: 400 } };
-    expect(noteText(note, names, "en", en)).toBe("■ Cy: Error · model not found");
-    expect(noteText(note, names, "tr", tr)).toBe("■ Cy: Hata · model bulunamadı");
+    expect(noteText(note, names, "en", en)).toBe("■ Cy: error, model not found");
+    expect(noteText(note, names, "tr", tr)).toBe("■ Cy: hata, model bulunamadı");
+    expect(noteText({ ...note, failure: { kind: "other", status: null } }, names, "tr", tr)).toBe("■ Cy: hata");
   });
 });

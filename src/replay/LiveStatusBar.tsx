@@ -35,18 +35,22 @@ export function LiveStatusBar({
   return (
     <div className="statusbar" role="group" aria-label={t("live_statusLabel")}>
       <p className="statusbar__text">{text}</p>
-      {errors > 0 ? (
-        <button type="button" className="statusbar__error" title={t("stage_errorChipTitle")} onClick={onErrors}>
-          <CircleAlert size={14} strokeWidth={2} aria-hidden="true" />
-          <span>{errors === 1 ? t("stage_errorCount_one") : t("stage_errorCount_other", { n: errors })}</span>
-        </button>
-      ) : null}
-      {slow ? (
-        <span className="statusbar__slow">
-          <span className="statusbar__slow-text">{slow.text}</span>
-          <Button variant="ghost" size="sm" className="statusbar__read" onClick={slow.onRead}>
-            {t("stage_openReader")}
-          </Button>
+      {errors > 0 || slow ? (
+        <span className="statusbar__alerts">
+          {errors > 0 ? (
+            <button type="button" className="statusbar__error" title={t("stage_errorChipTitle")} onClick={onErrors}>
+              <CircleAlert size={14} strokeWidth={2} aria-hidden="true" />
+              <span>{errors === 1 ? t("stage_errorCount_one") : t("stage_errorCount_other", { n: errors })}</span>
+            </button>
+          ) : null}
+          {slow ? (
+            <span className="statusbar__slow">
+              <span className="statusbar__slow-text">{slow.text}</span>
+              <Button variant="ghost" size="sm" className="statusbar__read" onClick={slow.onRead}>
+                {t("stage_openReader")}
+              </Button>
+            </span>
+          ) : null}
         </span>
       ) : null}
       {onSkip ? (

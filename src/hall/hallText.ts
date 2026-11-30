@@ -61,7 +61,10 @@ export function seatReadDetail(seat: SeatState, t: Translate): string {
 export function noteText(note: Note, names: readonly string[], locale: Locale, t: Translate): string {
   const name = note.seat === undefined ? "" : `${glyphChar(note.seat)} ${seatName(names, note.seat, t)}`;
   const median = note.median === undefined ? "" : numberFormat(locale).format(note.median);
-  const state = note.kind === "seatError" ? failureLabel(note.failure ?? { kind: "other", status: null }, t) : "";
-  return t(`hallNote_${note.kind}` as MessageKey, { round: note.round ?? 1, name, median, state });
+  if (note.kind === "seatError") {
+    const reason = failureReasonText(note.failure ?? { kind: "other", status: null }, t);
+    return reason === null ? t("hallNote_seatErrorPlain", { name }) : t("hallNote_seatError", { name, reason });
+  }
+  return t(`hallNote_${note.kind}` as MessageKey, { round: note.round ?? 1, name, median });
 }
 
