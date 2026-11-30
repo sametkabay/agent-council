@@ -4,8 +4,19 @@ import { GlyphIcon } from "@/hall/glyphs";
 import { IdeaCard, type IdeaCardProps } from "./IdeaCard";
 import { shortenModelName } from "./modelName";
 
-/** A model name in a seat header keeps at most this many characters; the full name sits in `title`. */
-export const SEAT_HEADER_MODEL_MAX = 22;
+/**
+ * A model name in a seat header keeps at most this many characters; the full name sits in `title`.
+ * On a phone the header is a full-width row of its own: about 16 characters fit beside the name and chip.
+ */
+export const SEAT_HEADER_MODEL_MAX = 16;
+/**
+ * On the ring the header shares its row with the name and the status chip ("Done · 12.9 s"): about
+ * 70–85 px is left for the model, so 10 characters always fit and the text does not change as the chip
+ * does (AGE-196).
+ */
+export const SEAT_RING_MODEL_MAX = 10;
+/** The ring keeps less of the start and more of the end: "qwen…-next" keeps the version (AGE-196). */
+const RING_HEAD_SHARE = 0.4;
 
 export type SeatUnitLayout = "ring" | "stack";
 
@@ -92,7 +103,7 @@ export function SeatUnit({ seat, name, model, status, ring = false, layout, dock
         <span className="seat-unit__name">{name}</span>
         {model ? (
           <span className="seat-unit__model" title={model}>
-            {shortenModelName(model, SEAT_HEADER_MODEL_MAX)}
+            {layout === "ring" ? shortenModelName(model, SEAT_RING_MODEL_MAX, RING_HEAD_SHARE) : shortenModelName(model, SEAT_HEADER_MODEL_MAX)}
           </span>
         ) : null}
       </span>

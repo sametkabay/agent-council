@@ -144,7 +144,9 @@ function SeatItem({ seat, state, agent, model, t, locale, mode, lines, preview, 
       </span>
     );
   } else if (status === "waiting") body = <span className="live-hint">{t("stage_waitingTurn")}</span>;
-  else if (status === "failed" && text === "" && streamed === "") body = <span className="live-hint">{t("stage_failedBody")}</span>;
+  // A seat the user stopped while it was thinking has no text: it says so, and does not show loading bars (AGE-196 §4).
+  else if ((status === "failed" || status === "stopped") && text === "" && streamed === "")
+    body = <span className="live-hint">{t(status === "stopped" ? "stage_stoppedBody" : "stage_failedBody")}</span>;
   else if (streamed !== "") {
     body = (
       <span className="live-text" data-live={seat.status === "writing" ? "true" : undefined}>

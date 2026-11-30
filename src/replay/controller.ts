@@ -3,6 +3,7 @@ import type { CouncilEvent, EventPhase, LiveEvent } from "@/core/types";
 import { initialStage, reduceStage, type StageState } from "@/hall/stage";
 import type { StageDriver } from "@/hall/stageDriver";
 import type { Speed } from "@/hall/tokens";
+import { clockMs, latencyOf } from "@/inspector/callView";
 import { nextPhaseSeq, previousPhaseSeq } from "@/inspector/calls";
 import {
   append,
@@ -59,6 +60,10 @@ export interface LiveStream {
   reasoning: string;
   /** The call has ended (completed or failed). */
   done: boolean;
+  /** `t` of its `call.started`, to time the call from the clock when the event has no `latencyMs`. */
+  startT?: number | null;
+  /** The measured time once the call has ended; null (or left out) while it runs or when no time was measured. */
+  ms?: number | null;
 }
 
 export interface ReplaySnapshot {
@@ -308,6 +313,8 @@ export class ReplayController {
           text: "",
           reasoning: "",
           done: false,
+          startT: event.t,
+          ms: null,
         });
         return true;
       case "call.delta": {
@@ -320,7 +327,8 @@ export class ReplayController {
       case "call.completed":
       case "call.failed":
         if (!known) return false;
-        this.streams.set(call, { ...known, done: true });
+        // The same time the log gives the call: its measured latency, else the clock from its start. Never a zero.
+        this.streams.set(call, { ...known, done: true, ms: latencyOf(event) ?? clockMs(known.startT ?? undefined, event.t) });
         return true;
       default:
         return false;

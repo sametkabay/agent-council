@@ -110,7 +110,7 @@ export interface CallListItem {
 }
 
 /** The measured time of a finished attempt. Recordings made before it was written have none, and a zero is not a time either. */
-export function latencyOf(event: CouncilEvent): number | null {
+export function latencyOf(event: Pick<CouncilEvent, "data">): number | null {
   const value = event.data.latencyMs;
   return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : null;
 }

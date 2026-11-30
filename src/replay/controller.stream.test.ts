@@ -33,10 +33,27 @@ describe("live streams in the controller", () => {
     controller.pushProgress(live("call.delta", { text: "Hel" }));
     controller.pushProgress(live("call.delta", { text: "lo", reasoning: "more" }));
     expect(controller.getSnapshot().streams).toEqual([
-      { call: "answer.1.0", seat: 0, phase: "answer", round: 1, att: 1, text: "Hello", reasoning: "think more", done: false },
+      { call: "answer.1.0", seat: 0, phase: "answer", round: 1, att: 1, text: "Hello", reasoning: "think more", done: false, startT: 0, ms: null },
     ]);
     controller.pushProgress(live("call.completed", { chars: 5 }));
     expect(controller.getSnapshot().streams[0]!.done).toBe(true);
+  });
+
+  it("a call that ended but is not in the log yet keeps its measured time (AGE-196: 'Done 12.9 s', never 'Done —')", () => {
+    const { controller } = setup();
+    controller.pushProgress({ ...live("call.started"), t: 1_000 });
+    controller.pushProgress({ ...live("call.completed", { latencyMs: 12_900 }), t: 13_950 });
+    expect(controller.getSnapshot().streams[0]).toMatchObject({ done: true, ms: 12_900 });
+  });
+
+  it("without a measured latency the time is the clock from the start of the call, and no time is never zero", () => {
+    const { controller } = setup();
+    controller.pushProgress({ ...live("call.started"), t: 1_000 });
+    controller.pushProgress({ ...live("call.failed", { message: "x" }), t: 3_500 });
+    expect(controller.getSnapshot().streams[0]).toMatchObject({ done: true, ms: 2_500 });
+    controller.pushProgress({ ...live("call.started"), call: "answer.1.1", t: 4_000 });
+    controller.pushProgress({ ...live("call.completed"), call: "answer.1.1", t: 4_000 });
+    expect(controller.getSnapshot().streams[1]).toMatchObject({ done: true, ms: null });
   });
 
   it("a retry starts the call's stream again", () => {
@@ -46,7 +63,7 @@ describe("live streams in the controller", () => {
     controller.pushProgress(live("call.failed", { message: "x" }));
     controller.pushProgress({ ...live("call.started"), att: 2 });
     expect(controller.getSnapshot().streams).toEqual([
-      { call: "answer.1.0", seat: 0, phase: "answer", round: 1, att: 2, text: "", reasoning: "", done: false },
+      { call: "answer.1.0", seat: 0, phase: "answer", round: 1, att: 2, text: "", reasoning: "", done: false, startT: 0, ms: null },
     ]);
   });
 

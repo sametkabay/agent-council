@@ -106,6 +106,13 @@ describe("SeatUnit", () => {
     expect(model.textContent!.startsWith("evren/")).toBe(false);
   });
 
+  it("on the ring the name is cut to what its header row has room for, and keeps its end (AGE-196)", () => {
+    render(<SeatUnit seat={0} name="Amber" model="evren/qwen3.8-flash-next" layout="ring" lines={6} />);
+    const model = document.querySelector<HTMLElement>(".seat-unit__model")!;
+    expect(model.textContent).toBe("qwen…-next");
+    expect(model.title).toBe("evren/qwen3.8-flash-next");
+  });
+
   it("marks a failed seat with a ! on the avatar, not by colour alone", () => {
     render(<SeatUnit seat={0} name="Seat 1" layout="ring" lines={6} failed />);
     expect(document.querySelector(".seat-unit__alert")!.textContent).toBe("!");
