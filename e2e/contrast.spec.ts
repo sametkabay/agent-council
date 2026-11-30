@@ -17,6 +17,12 @@ for (const theme of ["light", "dark"] as const) {
     test("home screen: no contrast violations", async ({ page }) => {
       await page.goto("/");
       expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe(theme);
+      // Half-faded text is not the final colour: wait for the ambient demo's fade-in, then pause it so no scene change lands on the scan.
+      await expect
+        .poll(() => page.locator(".ambient__kind").evaluateAll((els) => els.length > 0 && els.every((el) => getComputedStyle(el).opacity === "1")))
+        .toBe(true);
+      await page.getByTestId("ambient-pause").click();
+      await expect(page.getByTestId("ambient-stage")).toHaveAttribute("data-paused", "true");
       const result = await contrast(page);
       expect(result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
     });
