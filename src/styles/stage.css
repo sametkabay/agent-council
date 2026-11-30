@@ -96,11 +96,19 @@
 
 .seat-unit__avatar[data-failed="true"] { border-color: var(--c-danger); }
 
+/*
+ * The header row is shared with the status chip ("Done · 12.9 s", "Uzun düşünüyor · 45 sn"), so name and
+ * model go one above the other, on the ring and in the phone's stack alike: the model gets the whole
+ * width beside the chip instead of what is left of the name's row, and `SeatModel` cuts it in the middle
+ * to that width, never at its end (AGE-198, AGE-208). 14 + 14 px fit the 28 px ring header and the
+ * 40–48 px stack header.
+ */
 .seat-unit__who {
   display: flex;
   flex: 1 1 auto;
-  align-items: baseline;
-  gap: var(--sp-2);
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
@@ -110,30 +118,17 @@
   color: var(--c-text);
   font-size: var(--fs-sm);
   font-weight: 600;
-  line-height: var(--lh-sm);
+  line-height: 14px;
 }
 
 .seat-unit__model {
   overflow: hidden;
+  max-width: 100%;
   color: var(--c-text-muted);
   font-size: var(--fs-xs);
-  line-height: var(--lh-xs);
+  line-height: 14px;
   text-overflow: clip;
 }
-
-/*
- * On the ring the header row is shared with the status chip ("Done · 12.9 s"), so name and model go
- * one above the other: the model gets the whole width beside the chip instead of what is left of the
- * name's row, and its end is never clipped silently (AGE-198). 14 + 14 px fit the 28 px header.
- */
-.seat-unit[data-layout="ring"] .seat-unit__who {
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 0;
-}
-.seat-unit[data-layout="ring"] .seat-unit__name { line-height: 14px; }
-.seat-unit[data-layout="ring"] .seat-unit__model { max-width: 100%; line-height: 14px; }
 
 .seat-unit__status { display: inline-flex; flex: none; }
 

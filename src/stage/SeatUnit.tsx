@@ -2,7 +2,7 @@ import { Crown } from "lucide-react";
 import type { ReactElement, ReactNode } from "react";
 import { GlyphIcon } from "@/hall/glyphs";
 import { IdeaCard, type IdeaCardProps } from "./IdeaCard";
-import { shortenModelName } from "./modelName";
+import { SeatModel } from "./SeatModel";
 
 /**
  * A model name in a seat header keeps at most this many characters; the full name sits in `title`.
@@ -103,9 +103,7 @@ export function SeatUnit({ seat, name, model, status, ring = false, layout, dock
       <span className="seat-unit__who" aria-hidden={named || undefined}>
         <span className="seat-unit__name">{name}</span>
         {model ? (
-          <span className="seat-unit__model" title={model}>
-            {layout === "ring" ? shortenModelName(model, SEAT_RING_MODEL_MAX, RING_HEAD_SHARE) : shortenModelName(model, SEAT_HEADER_MODEL_MAX)}
-          </span>
+          layout === "ring" ? <SeatModel model={model} max={SEAT_RING_MODEL_MAX} headShare={RING_HEAD_SHARE} /> : <SeatModel model={model} max={SEAT_HEADER_MODEL_MAX} />
         ) : null}
       </span>
       <span className="seat-unit__status" aria-hidden={named || undefined}>
