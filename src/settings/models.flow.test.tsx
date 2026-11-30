@@ -439,6 +439,38 @@ describe("Models tab: testing, editing, duplicating, deleting", () => {
     expect(slots.map((name) => sessionStorage.getItem(name))).toEqual([KEY, KEY]);
   });
 
+  it("the focus follows the row's ⋯: Edit and Duplicate give it to the form and back, Delete to the next row (AGE-227)", async () => {
+    await openApp();
+    await addPreset("OpenAI", "gpt-x", KEY);
+    await addPreset("OpenAI", "gpt-y");
+    const more = (name: string) => within(rowOf(name)).getByRole("button", { name: /^More actions for / });
+
+    click(rowAction(rowOf("gpt-x"), "Edit gpt-x"));
+    await inSettings().findByText("Edit gpt-x");
+    await waitFor(() => expect(document.activeElement).toBe(field("Model")));
+    click(inSettings().getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(document.activeElement).toBe(more("gpt-x")));
+
+    click(rowAction(rowOf("gpt-x"), "Edit gpt-x"));
+    await inSettings().findByText("Edit gpt-x");
+    change(field("Display name"), "Fast GPT");
+    click(inSettings().getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(document.activeElement).toBe(more("Fast GPT")));
+
+    click(rowAction(rowOf("gpt-y"), "Duplicate gpt-y"));
+    await inSettings().findByText("Add model · OpenAI");
+    await waitFor(() => expect(document.activeElement).toBe(field("Model")));
+    click(inSettings().getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(document.activeElement).toBe(more("gpt-y")));
+
+    click(rowAction(rowOf("Fast GPT"), "Delete Fast GPT"));
+    await waitFor(() => expect(rows()).toHaveLength(1));
+    await waitFor(() => expect(document.activeElement).toBe(more("gpt-y")));
+    click(rowAction(rowOf("gpt-y"), "Delete gpt-y"));
+    await waitFor(() => expect(rows()).toHaveLength(0));
+    await waitFor(() => expect(document.activeElement).toBe(inSettings().getByRole("button", { name: "Add your first model" })));
+  });
+
   it("deletes at once and brings the model back on Undo, its custom key included", async () => {
     await openApp();
     click(await inSettings().findByRole("button", { name: "Add your first model" }));
