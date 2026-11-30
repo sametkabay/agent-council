@@ -50,6 +50,8 @@ export interface ComposerProps {
   onAddModel: (seat: number) => void;
   /** "Enter the key" next to a missing-key line. */
   onEnterKey: (issue: KeyIssue) => void;
+  /** "Test it" next to a model that has no passing test: Settings opens on that model's row. */
+  onTestModel?: (modelId: string) => void;
 }
 
 /** Which field a line of the summary leads to. */
@@ -248,6 +250,7 @@ export function Composer(props: ComposerProps) {
             </li>
           ))}
         </ul>
+        <UntestedNote t={t} models={seatModels(seats, models)} onTestModel={props.onTestModel} />
       </div>
 
       {single && hasEmpty ? (
@@ -306,3 +309,33 @@ export function Composer(props: ComposerProps) {
     </form>
   );
 }
+
+/** The models the seats hold, in seat order; a seat with no model or a removed one has none. */
+function seatModels(seats: readonly (string | null)[], models: readonly ModelEntry[]): ModelEntry[] {
+  return seats.flatMap((id) => {
+    const model = models.find((entry) => entry.id === id);
+    return model ? [model] : [];
+  });
+}
+
+/**
+ * The first seat's model that has not passed a test (ui-ux-v4 §4.1). It does not block the start: it names the
+ * fact and offers the test. A line is always kept (empty when all pass) so the composer never moves.
+ */
+function UntestedNote({ t, models, onTestModel }: { t: (key: MessageKey, vars?: Record<string, string | number>) => string; models: readonly ModelEntry[]; onTestModel?: ((modelId: string) => void) | undefined }) {
+  const model = models.find((entry) => entry.lastTest === undefined || entry.lastTest.ok === false);
+  if (!model) return <p className="composer__test" data-state="none" aria-hidden="true" />;
+  const failed = model.lastTest !== undefined;
+  return (
+    <p className="composer__test" data-state={failed ? "failed" : "untested"}>
+      <span>{failed ? t("cmpTestFailed") : t("cmpTestNone")}</span>
+      <span aria-hidden="true"> · </span>
+      {onTestModel ? (
+        <button type="button" className="link-button" onClick={() => onTestModel(model.id)}>
+          {t("cmpTestNow")}
+        </button>
+      ) : null}
+    </p>
+  );
+}
+

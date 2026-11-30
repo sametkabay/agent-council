@@ -7,8 +7,10 @@ import { numberFormat } from "@/hall/hallText";
 import { PhaseStepper } from "@/hall/PhaseStepper";
 import { liveStatusText } from "@/hall/liveStatus";
 import { answerProgress, hasScores } from "@/hall/stopped";
-import { stageStopped } from "@/stage/liveView";
-import { useElapsed } from "@/hall/useElapsed";
+import { failedSeats, stageStopped } from "@/stage/liveView";
+import { formatElapsed, useElapsed } from "@/hall/useElapsed";
+import { useSlowWait } from "@/hall/useSlowWait";
+import { SLOW_SEAT_MS } from "@/ui/motion";
 import { PACE } from "@/hall/tokens";
 import type { UseStage } from "@/hall/useStage";
 import type { Locale } from "@/i18n";
@@ -117,6 +119,8 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
   const [exportedFlash, flashExport] = useFlash();
   const root = useRef<HTMLElement | null>(null);
   const toggleButton = useRef<HTMLButtonElement | null>(null);
+  // The seat whose reader is open: the status line's "Open in reader" opens it too, so the stage takes it from here.
+  const [readSeat, setReadSeat] = useState<number | null>(null);
   // A live run has no replay controls and starts with the inspector closed; the split panel remembers the user's last pick.
   const live = source === null;
   const inspectorOpen = inspectorPick ?? (live ? wide && (props.inspectorPref ?? false) : wide);
@@ -161,6 +165,9 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
     onStop?.();
   }, [ask, t, onStop]);
   const stopControl = live && onStop && !sessionOver ? { stopping, onStop: () => void requestStop() } : undefined;
+  // The seat the others wait for: named on the status line once it has been alone for SLOW_SEAT_MS (ui-ux-v4 §4.1).
+  const waitingFor = useSlowWait(stage.view.state.slow, live);
+  const slowSeat = waitingFor !== null && waitingFor >= SLOW_SEAT_MS ? stage.view.state.slow : null;
 
   // A hidden tab must not keep playing.
   useEffect(() => {
@@ -252,12 +259,19 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
     setTab("inspector");
   }, []);
 
-  const openInInspector = useCallback((event: CouncilEvent) => {
-    if (event.call === null) return;
-    setFocus({ call: event.call, nonce: Date.now() + Math.random() });
+  /** Opens the inspector on one call (its log entries and detail). */
+  const openCall = useCallback((call: string) => {
+    setFocus({ call, nonce: Date.now() + Math.random() });
     setInspectorPick(true);
     setTab("inspector");
   }, []);
+
+  const openInInspector = useCallback(
+    (event: CouncilEvent) => {
+      if (event.call !== null) openCall(event.call);
+    },
+    [openCall],
+  );
 
   const exportJson = () => {
     const meta = metaFromEvents(snapshot.all, config);
@@ -364,7 +378,30 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
       {...(!mobile && stopControl ? { stop: stopControl } : {})}
     />
   ) : null;
-  const statusbar = live ? <LiveStatusBar locale={locale} text={liveStatusText(state, t)} onSkip={running ? stage.skip : undefined} stop={mobile ? stopControl : undefined} /> : null;
+  // The error chip takes the reader to the first seat that failed: its avatar is focused and the card scrolls into view.
+  const focusFailedSeat = () => {
+    const seat = state.seats.find((entry) => entry.failed)?.seat;
+    if (seat !== undefined) root.current?.querySelector<HTMLElement>(`.cs-seat[data-seat="${seat}"] .seat-unit__avatar`)?.focus();
+  };
+  const statusbar = live ? (
+    <LiveStatusBar
+      locale={locale}
+      text={liveStatusText(state, t)}
+      onSkip={running ? stage.skip : undefined}
+      stop={mobile ? stopControl : undefined}
+      errors={failedSeats(state)}
+      onErrors={focusFailedSeat}
+      {...(slowSeat === null
+        ? {}
+        : {
+            slow: {
+              text: t("stage_slowSeat", { name: agentName(locale, slowSeat.seat), time: formatElapsed(waitingFor ?? 0) }),
+              onRead: () => setReadSeat(slowSeat.seat),
+            },
+          })}
+    />
+  ) : null;
+  const seatActions = { onFixModel: props.onTestModel, onDetail: openCall, onStop: stopControl?.onStop };
   const tabs = mobile ? <Tabs label={t("insp_shell_label")} tabs={shellTabs} active={shown} onChange={setTab} idBase="rv-shell" className="rv-tabs" /> : null;
 
   return (
@@ -474,6 +511,9 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
             pace={live ? PACE.live : PACE.replay}
             onSeat={showSeat}
             events={snapshot.applied}
+            readerSeat={readSeat}
+            onReaderSeat={setReadSeat}
+            actions={seatActions}
             {...(live ? { live, elapsedMs: elapsed } : {})}
             {...(!mobile && inspectorOpen && wide ? { compact: true } : {})}
           />

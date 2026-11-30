@@ -34,6 +34,7 @@ function setup(options: Options = {}) {
   const onStart = vi.fn();
   const onAddModel = vi.fn();
   const onEnterKey = vi.fn();
+  const onTestModel = vi.fn();
   const seen: { draft: SetupDraft; question: string } = { draft: options.draft ?? createInitialSetup(), question: options.question ?? "" };
   const models = options.models ?? [gpt, claude];
   function Harness() {
@@ -55,11 +56,12 @@ function setup(options: Options = {}) {
         onStart={onStart}
         onAddModel={onAddModel}
         onEnterKey={onEnterKey}
+        onTestModel={onTestModel}
       />
     );
   }
   render(<Harness />);
-  return { vault, onStart, onAddModel, onEnterKey, seen };
+  return { vault, onStart, onAddModel, onEnterKey, onTestModel, seen };
 }
 
 const form = () => screen.getByRole("form", { name: /ask the council|Kurula/ });
@@ -381,5 +383,35 @@ describe("the question", () => {
     expect(screen.queryByText(/\/ 4000/)).toBeNull();
     fireEvent.change(area, { target: { value: "x".repeat(3300) } });
     expect(screen.getByText("3300 / 4000")).toBeTruthy();
+  });
+});
+
+describe("a model with no passing test (ui-ux-v4 §4.1)", () => {
+  const tested = (entry: ModelEntry, ok: boolean): ModelEntry => ({ ...entry, lastTest: { ok, at: 10 } });
+
+  it("says 'Not tested · Test it' under the seats and opens that model's test; the start stays live", () => {
+    const { onTestModel } = setup({ models: [tested(gpt, true), claude] });
+    pick(0, "GPT x");
+    expect(screen.queryByText("Not tested")).toBeNull();
+    pick(1, "Claude y");
+    expect(screen.getByText("Not tested")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Test it" }));
+    expect(onTestModel).toHaveBeenCalledWith("m-cla1");
+    expect((start() as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("says when the last test failed, in Turkish too", () => {
+    setup({ models: [tested(gpt, false)], locale: "tr" });
+    pick(0, "GPT x");
+    expect(screen.getByText("Son test başarısız")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Test et" })).toBeTruthy();
+  });
+
+  it("keeps an empty line when every seat's model passed, so the composer does not move", () => {
+    setup({ models: [tested(gpt, true)] });
+    pick(0, "GPT x");
+    const line = document.querySelector(".composer__test");
+    expect(line?.getAttribute("data-state")).toBe("none");
+    expect(line?.textContent).toBe("");
   });
 });

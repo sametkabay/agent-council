@@ -7,6 +7,12 @@ export const dur = { instant: 80, fast: 140, base: 220, slow: 360, slower: 560, 
 /** Milliseconds a seat may think without a first token before its chip says it is still thinking (ui-ux-v3 §3.4). */
 export const THINK_LONG_MS = 20_000;
 
+/**
+ * Milliseconds a seat may keep the others waiting before the status line names it ("Sedir bekleniyor · 0:15").
+ * The count starts when every other seat of the phase has finished (ui-ux-v4 §4.1, K-0019).
+ */
+export const SLOW_SEAT_MS = 15_000;
+
 export const ease = {
   /** Arrival: slows down to a stop. */
   out: [0.22, 1, 0.36, 1],

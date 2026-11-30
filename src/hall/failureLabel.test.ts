@@ -1,0 +1,38 @@
+import { describe, expect, it } from "vitest";
+import { translate, type Locale } from "@/i18n";
+import { failureLabel, failureReasonText, noteText } from "./hallText";
+import { classifyFailure } from "./failureReason";
+
+const tr = (key: Parameters<typeof translate>[1], vars?: Record<string, string | number>) => translate("tr" as Locale, key, vars);
+const en = (key: Parameters<typeof translate>[1], vars?: Record<string, string | number>) => translate("en" as Locale, key, vars);
+
+describe("failure words on a seat (ui-ux-v4 §4.1)", () => {
+  it("names the cause the message names, in both languages", () => {
+    const missing = { kind: "model_not_found", status: 400 } as const;
+    expect(failureLabel(missing, en)).toBe("Error · model not found");
+    expect(failureLabel(missing, tr)).toBe("Hata · model bulunamadı");
+    expect(failureLabel({ kind: "provider_error", status: 503 }, en)).toBe("Error · provider returned 503");
+    expect(failureLabel({ kind: "provider_error", status: 503 }, tr)).toBe("Hata · sağlayıcı 503 döndü");
+    expect(failureLabel({ kind: "timeout", status: null }, tr)).toBe("Hata · zaman aşımı");
+    expect(failureLabel({ kind: "network", status: null }, en)).toBe("Error · connection lost");
+  });
+
+  it("invents no cause: an unknown error is plain 'Error'", () => {
+    expect(failureLabel({ kind: "other", status: null }, en)).toBe("Error");
+    expect(failureLabel({ kind: "other", status: null }, tr)).toBe("Hata");
+    expect(failureReasonText({ kind: "other", status: null }, en)).toBeNull();
+    expect(failureReasonText({ kind: "other", status: 422 }, en)).toBe("provider returned 422");
+  });
+
+  it("reads the reason from the engine's own message", () => {
+    const reason = classifyFailure("answer.1.2 failed: HTTP 503: upstream");
+    expect(failureReasonText(reason, tr)).toBe("sağlayıcı 503 döndü");
+  });
+
+  it("announces the failed seat with its state, in both languages", () => {
+    const names = ["Ada", "Bo", "Cy"];
+    const note = { id: 1, kind: "seatError" as const, seat: 2, failure: { kind: "model_not_found" as const, status: 400 } };
+    expect(noteText(note, names, "en", en)).toBe("■ Cy: Error · model not found");
+    expect(noteText(note, names, "tr", tr)).toBe("■ Cy: Hata · model bulunamadı");
+  });
+});

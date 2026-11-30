@@ -1,7 +1,7 @@
 import type { CouncilEvent } from "@/core/types";
 import type { Locale } from "@/i18n";
 import { useStageMode } from "@/stage/stageMode";
-import { CouncilStage } from "./CouncilStage";
+import { CouncilStage, type SeatActions } from "./CouncilStage";
 import type { UseStage } from "./useStage";
 
 interface CouncilHallProps {
@@ -23,10 +23,15 @@ interface CouncilHallProps {
   preview?: boolean;
   /** The events so far, for the reader's draft, notes and thought. */
   events?: readonly CouncilEvent[];
+  /** The reader's seat, when the caller holds it (the status line opens the reader too). */
+  readerSeat?: number | null;
+  onReaderSeat?: (seat: number | null) => void;
+  /** A failed seat's actions: fix the model, show the call, stop the run. */
+  actions?: SeatActions;
 }
 
 /** The stage for the app: picks the layout for the viewport and wires the beat queue to the scene. */
-export function CouncilHall({ stage, locale, seatNames, refereeName, refereePending, pace, onSeat, live, elapsedMs, compact, preview, events }: CouncilHallProps) {
+export function CouncilHall({ stage, locale, seatNames, refereeName, refereePending, pace, onSeat, live, elapsedMs, compact, preview, events, readerSeat, onReaderSeat, actions }: CouncilHallProps) {
   const mode = useStageMode();
   return (
     <CouncilStage
@@ -45,6 +50,9 @@ export function CouncilHall({ stage, locale, seatNames, refereeName, refereePend
       {...(compact ? { compact } : {})}
       {...(preview ? { preview } : {})}
       {...(events ? { events } : {})}
+      {...(readerSeat === undefined ? {} : { readerSeat })}
+      {...(onReaderSeat ? { onReaderSeat } : {})}
+      {...(actions ? { actions } : {})}
     />
   );
 }

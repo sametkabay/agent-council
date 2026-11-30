@@ -114,7 +114,16 @@ export function cardLines({ count, compact, stack, preview }: CardLayoutInput): 
   return compact ? 6 : 7;
 }
 
-/** How many seats have finished their part of the phase (a failed seat is finished too, it will not move). */
+/**
+ * How many seats have finished their part of the phase. A failed seat is not one of them: it did not finish,
+ * it stopped (ui-ux-v4 §4.1). It is counted apart, by `failedSeats`.
+ */
 export function finishedSeats(state: StageState): number {
-  return state.seats.filter((seat) => seat.status === "done" || seat.status === "failed" || seat.failed).length;
+  return state.seats.filter((seat) => seat.status === "done" && !seat.failed).length;
+}
+
+/** How many seats have failed and not recovered (a retry clears it). Nothing is counted once the session was stopped by the user. */
+export function failedSeats(state: StageState): number {
+  if (stageStopped(state)) return 0;
+  return state.seats.filter((seat) => seat.failed).length;
 }

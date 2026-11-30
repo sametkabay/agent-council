@@ -13,11 +13,12 @@ import { SeatReader } from "@/stage/SeatReader";
 import type { StageMode } from "@/stage/stageMode";
 import { useWaitedMs } from "@/stage/useWaitedMs";
 import { glyphChar } from "./glyphChars";
-import { noteText, numberFormat, seatReadDetail, seatStateText, type Translate } from "./hallText";
+import { failureReasonText, noteText, numberFormat, seatReadDetail, seatStateText, type Translate } from "./hallText";
 import { streamedAnswer, type SeatState, type StageState } from "./stage";
 import type { Speed } from "./tokens";
 import { useAnnouncer } from "./useAnnouncer";
 import { formatElapsed } from "./useElapsed";
+import { Button } from "@/ui/Button";
 
 export interface CouncilStageProps {
   state: StageState;
@@ -51,6 +52,21 @@ export interface CouncilStageProps {
    * opens, with the answer and the thought the stage has.
    */
   events?: readonly CouncilEvent[];
+  /**
+   * The seat whose reader is open. Given with `onReaderSeat`, the reader is the caller's (the status line opens
+   * it too); without them the stage keeps its own.
+   */
+  readerSeat?: number | null;
+  onReaderSeat?: (seat: number | null) => void;
+  /** A failed seat's actions (ui-ux-v4 §4.1). */
+  actions?: SeatActions;
+}
+
+/** What a failed seat's card can do: fix its model in Settings, show its call in the inspector, stop the run. */
+export interface SeatActions {
+  onFixModel?: (() => void) | undefined;
+  onDetail?: ((call: string) => void) | undefined;
+  onStop?: (() => void) | undefined;
 }
 
 /** CSS time scale: 1 plays the design speed, a smaller one is faster, zero skips the motion. */
@@ -112,9 +128,10 @@ interface SeatItemProps {
   onSeat: ((seat: number) => void) | undefined;
   /** Opens the seat in the reader. Left out in the composer's preview. */
   onRead: ((seat: number) => void) | undefined;
+  actions: SeatActions | undefined;
 }
 
-function SeatItem({ seat, state, agent, model, t, locale, mode, lines, preview, waitedMs, winner, stopped, onSeat, onRead }: SeatItemProps): ReactElement {
+function SeatItem({ seat, state, agent, model, t, locale, mode, lines, preview, waitedMs, winner, stopped, onSeat, onRead, actions }: SeatItemProps): ReactElement {
   const [thoughtOpen, setThoughtOpen] = useState(false);
   const number = seat.seat + 1;
   const status = seatStatusKey(seat, waitedMs, stopped);
@@ -126,6 +143,8 @@ function SeatItem({ seat, state, agent, model, t, locale, mode, lines, preview, 
   const label = t("hallSeatLabel", { n: number, glyph: glyphChar(seat.seat), name: empty ? heading : model === "" ? agent : `${agent} (${model})`, state: stateText });
 
   const text = seat.text === null ? "" : plainText(seat.text);
+  // The cause of the last failed call, while the seat is retrying it. Nothing is shown once it has no cause to name.
+  const retryReason = !preview && seat.retry !== null && seat.failure !== null ? failureReasonText(seat.failure, t) : null;
   // A failed seat keeps what its cut-short call streamed (not live any more), so the card does not go blank.
   const streamed = seat.status === "writing" || seat.status === "failed" ? plainText(streamedAnswer(seat.stream)) : "";
   const thought = seat.thought.trim();
@@ -153,6 +172,9 @@ function SeatItem({ seat, state, agent, model, t, locale, mode, lines, preview, 
         {streamed}
       </span>
     );
+  } else if (retryReason !== null) {
+    // A retry says why the call failed before it, over an earlier round's text: the reason stays until the next attempt answers (ui-ux-v4 §4.1).
+    body = <span className="live-hint">{retryReason}</span>;
   } else if (text !== "") {
     body = (
       <span className="live-text" data-stale={seat.status === "writing" ? "true" : undefined}>
@@ -170,6 +192,28 @@ function SeatItem({ seat, state, agent, model, t, locale, mode, lines, preview, 
   }
 
   const score = seat.score === null ? null : numberFormat(locale).format(seat.score);
+  // A failed seat is not done: its card says what to do next, in the foot where the read button sits (ui-ux-v4 §4.1).
+  const failure = !preview && status === "failed" && seat.failure !== null ? seat.failure : null;
+  const failureActions =
+    failure === null || actions === undefined ? undefined : (
+      <span className="seat-actions">
+        {actions.onFixModel ? (
+          <Button variant="secondary" size="sm" onClick={actions.onFixModel}>
+            {t("stage_actionFix")}
+          </Button>
+        ) : null}
+        {actions.onDetail && failure.call !== null ? (
+          <Button variant="ghost" size="sm" onClick={() => actions.onDetail?.(failure.call ?? "")}>
+            {t("stage_actionDetail")}
+          </Button>
+        ) : null}
+        {actions.onStop ? (
+          <Button variant="ghost" size="sm" onClick={actions.onStop}>
+            {t("stop_button")}
+          </Button>
+        ) : null}
+      </span>
+    );
   const kindText = kind.key === "answer" ? t("stage_kindAnswer", { n: kind.round }) : kind.key === "revising" ? t("stage_kindRevising", { n: kind.round }) : t("stage_kindRevised");
   const chip = (
     <span title={stateHint || undefined}>
@@ -197,6 +241,7 @@ function SeatItem({ seat, state, agent, model, t, locale, mode, lines, preview, 
       scrollable={!preview}
       jumpLabel={t("stage_jumpToEnd")}
       {...(preview ? {} : { kind: kindText })}
+      {...(failureActions === undefined ? {} : { actions: failureActions })}
       {...(readable ? { onRead: () => onRead(seat.seat), readLabel: t("reader_read"), readName: t("reader_open", { name: heading }) } : {})}
       {...(preview || thought === ""
         ? {}
@@ -235,7 +280,7 @@ function SeatItem({ seat, state, agent, model, t, locale, mode, lines, preview, 
  * and nothing else. The composer's preview, a live session and a replay all draw it.
  */
 export function CouncilStage(props: CouncilStageProps): ReactElement {
-  const { state, speed, reduced, locale, mode, seatNames, refereeName, refereePending, onSeat, live = false, elapsedMs, compact = false, preview = false, events } = props;
+  const { state, speed, reduced, locale, mode, seatNames, refereeName, refereePending, onSeat, live = false, elapsedMs, compact = false, preview = false, events, actions } = props;
   const t: Translate = (key, vars) => translate(locale, key, vars);
   const announced = useAnnouncer(state.notes, (note) => noteText(note, seatNames, locale, t));
   const scale = timeScale(speed, reduced, props.pace ?? 1);
@@ -245,7 +290,9 @@ export function CouncilStage(props: CouncilStageProps): ReactElement {
   const phase = tablePhase(state, live);
   const stopped = stageStopped(state);
   const root = useRef<HTMLElement | null>(null);
-  const [readerSeat, setReaderSeat] = useState<number | null>(null);
+  const [ownReader, setOwnReader] = useState<number | null>(null);
+  const readerSeat = props.readerSeat !== undefined ? props.readerSeat : ownReader;
+  const setReaderSeat = props.onReaderSeat ?? setOwnReader;
   const lastRead = useRef(0);
   const wasReading = useRef(false);
   // The reader is closed once there is no seat to read (a new session cleared the table).
@@ -323,6 +370,7 @@ export function CouncilStage(props: CouncilStageProps): ReactElement {
                 stopped={stopped}
                 onSeat={onSeat}
                 onRead={preview ? undefined : setReaderSeat}
+                actions={actions}
               />
             </li>
           ))}

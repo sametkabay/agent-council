@@ -109,9 +109,10 @@ describe("cardLines", () => {
 });
 
 describe("finishedSeats", () => {
-  it("counts the seats that are done or failed", () => {
+  it("counts the seats that are done, never a failed one (ui-ux-v4 §4.1)", () => {
     expect(finishedSeats(stage())).toBe(0);
-    expect(finishedSeats(stage({}, [{ status: "done" }, { status: "failed" }, { status: "writing" }]))).toBe(2);
+    expect(finishedSeats(stage({}, [{ status: "done" }, { status: "failed" }, { status: "writing" }]))).toBe(1);
+    expect(finishedSeats(stage({}, [{ status: "done" }, { status: "writing", failed: true }, { status: "done" }]))).toBe(2);
   });
 });
 

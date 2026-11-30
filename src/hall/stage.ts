@@ -1,5 +1,7 @@
 import type { RankedSeat } from "@/core/rank";
 import type { LiveEvent, EventPhase } from "@/core/types";
+import { classifyFailure, type FailureKind } from "./failureReason";
+import { isCancelledCallMessage, isStoppedMessage } from "./stopped";
 
 /**
  * What the hall shows, derived from `core` events alone. The scene never reads the engine:
@@ -20,6 +22,13 @@ export interface DecisionTally {
   reject: number;
 }
 
+/** Why a seat's latest call failed: the kind and status the message names, and the call it was (for "Ayrıntı"). */
+export interface SeatFailure {
+  kind: FailureKind;
+  status: number | null;
+  call: string | null;
+}
+
 export interface SeatState {
   seat: number;
   status: SeatStatus;
@@ -36,7 +45,13 @@ export interface SeatState {
   read: { k: number; m: number } | null;
   /** Next attempt number while a call is being retried. */
   retry: number | null;
+  /** The seat's latest call failed and no retry has undone it. A failed seat is never "done". */
   failed: boolean;
+  /**
+   * The latest `call.failed`: it stays through a retry (the card says why it retries) and is cleared when the
+   * seat's next answer lands. Null for a stopped call, which is not a failure to name.
+   */
+  failure: SeatFailure | null;
   /** Median score after the latest scoring. */
   score: number | null;
   tally: DecisionTally | null;
@@ -63,6 +78,7 @@ export type NoteKind =
   | "refereeFailed"
   | "winner"
   | "seatFailed"
+  | "seatError"
   | "sessionFailed";
 
 /** One live-region announcement. Never token text: only phase changes and failures. */
@@ -72,6 +88,19 @@ export interface Note {
   round?: number;
   seat?: number;
   median?: number;
+  /** A `seatError` note: what the failed call was (its kind and status), named in the announcement. */
+  failure?: { kind: FailureKind; status: number | null };
+}
+
+/**
+ * The seat the others are waiting for (ui-ux-v4 §4.1, K-0019). It is set when exactly one seat of the
+ * answer, revision or critique phase is still open: `since` is when the last of the others finished
+ * (the phase's start when the seat was alone from the start). `epoch` keys it to that phase.
+ */
+export interface SlowWait {
+  seat: number;
+  since: number;
+  epoch: string;
 }
 
 export interface StageState {
@@ -91,6 +120,8 @@ export interface StageState {
   winnerSeat: number | null;
   failure: string | null;
   notes: Note[];
+  /** The one seat the phase waits for, when only it is left. Null while two or more seats are open. */
+  slow: SlowWait | null;
 }
 
 function seatState(seat: number): SeatState {
@@ -106,6 +137,7 @@ function seatState(seat: number): SeatState {
     read: null,
     retry: null,
     failed: false,
+    failure: null,
     score: null,
     tally: null,
     typed: null,
@@ -147,6 +179,7 @@ export function initialStage(count: number, rounds = 2): StageState {
     winnerSeat: null,
     failure: null,
     notes: [],
+    slow: null,
   };
 }
 
@@ -211,6 +244,7 @@ function startWriting(state: StageState, event: LiveEvent, phase: "answer" | "re
     handKind: "notes",
     read: null,
     retry: null,
+    failure: null,
     tally: null,
     typed: null,
     ms: null,
@@ -238,6 +272,7 @@ function startReading(state: StageState, event: LiveEvent): StageState {
     handKind: "answers",
     read: { k: 0, m: Math.max(0, readers - 1) },
     retry: null,
+    failure: null,
     typed: null,
     ms: null,
     stream: NO_STREAM,
@@ -263,6 +298,7 @@ function submit(state: StageState, event: LiveEvent): StageState {
     text: kind !== "critique" && typeof event.data.text === "string" ? event.data.text : seat.text,
     stream: NO_STREAM,
     retry: null,
+    failure: null,
   }));
 }
 
@@ -310,8 +346,28 @@ function finalRanking(state: StageState, event: LiveEvent): StageState {
   });
 }
 
+/**
+ * The seat the phase waits for: the only one still open (not done, not failed) in an answer, revision or
+ * critique phase. `since` keeps the moment it was set for as long as the same seat is alone in the same phase.
+ */
+function slowWait(state: StageState, previous: SlowWait | null, ts: number): SlowWait | null {
+  if (state.phase !== "answer" && state.phase !== "revise" && state.phase !== "critique") return null;
+  const open = state.seats.filter((seat) => !seat.failed && seat.status !== "done");
+  if (open.length !== 1) return null;
+  const seat = open[0]!.seat;
+  const epoch = `${state.round}:${state.phase}`;
+  if (previous && previous.seat === seat && previous.epoch === epoch) return previous;
+  return { seat, since: ts, epoch };
+}
+
 /** Applies one event. Events that do not change the hall return the same state. */
 export function reduceStage(state: StageState, event: LiveEvent): StageState {
+  const next = applyEvent(state, event);
+  if (next === state) return state;
+  return { ...next, slow: slowWait(next, next.slow, event.ts) };
+}
+
+function applyEvent(state: StageState, event: LiveEvent): StageState {
   switch (event.type) {
     case "session.created": {
       const config = record(event.data.config);
@@ -384,13 +440,22 @@ export function reduceStage(state: StageState, event: LiveEvent): StageState {
       // A call cut short keeps the reply it had streamed, so the card still shows it under "Stopped".
       const partial = typeof event.data.partialText === "string" ? event.data.partialText : "";
       const partialThought = typeof event.data.partialReasoning === "string" ? event.data.partialReasoning : "";
-      return mapSeat(state, event.seat, (seat) => ({
+      const message = typeof event.data.message === "string" ? event.data.message : "";
+      // A stop is not a failure: the seat says "Stopped" and nothing is announced as an error.
+      const stopped = isCancelledCallMessage(message) || isStoppedMessage(message);
+      const reason = classifyFailure(message);
+      const failure: SeatFailure | null = stopped ? null : { kind: reason.kind, status: reason.status, call: event.call };
+      let next = mapSeat(state, event.seat, (seat) => ({
         ...seat,
         failed: true,
+        failure,
         status: "failed",
         stream: partial === "" ? seat.stream : { phase: event.phase, raw: partial },
         thought: partialThought === "" ? seat.thought : partialThought,
       }));
+      // The error is announced when it happens, not when the session gives up (ui-ux-v4 §4.1).
+      if (!stopped) next = note(next, { kind: "seatError", seat: event.seat, failure: { kind: reason.kind, status: reason.status } });
+      return next;
     }
     case "session.completed":
       return { ...state, status: "completed", phase: "done", banner: null };
