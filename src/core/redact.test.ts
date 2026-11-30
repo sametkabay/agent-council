@@ -112,6 +112,49 @@ describe("createStreamRedactor", () => {
     expect(guard.push("kk tail") + guard.flush()).toBe(" tail");
   });
 
+  function streamed(text: string, size: number, secrets: string[] = []): string[] {
+    const guard = createStreamRedactor(secrets);
+    const pieces: string[] = [];
+    for (let at = 0; at < text.length; at += size) pieces.push(guard.push(text.slice(at, at + size)));
+    pieces.push(guard.flush());
+    return pieces;
+  }
+
+  it("does not let a token through when the limit is hit in the gap after Bearer or --api-key", () => {
+    const token = "SECRETTOKENVALUE123456";
+    const gap = " ".repeat(MAX_HELD_CHARS + 50);
+    const cases = [`run --api-key${gap}${token} end`, `auth Bearer${gap}${token} end`, `auth Bearer\n${gap}${token} end`];
+    for (const text of cases) {
+      for (const size of [1, 7, 16]) {
+        const out = streamed(text, size).join("");
+        expect(out).not.toMatch(/SECRET|TOKEN|VALUE|123456/);
+        expect(out).toMatch(/\[REDACTED\] end$/);
+      }
+    }
+  });
+
+  it("drops the rest of a vault secret with a space that starts inside a dropped run", () => {
+    const vault = "abc defSECRETTOKENVALUE123456";
+    const text = `x sk-${"k".repeat(MAX_HELD_CHARS + 20)}${vault} ok`;
+    for (const size of [1, 7, 16, 4096]) {
+      const out = streamed(text, size, [vault]).join("");
+      expect(out).not.toMatch(/def|SECRET|123456/);
+      expect(out).toMatch(/^x (\[REDACTED\])+ ok$/);
+    }
+  });
+
+  it("drops a vault secret that is still arriving when the stream ends after a dropped run", () => {
+    const vault = "abc defSECRETTOKENVALUE123456";
+    const out = streamed(`x sk-${"k".repeat(MAX_HELD_CHARS + 20)}abc defSECR`, 3, [vault]).join("");
+    expect(out).toBe("x [REDACTED]");
+  });
+
+  it("shows text after a dropped run that only looks like the start of a vault secret", () => {
+    const vault = "abc defSECRETTOKENVALUE123456";
+    const out = streamed(`x sk-${"k".repeat(MAX_HELD_CHARS + 20)}abc dog ok`, 5, [vault]).join("");
+    expect(out).toBe("x [REDACTED] dog ok");
+  });
+
   it("holds an open secret just under the limit and redacts it as usual", () => {
     const body = "k".repeat(MAX_HELD_CHARS - 10);
     const out = run([`x sk-${body}`, " ok"], []);

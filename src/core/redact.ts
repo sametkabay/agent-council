@@ -135,34 +135,95 @@ export function createStreamRedactor(secrets: readonly string[] = []): StreamRed
     return Math.max(0, cut);
   };
 
-  /** True while the rest of an over-long held run is being dropped. */
-  let swallowing = false;
+  /**
+   * Dropping the rest of an over-long held run. `space`: the held part ended with a prefix still
+   * waiting for its value (`Bearer `, `--api-key `), so the whitespace and then the value go.
+   * `run`: the non-space characters of the run go. `edge`: the run has ended, but a vault secret
+   * that started inside it may still be arriving; the text after the run waits until that is known.
+   */
+  let swallow: "off" | "space" | "run" | "edge" = "off";
+  /** The end of what was dropped, as long as the longest vault secret (to find one that runs past the drop). */
+  let dropped = "";
+  /** Text after the run while `edge` cannot tell yet whether it finishes a secret. */
+  let edge = "";
+  const longestLiteral = literals.reduce((most, literal) => Math.max(most, literal.length), 0);
+  const keepDropped = (text: string) => {
+    if (longestLiteral > 0) dropped = (dropped + text).slice(-(longestLiteral - 1));
+  };
+
+  /**
+   * Text right after a dropped run. A vault secret that started in the run and goes on past it
+   * (one with a space in it) loses its rest too. Returns null while that cannot be told yet.
+   */
+  const afterDrop = (text: string): string | null => {
+    const probe = dropped + text;
+    const border = dropped.length;
+    let skip = 0;
+    for (const literal of literals) {
+      for (let at = probe.indexOf(literal); at >= 0 && at < border; at = probe.indexOf(literal, at + 1)) {
+        if (at + literal.length > border) skip = Math.max(skip, at + literal.length - border);
+      }
+      // A secret that started in the run and is still arriving.
+      for (let size = Math.min(literal.length - 1, probe.length); size > probe.length - border; size -= 1) {
+        if (probe.endsWith(literal.slice(0, size))) return null;
+      }
+    }
+    return text.slice(skip);
+  };
+
+  const release = (text: string): string => {
+    pending += text;
+    const cut = safeCut();
+    const out = pending.slice(0, cut);
+    const held = pending.slice(cut);
+    if (held.length > MAX_HELD_CHARS) {
+      // Too long to keep scanning: everything held could be a secret, so none of it is shown.
+      pending = "";
+      dropped = "";
+      keepDropped(held);
+      swallow = /\s$/.test(held) ? "space" : "run";
+      return `${redactText(out, secrets)}[REDACTED]`;
+    }
+    pending = held;
+    return redactText(out, secrets);
+  };
 
   return {
     push(chunk) {
       let rest = chunk;
-      if (swallowing) {
-        const tail = /^\S*/.exec(rest)?.[0].length ?? 0;
-        rest = rest.slice(tail);
+      if (swallow === "space") {
+        const blank = /^\s*/.exec(rest)?.[0] ?? "";
+        keepDropped(blank);
+        rest = rest.slice(blank.length);
         if (rest === "") return "";
-        swallowing = false;
+        swallow = "run";
       }
-      pending += rest;
-      const cut = safeCut();
-      const out = pending.slice(0, cut);
-      if (pending.length - cut > MAX_HELD_CHARS) {
-        // Too long to keep scanning: everything held could be a secret, so none of it is shown.
-        pending = "";
-        swallowing = true;
-        return `${redactText(out, secrets)}[REDACTED]`;
+      if (swallow === "run") {
+        const run = /^\S*/.exec(rest)?.[0] ?? "";
+        keepDropped(run);
+        rest = rest.slice(run.length);
+        if (rest === "") return "";
+        swallow = "edge";
+        edge = "";
       }
-      pending = pending.slice(cut);
-      return redactText(out, secrets);
+      if (swallow === "edge") {
+        edge += rest;
+        const kept = afterDrop(edge);
+        if (kept === null) return "";
+        swallow = "off";
+        dropped = "";
+        edge = "";
+        rest = kept;
+      }
+      return release(rest);
     },
     flush() {
-      const out = pending;
+      // A secret still arriving when the stream ends is not shown either.
+      const out = swallow === "edge" ? "" : pending;
       pending = "";
-      swallowing = false;
+      swallow = "off";
+      dropped = "";
+      edge = "";
       return redactText(out, secrets);
     },
   };
