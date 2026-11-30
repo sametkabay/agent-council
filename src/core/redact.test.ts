@@ -133,6 +133,32 @@ describe("createStreamRedactor", () => {
     }
   });
 
+  it("drops the value after a dropped run that ends with Bearer, --api-key or --token", () => {
+    const run = "A".repeat(MAX_HELD_CHARS + 50);
+    const cases = [
+      `--api-key=${run}Bearer TOPSECRETVALUE123 after`,
+      `sk-${run}.Bearer TOPSECRETVALUE123 after`,
+      `sk-${run}.--api-key TOPSECRETVALUE123 after`,
+      `sk-${run}.x--token TOPSECRETVALUE123 after`,
+      `sk-${run}.Bearer\n\n  TOPSECRETVALUE123 after`,
+    ];
+    for (const vault of [[], ["vault secret with spaces 123"]]) {
+      for (const text of cases) {
+        for (const size of [1, 7, 16, 4096]) {
+          // Small pieces only around the end of the run, where the prefix, the gap and the token arrive.
+          const head = size === 4096 ? "" : text.slice(0, MAX_HELD_CHARS + 30);
+          const guard = createStreamRedactor(vault);
+          const pieces = head === "" ? [] : [guard.push(head)];
+          const tail = text.slice(head.length);
+          for (let at = 0; at < tail.length; at += size) pieces.push(guard.push(tail.slice(at, at + size)));
+          pieces.push(guard.flush());
+          for (const piece of pieces) expect(piece).not.toMatch(/TOP|SECRET|VALUE123/);
+          expect(pieces.join("")).toMatch(/ after$/);
+        }
+      }
+    }
+  });
+
   it("drops the rest of a vault secret with a space that starts inside a dropped run", () => {
     const vault = "abc defSECRETTOKENVALUE123456";
     const text = `x sk-${"k".repeat(MAX_HELD_CHARS + 20)}${vault} ok`;

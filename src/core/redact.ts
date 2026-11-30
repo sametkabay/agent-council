@@ -74,6 +74,9 @@ const OPEN_SECRET_AT_END: readonly RegExp[] = [
  */
 export const MAX_HELD_CHARS = 8192;
 
+/** A dropped run that ends with a prefix still waiting for its value (`Bearer`, `--api-key`, `--token`). */
+const OPEN_PREFIX_DROPPED = /(?:Bearer|--(?:api-key|token))=?$/i;
+
 export interface StreamRedactor {
   /** Adds a chunk. Returns the part that is safe to show: no secret in it, whole or in part. */
   push(chunk: string): string;
@@ -147,8 +150,10 @@ export function createStreamRedactor(secrets: readonly string[] = []): StreamRed
   /** Text after the run while `edge` cannot tell yet whether it finishes a secret. */
   let edge = "";
   const longestLiteral = literals.reduce((most, literal) => Math.max(most, literal.length), 0);
+  // Long enough for a vault secret that runs past the drop and for an open prefix at its end.
+  const droppedKept = Math.max(longestLiteral - 1, 16);
   const keepDropped = (text: string) => {
-    if (longestLiteral > 0) dropped = (dropped + text).slice(-(longestLiteral - 1));
+    dropped = (dropped + text).slice(-droppedKept);
   };
 
   /**
@@ -191,19 +196,20 @@ export function createStreamRedactor(secrets: readonly string[] = []): StreamRed
   return {
     push(chunk) {
       let rest = chunk;
-      if (swallow === "space") {
-        const blank = /^\s*/.exec(rest)?.[0] ?? "";
-        keepDropped(blank);
-        rest = rest.slice(blank.length);
-        if (rest === "") return "";
-        swallow = "run";
-      }
-      if (swallow === "run") {
+      while (swallow === "space" || swallow === "run") {
+        if (swallow === "space") {
+          const blank = /^\s*/.exec(rest)?.[0] ?? "";
+          keepDropped(blank);
+          rest = rest.slice(blank.length);
+          if (rest === "") return "";
+          swallow = "run";
+        }
         const run = /^\S*/.exec(rest)?.[0] ?? "";
         keepDropped(run);
         rest = rest.slice(run.length);
         if (rest === "") return "";
-        swallow = "edge";
+        // A run that ends with `Bearer` or `--api-key` is still waiting for its value: the gap and the value go too.
+        swallow = OPEN_PREFIX_DROPPED.test(dropped) ? "space" : "edge";
         edge = "";
       }
       if (swallow === "edge") {
