@@ -11,6 +11,10 @@ describe("format", () => {
     expect(formatDuration(1200, "en")).toBe("1.2 s");
     expect(formatDuration(1200, "tr")).toBe("1,2 sn");
     expect(formatDuration(null, "en")).toBe("—");
+    // AGE-202: a time that rounds to nothing is never "0 ms".
+    expect(formatDuration(0.4, "en")).toBe("<1 ms");
+    expect(formatDuration(6, "en")).toBe("6 ms");
+    expect(formatDuration(999.6, "en")).toBe("1 s");
     expect(formatClock(37_412)).toBe("0:37.412");
     expect(formatClock(61_005)).toBe("1:01.005");
     expect(formatPercent(0.1234, "tr")).toBe("12%");

@@ -8,7 +8,7 @@ import { Banner } from "@/ui/Banner";
 import { Button, IconButton } from "@/ui/Button";
 import { Popover } from "@/ui/Popover";
 import { useFlash } from "@/ui/useFlash";
-import { formatSeconds } from "@/stage/liveView";
+import { formatMeasured } from "@/stage/liveView";
 import { readerFromEvents } from "@/stage/readerView";
 import { SeatReader } from "@/stage/SeatReader";
 import { agentName, modelLabels } from "@/stage/agentNames";
@@ -385,7 +385,7 @@ export function ResultScreen({ locale, view, record, onSummarize, onNew, onInspe
   const readable = [...(view.winner ? [view.winner.seat] : []), ...view.others.map((answer) => answer.seat), ...view.completed.map((item) => item.seat)].sort((a, b) => a - b);
   const readerData = readerSeat === null ? null : readerFromEvents(record.events, readerSeat);
   const models = modelLabels(seatNames ?? [], Math.max(view.agents, view.progress.total, ...readable.map((seat) => seat + 1)));
-  const readerSeconds = readerData === null ? null : formatSeconds(readerData.ms, locale);
+  const readerTime = readerData === null ? null : formatMeasured(readerData.ms, locale);
   /** The export button shows a check for 1.2 s after a click (ui-ux-v2 §8.3). */
   const [exportedFlash, flashExport] = useFlash();
   const unfinished = view.status === "failed";
@@ -551,7 +551,7 @@ export function ResultScreen({ locale, view, record, onSummarize, onNew, onInspe
           seats={readable}
           model={models[readerSeat] ?? ""}
           status="done"
-          statusLabel={readerSeconds === null ? t("status_doneNoTime") : t("status_doneIn", { s: readerSeconds })}
+          statusLabel={readerTime === null ? t("status_doneNoTime") : t("status_doneIn", { s: readerTime })}
           data={readerData}
           flowing={false}
           thoughtFlowing={false}

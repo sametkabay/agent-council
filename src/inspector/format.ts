@@ -8,10 +8,14 @@ export function numberFormatter(locale: Locale, digits = 1): Intl.NumberFormat {
   return new Intl.NumberFormat(locale === "tr" ? "tr-TR" : "en-US", { maximumFractionDigits: digits });
 }
 
-/** `820 ms` under a second, `1,2 sn` / `1.2 s` from there. `null` is a missing value, not zero. */
+/**
+ * `820 ms` under a second, `1,2 sn` / `1.2 s` from there. A time that rounds to nothing is `<1 ms`, never `0 ms`
+ * (AGENTS.md: no 0 ms). `null` is a missing value.
+ */
 export function formatDuration(ms: number | null, locale: Locale): string {
   if (ms === null || !Number.isFinite(ms)) return "—";
-  if (ms < 1000) return `${Math.round(ms)} ms`;
+  const whole = Math.round(ms);
+  if (whole < 1000) return whole < 1 ? "<1 ms" : `${whole} ms`;
   return `${numberFormatter(locale).format(ms / 1000)} ${locale === "tr" ? "sn" : "s"}`;
 }
 

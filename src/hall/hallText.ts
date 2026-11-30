@@ -1,6 +1,6 @@
 import type { Locale, MessageKey } from "@/i18n";
 import { glyphChar } from "./glyphChars";
-import { formatSeconds, seatStatusKey } from "@/stage/liveView";
+import { formatMeasured, seatStatusKey } from "@/stage/liveView";
 import { statusText, thinkingSeconds } from "@/stage/status";
 import type { Note, SeatState } from "./stage";
 
@@ -26,8 +26,8 @@ export function seatStateText(seat: SeatState, t: Translate, locale: Locale, wai
     if (seat.retry !== null) return t("hallState_retry", { n: seat.retry });
   }
   if (key === "done") {
-    const seconds = formatSeconds(seat.ms, locale);
-    return seconds === null ? t("status_doneNoTime") : t("status_doneIn", { s: seconds });
+    const measured = formatMeasured(seat.ms, locale);
+    return measured === null ? t("status_doneNoTime") : t("status_doneIn", { s: measured });
   }
   if (key === "thinkingLong") return statusText(key, t, { s: thinkingSeconds(waitedMs) });
   return statusText(key, t);

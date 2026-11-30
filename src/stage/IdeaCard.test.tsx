@@ -106,10 +106,10 @@ describe("SeatUnit", () => {
     expect(model.textContent!.startsWith("evren/")).toBe(false);
   });
 
-  it("on the ring the name is cut to what its header row has room for, and keeps its end (AGE-196)", () => {
+  it("on the ring the name is cut to its column's room, and keeps its end (AGE-196, AGE-202)", () => {
     render(<SeatUnit seat={0} name="Amber" model="evren/qwen3.8-flash-next" layout="ring" lines={6} />);
     const model = document.querySelector<HTMLElement>(".seat-unit__model")!;
-    expect(model.textContent).toBe("qwen…-next");
+    expect(model.textContent).toBe("qwen3.…lash-next");
     expect(model.title).toBe("evren/qwen3.8-flash-next");
   });
 

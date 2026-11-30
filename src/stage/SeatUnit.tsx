@@ -10,11 +10,12 @@ import { shortenModelName } from "./modelName";
  */
 export const SEAT_HEADER_MODEL_MAX = 16;
 /**
- * On the ring the header shares its row with the name and the status chip ("Done · 12.9 s"): about
- * 70–85 px is left for the model, so 10 characters always fit and the text does not change as the chip
- * does (AGE-196).
+ * On the ring the name and the model sit one above the other beside the status chip ("Done · 12.9 s",
+ * stage.css), so the model has the width of that column, not of a shared row (AGE-198 moved it there).
+ * The same length as the stack header: the model is cut by the width it has, and a longer id is cut in
+ * the middle (AGE-202 measured it: `e2e/seat-model-width.spec.ts`).
  */
-export const SEAT_RING_MODEL_MAX = 10;
+export const SEAT_RING_MODEL_MAX = 16;
 /** The ring keeps less of the start and more of the end: "qwen…-next" keeps the version (AGE-196). */
 const RING_HEAD_SHARE = 0.4;
 

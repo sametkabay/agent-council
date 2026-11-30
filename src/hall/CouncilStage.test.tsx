@@ -334,6 +334,13 @@ describe("hall text", () => {
     expect(seatStateText({ ...done, kind: "critique", read: { k: 2, m: 2 }, ms: 1200 }, t, "en")).toBe("Done · 1.2 s");
   });
 
+  it("a call under a second says its milliseconds, never 0.0 s (AGE-202)", () => {
+    const done = { ...seat(), status: "done" as const };
+    expect(seatStateText({ ...done, ms: 6 }, t, "en")).toBe("Done · 6 ms");
+    expect(seatStateText({ ...done, ms: 6 }, (k, v) => translate("tr", k, v), "tr")).toBe("Bitti · 6 ms");
+    expect(seatStateText({ ...done, ms: 0.4 }, t, "en")).toBe("Done · <1 ms");
+  });
+
   it("a call that has waited 20 s for a first token is 'Still thinking' with its seconds; a thought streaming is not a wait", () => {
     const writing = { ...seat(), status: "writing" as const };
     expect(seatStateText(writing, t, "en", 19_999)).toBe("Thinking");
