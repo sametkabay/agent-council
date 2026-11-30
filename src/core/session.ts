@@ -86,6 +86,11 @@ const DATA_SCHEMAS: Partial<Record<EventType, v.GenericSchema>> = {
     }),
   }),
   "answer.submitted": v.looseObject({ text: v.string() }),
+  // Optional: a call cut short keeps what it streamed. Older logs have neither field.
+  "call.failed": v.looseObject({
+    partialText: v.optional(v.string()),
+    partialReasoning: v.optional(v.string()),
+  }),
   "revision.submitted": v.looseObject({
     decisions: v.array(DecisionSchema),
     text: v.string(),

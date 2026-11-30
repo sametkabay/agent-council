@@ -101,6 +101,8 @@ export const inspectorEn = {
   insp_repairPrompt: "Repair prompt",
   // Stream
   insp_streamNone: "No stream events for this call (non-streaming adapter, or the log has no trace). Final answer:",
+  insp_streamPartialStopped: "Partial: stopped before it finished. What streamed by then, in one piece:",
+  insp_streamPartialFailed: "Partial: the call failed before it finished. What streamed by then, in one piece:",
   insp_streamChunks: "{n} stream chunks, in order",
   insp_streamNote: "Trace stays in memory and is only exported with “Include trace”.",
   insp_noText: "This call has no final text yet.",
@@ -350,6 +352,8 @@ export const inspectorTr: Record<InspectorKey, string> = {
   insp_promptRegion: "İstem metni",
   insp_repairPrompt: "Onarım istemi",
   insp_streamNone: "Bu çağrı için akış olayı yok (akışsız bağdaştırıcı ya da kayıtta iz yok). Nihai yanıt:",
+  insp_streamPartialStopped: "Kısmi: bitmeden durduruldu. O ana kadar akan metin, tek parça:",
+  insp_streamPartialFailed: "Kısmi: çağrı bitmeden hata verdi. O ana kadar akan metin, tek parça:",
   insp_streamChunks: "{n} akış parçası, sırayla",
   insp_streamNote: "İz bellekte tutulur, yalnız “İz dahil” ile dışa aktarılır.",
   insp_noText: "Bu çağrının henüz nihai metni yok.",

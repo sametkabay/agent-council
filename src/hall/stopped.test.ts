@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { makeEvent } from "@/testing/sampleEvents";
-import { answerProgress, isStoppedMessage, wasStopped } from "./stopped.ts";
+import { answerProgress, isCancelledCallMessage, isStoppedMessage, wasStopped } from "./stopped.ts";
 
 describe("a stopped session is told from the events, not from storage", () => {
   it("knows the engine's cancelled message and nothing else", () => {
@@ -32,5 +32,15 @@ describe("a stopped session is told from the events, not from storage", () => {
     ];
     expect(answerProgress(events)).toEqual({ done: 3, total: 6 });
     expect(answerProgress([])).toEqual({ done: 0, total: 0 });
+  });
+});
+
+describe("isCancelledCallMessage: one call the stop cut short", () => {
+  it("is the provider's own Cancelled, and nothing that only mentions it", () => {
+    expect(isCancelledCallMessage("Cancelled")).toBe(true);
+    expect(isCancelledCallMessage("aborted")).toBe(true);
+    expect(isCancelledCallMessage("HTTP 499: Cancelled")).toBe(false);
+    expect(isCancelledCallMessage("HTTP 503")).toBe(false);
+    expect(isCancelledCallMessage(null)).toBe(false);
   });
 });

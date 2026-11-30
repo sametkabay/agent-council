@@ -224,6 +224,8 @@ export async function runCouncil(
       // A streaming client reports pieces; they become `call.delta` trace events, joined per interval.
       let heldText = "";
       let heldReasoning = "";
+      // Everything the attempt streamed, kept whole: a call cut short keeps its partial reply on `call.failed`.
+      let streamedText = "";
       let streamedReasoning = "";
       let ttftMs: number | null = null;
       let lastFlush: number | null = null;
@@ -254,6 +256,7 @@ export async function runCouncil(
         if (ttftMs === null) ttftMs = latency();
         heldText += text;
         heldReasoning += reasoning;
+        streamedText += text;
         streamedReasoning += reasoning;
         const due = lastFlush === null || clock.monotonic() - lastFlush >= deltaInterval;
         if (due) flushDeltas();
@@ -281,11 +284,16 @@ export async function runCouncil(
       } catch (error) {
         flushDeltas();
         const message = messageOf(error);
+        // What streamed before the failure stays in the log: trace deltas are not kept, so this is the only copy.
+        const partial = {
+          ...(streamedText.trim() === "" ? {} : { partialText: streamedText }),
+          ...(streamedReasoning.trim() === "" ? {} : { partialReasoning: streamedReasoning }),
+        };
         const failed = buffer.push({
           ...base,
           type: "call.failed",
           parent: started - 1,
-          data: { class: "error", message, latencyMs: latency() },
+          data: { class: "error", message, latencyMs: latency(), ...partial },
         });
         // A stop is not a failure to retry: the call is recorded once and the run ends at once.
         if (options.signal?.aborted || att - firstAttempt >= maxRetries) {

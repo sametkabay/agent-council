@@ -441,3 +441,21 @@ describe("live progress", () => {
     });
   });
 });
+
+describe("replay controller: a call cut short", () => {
+  it("opens a stopped session with the partial reply of the call it cut short on the hall", () => {
+    const { controller, stage } = setup();
+    const events: CouncilEvent[] = [
+      makeEvent(1, "session.created", { data: { question: "q", seed: 1, config: { agentCount: 2 } } }),
+      makeEvent(2, "phase.started", { phase: "answer", round: 1, data: {} }),
+      makeEvent(3, "call.started", { seat: 0, phase: "answer", round: 1, call: "answer.1.0", att: 1, data: { prompt: "p" } }),
+      makeEvent(4, "call.failed", { seat: 0, phase: "answer", round: 1, call: "answer.1.0", att: 1, lvl: "error", data: { message: "Cancelled", latencyMs: 50, partialText: "Close the street" } }),
+      makeEvent(5, "session.failed", { data: { code: "call_failed", message: "answer.1.0 failed: Cancelled" } }),
+    ];
+    controller.load(events, { at: "end" });
+    const seat = stage.stage.shown!.seats[0]!;
+    expect(seat.failed).toBe(true);
+    expect(seat.stream.raw).toBe("Close the street");
+    expect(stage.stage.shown!.status).toBe("failed");
+  });
+});

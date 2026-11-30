@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { createStreamRedactor, redactText } from "./redact.ts";
+import type { CouncilEvent } from "./types.ts";
+import { createStreamRedactor, MAX_HELD_CHARS, redactEvent, redactText } from "./redact.ts";
 
 describe("redactText: provider key shapes", () => {
   it("masks the key shapes of every provider the app can call, with no vault list at all", () => {
@@ -88,6 +89,104 @@ describe("createStreamRedactor", () => {
     expect(out).toContain("[REDACTED]");
   });
 
+  it("keeps an open secret that never ends cheap, and shows none of it", () => {
+    // A 64 KB token in 16-byte pieces: rescanning everything held on each piece was O(n²).
+    const token = `eyJ${"A".repeat(32 * 1024)}.${"B".repeat(32 * 1024)}`;
+    const guard = createStreamRedactor([]);
+    const pieces: string[] = [guard.push("auth ")];
+    const started = performance.now();
+    for (let at = 0; at < token.length; at += 16) pieces.push(guard.push(token.slice(at, at + 16)));
+    const elapsed = performance.now() - started;
+    pieces.push(guard.push(" then plain text"), guard.flush());
+    expect(elapsed).toBeLessThan(1000);
+    const out = pieces.join("");
+    expect(out).toBe("auth [REDACTED] then plain text");
+    for (const piece of pieces) expect(piece).not.toMatch(/eyJ|AAAA|BBBB/);
+  });
+
+  it("drops the rest of an over-long run even when it ends inside a later piece", () => {
+    const guard = createStreamRedactor([]);
+    const head = guard.push(`x sk-${"k".repeat(MAX_HELD_CHARS + 10)}`);
+    expect(head).toBe("x [REDACTED]");
+    expect(guard.push("kkkk")).toBe("");
+    expect(guard.push("kk tail") + guard.flush()).toBe(" tail");
+  });
+
+  function streamed(text: string, size: number, secrets: string[] = []): string[] {
+    const guard = createStreamRedactor(secrets);
+    const pieces: string[] = [];
+    for (let at = 0; at < text.length; at += size) pieces.push(guard.push(text.slice(at, at + size)));
+    pieces.push(guard.flush());
+    return pieces;
+  }
+
+  it("does not let a token through when the limit is hit in the gap after Bearer or --api-key", () => {
+    const token = "SECRETTOKENVALUE123456";
+    const gap = " ".repeat(MAX_HELD_CHARS + 50);
+    const cases = [`run --api-key${gap}${token} end`, `auth Bearer${gap}${token} end`, `auth Bearer\n${gap}${token} end`];
+    for (const text of cases) {
+      for (const size of [1, 7, 16]) {
+        const out = streamed(text, size).join("");
+        expect(out).not.toMatch(/SECRET|TOKEN|VALUE|123456/);
+        expect(out).toMatch(/\[REDACTED\] end$/);
+      }
+    }
+  });
+
+  it("drops the value after a dropped run that ends with Bearer, --api-key or --token", () => {
+    const run = "A".repeat(MAX_HELD_CHARS + 50);
+    const cases = [
+      `--api-key=${run}Bearer TOPSECRETVALUE123 after`,
+      `sk-${run}.Bearer TOPSECRETVALUE123 after`,
+      `sk-${run}.--api-key TOPSECRETVALUE123 after`,
+      `sk-${run}.x--token TOPSECRETVALUE123 after`,
+      `sk-${run}.Bearer\n\n  TOPSECRETVALUE123 after`,
+    ];
+    for (const vault of [[], ["vault secret with spaces 123"]]) {
+      for (const text of cases) {
+        for (const size of [1, 7, 16, 4096]) {
+          // Small pieces only around the end of the run, where the prefix, the gap and the token arrive.
+          const head = size === 4096 ? "" : text.slice(0, MAX_HELD_CHARS + 30);
+          const guard = createStreamRedactor(vault);
+          const pieces = head === "" ? [] : [guard.push(head)];
+          const tail = text.slice(head.length);
+          for (let at = 0; at < tail.length; at += size) pieces.push(guard.push(tail.slice(at, at + size)));
+          pieces.push(guard.flush());
+          for (const piece of pieces) expect(piece).not.toMatch(/TOP|SECRET|VALUE123/);
+          expect(pieces.join("")).toMatch(/ after$/);
+        }
+      }
+    }
+  });
+
+  it("drops the rest of a vault secret with a space that starts inside a dropped run", () => {
+    const vault = "abc defSECRETTOKENVALUE123456";
+    const text = `x sk-${"k".repeat(MAX_HELD_CHARS + 20)}${vault} ok`;
+    for (const size of [1, 7, 16, 4096]) {
+      const out = streamed(text, size, [vault]).join("");
+      expect(out).not.toMatch(/def|SECRET|123456/);
+      expect(out).toMatch(/^x (\[REDACTED\])+ ok$/);
+    }
+  });
+
+  it("drops a vault secret that is still arriving when the stream ends after a dropped run", () => {
+    const vault = "abc defSECRETTOKENVALUE123456";
+    const out = streamed(`x sk-${"k".repeat(MAX_HELD_CHARS + 20)}abc defSECR`, 3, [vault]).join("");
+    expect(out).toBe("x [REDACTED]");
+  });
+
+  it("shows text after a dropped run that only looks like the start of a vault secret", () => {
+    const vault = "abc defSECRETTOKENVALUE123456";
+    const out = streamed(`x sk-${"k".repeat(MAX_HELD_CHARS + 20)}abc dog ok`, 5, [vault]).join("");
+    expect(out).toBe("x [REDACTED] dog ok");
+  });
+
+  it("holds an open secret just under the limit and redacts it as usual", () => {
+    const body = "k".repeat(MAX_HELD_CHARS - 10);
+    const out = run([`x sk-${body}`, " ok"], []);
+    expect(out.join("")).toBe("x [REDACTED] ok");
+  });
+
   it("scrubs the home directory too, across a boundary", () => {
     const before = process.env.HOME;
     process.env.HOME = "/Users/someone";
@@ -142,5 +241,41 @@ describe("createStreamRedactor", () => {
 
   it("ignores secrets that are too short to be told apart from words", () => {
     expect(run(["a sk b"], ["sk"]).join("")).toBe("a sk b");
+  });
+});
+
+describe("redactEvent: the partial reply of a call cut short", () => {
+  it("masks a provider key and a literal secret inside partialText and partialReasoning", () => {
+    const event = {
+      v: 1,
+      sid: "01TEST",
+      seq: 4,
+      ts: 1,
+      t: 40,
+      type: "call.failed",
+      cls: "core",
+      lvl: "error",
+      round: 1,
+      phase: "answer",
+      seat: 0,
+      call: "answer.1.0",
+      att: 1,
+      parent: 2,
+      data: {
+        class: "error",
+        message: "Cancelled",
+        latencyMs: 12,
+        partialText: "use sk-ant-api03-AbCdEf_1234567890 or LITERALKEY12345 here",
+        partialReasoning: "weighing LITERALKEY12345",
+      },
+    } as CouncilEvent;
+    const clean = redactEvent(event, ["LITERALKEY12345"]);
+    const text = JSON.stringify(clean);
+    expect(text).not.toContain("sk-ant-api03");
+    expect(text).not.toContain("LITERALKEY12345");
+    expect(clean.data.partialText).toBe("use [REDACTED] or [REDACTED] here");
+    expect(clean.data.partialReasoning).toBe("weighing [REDACTED]");
+    expect(clean.data.message).toBe("Cancelled");
+    expect(event.data.partialText).toContain("sk-ant-api03");
   });
 });

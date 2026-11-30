@@ -9,6 +9,14 @@ import type { CouncilEvent } from "@/core/types";
  */
 const CANCELLED_TAIL = / failed: (?:cancelled|canceled|aborted)\.?\s*$/i;
 
+/**
+ * The message of one call the stop cut short: the provider client's own `Cancelled` (its abort). Only the
+ * whole message counts, so a provider's "HTTP 499: Cancelled" is still a plain failure.
+ */
+export function isCancelledCallMessage(message: string | null | undefined): boolean {
+  return typeof message === "string" && /^(?:cancelled|canceled|aborted)\.?$/i.test(message.trim());
+}
+
 /** The failure message of a session the user stopped. */
 export function isStoppedMessage(message: string | null | undefined): boolean {
   return typeof message === "string" && CANCELLED_TAIL.test(message);

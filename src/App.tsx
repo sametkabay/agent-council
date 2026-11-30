@@ -2,6 +2,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { HomeAmbient } from "@/demo/ambient/HomeAmbient";
 import { resolveHomeMode, useAmbientExit } from "@/demo/ambient/homeMode";
 import { testModelTarget } from "@/hall/failedModel";
+import { createFrameBatch } from "@/hall/frameBatch";
 import { wasStopped } from "@/hall/stopped";
 import { DEMO_NAMES, DEMO_REFEREE } from "@/hall/demo";
 import { useStage } from "@/hall/useStage";
@@ -279,14 +280,19 @@ export default function App() {
 
   const scrub = (message: string) => redactText(message, vault.secrets());
 
+  // Streamed pieces reach the hall once a frame, not once each (several seats stream at the same time).
+  const progressBatch = useMemo(() => createFrameBatch((event) => controller.pushProgress(event)), [controller]);
+  useEffect(() => () => progressBatch.dispose(), [progressBatch]);
   const onEvent = useCallback((event: CouncilEvent) => {
+    // What happened before this log event is shown first, so the hall never sees it out of order.
+    progressBatch.flush();
     // The controller plays the event in the hall when the cursor follows the live end.
     controller.pushLive(event);
-  }, [controller]);
+  }, [controller, progressBatch]);
   // A seat that is done shows as done at once; the log only gets it when the whole phase is done.
   const onProgress = useCallback((event: LiveEvent) => {
-    controller.pushProgress(event);
-  }, [controller]);
+    progressBatch.push(event);
+  }, [progressBatch]);
 
   const beginRun = (names: RunNames | null) => {
     setError(null);
@@ -294,6 +300,7 @@ export default function App() {
     preloadResultScreen();
     setEngineDone(false);
     resetStage(draft.agentCount, draft.rounds);
+    progressBatch.dispose();
     controller.startLive();
     setSource(null);
     setView("running");
@@ -313,6 +320,7 @@ export default function App() {
       // The engine and the provider clients load when a run starts, not with the first screen.
       const { runSession } = await import("@/hall/runSession");
       const run = await runSession({ config, question: question.trim(), vault, onEvent, onProgress, signal: abort.signal });
+      progressBatch.flush();
       // A stopped session does not replay what it never got to: the table settles at once.
       if (abort.signal.aborted) skipStage();
       const secrets = vault.secrets();
@@ -343,6 +351,7 @@ export default function App() {
     setReplayNames(names);
     setReplayConfig(config);
     // A finished session opens on its last step, a failed one on the call that failed, the sample record at its start (§4.7).
+    progressBatch.dispose();
     controller.load(events, { at: replayOpening(events, next.kind) });
     setView("replay");
   };

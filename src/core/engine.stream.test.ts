@@ -205,3 +205,81 @@ describe("mock model streaming", () => {
     expect(reply.reasoning).toBeUndefined();
   });
 });
+
+describe("a call cut short keeps what it streamed", () => {
+  const failedOf = (events: readonly CouncilEvent[], call: string) => events.find((event) => event.type === "call.failed" && event.call === call)!;
+
+  it("puts the reply and the thought streamed so far on call.failed", async () => {
+    const controller = new AbortController();
+    const model: ModelClient = {
+      async complete(_request: ModelRequest, hooks?: ModelCallHooks) {
+        hooks?.onDelta?.({ reasoning: "Weigh it. " });
+        hooks?.onDelta?.({ text: "Close the " });
+        hooks?.onDelta?.({ text: "street" });
+        controller.abort();
+        throw new Error("Cancelled");
+      },
+    };
+    const error = await runCouncil(config, model, { ...det(), signal: controller.signal, deltaIntervalMs: 0 }).catch((caught) => caught);
+    const failed = failedOf(error.events as CouncilEvent[], "answer.1.0");
+    expect(failed.data.partialText).toBe("Close the street");
+    expect(failed.data.partialReasoning).toBe("Weigh it. ");
+    expect(failed.data.message).toBe("Cancelled");
+  });
+
+  it("keeps exactly the pieces that streamed before a stop in the middle of the reply", async () => {
+    const controller = new AbortController();
+    let seen = 0;
+    const model = createMockModel(3, { chunkChars: 6 });
+    const error = await runCouncil(config, model, {
+      ...det(),
+      signal: controller.signal,
+      deltaIntervalMs: 0,
+      onProgress: (event) => {
+        if (event.type !== "call.delta" || event.call !== "answer.1.1") return;
+        seen += 1;
+        if (seen === 3) controller.abort();
+      },
+    }).catch((caught) => caught);
+    const events = error.events as CouncilEvent[];
+    const pieces = events.filter((event) => event.type === "call.delta" && event.call === "answer.1.1");
+    const failed = failedOf(events, "answer.1.1");
+    expect(pieces).toHaveLength(3);
+    expect(failed.data.partialText).toBe(pieces.map((event) => String(event.data.text)).join(""));
+    expect(String(failed.data.partialText).length).toBeGreaterThan(0);
+  });
+
+  it("adds no partial field when the call had streamed nothing", async () => {
+    const model: ModelClient = {
+      async complete() {
+        throw new Error("HTTP 503");
+      },
+    };
+    const error = await runCouncil(config, model, det()).catch((caught) => caught);
+    const failed = failedOf(error.events as CouncilEvent[], "answer.1.0");
+    expect(failed.data).not.toHaveProperty("partialText");
+    expect(failed.data).not.toHaveProperty("partialReasoning");
+  });
+
+  it("keeps the partial reply of an attempt that is retried, and the retry answers in full", async () => {
+    let failedOnce = false;
+    const model: ModelClient = {
+      async complete(request, hooks) {
+        if (request.phase === "answer" && request.seat === 0 && !failedOnce) {
+          failedOnce = true;
+          hooks?.onDelta?.({ text: "half an" });
+          throw new Error("HTTP 500");
+        }
+        return { text: request.phase === "answer" ? "full answer" : "[]" };
+      },
+    };
+    const outcome = await runCouncil(config, model, { ...det(), deltaIntervalMs: 0, maxRetries: 1 }).then(
+      (result) => result.events,
+      (error) => (error.events as CouncilEvent[]),
+    );
+    const failed = outcome.find((event) => event.type === "call.failed" && event.call === "answer.1.0")!;
+    expect(failed.att).toBe(1);
+    expect(failed.data.partialText).toBe("half an");
+    expect(outcome.find((event) => event.type === "call.completed" && event.call === "answer.1.0")?.att).toBe(2);
+  });
+});

@@ -50,3 +50,28 @@ describe("call view: reasoning", () => {
     expect(row({ reasoning: "Weighing it" })).toBe("Thinking: Weighing it");
   });
 });
+
+describe("call view: a call cut short", () => {
+  it("keeps the partial reply and the thought of the failed attempt, when the log has no deltas", () => {
+    const view = buildCallView(
+      [
+        makeEvent(1, "call.started", { ...base, att: 1, data: { prompt: "p" } }),
+        makeEvent(2, "call.failed", { ...base, att: 1, lvl: "error", data: { message: "Cancelled", latencyMs: 80, partialText: "Close the", partialReasoning: "Weigh" } }),
+      ],
+      "answer.1.0",
+    )!;
+    const attempt = view.attempts[0]!;
+    expect(attempt.outcome).toBe("failed");
+    expect(attempt.partial).toBe("Close the");
+    expect(attempt.deltas).toEqual([]);
+    expect(attempt.reasoning).toBe("Weigh");
+  });
+
+  it("has no partial reply for a call that failed before it streamed", () => {
+    const view = buildCallView(
+      [makeEvent(1, "call.started", { ...base, att: 1, data: { prompt: "p" } }), makeEvent(2, "call.failed", { ...base, att: 1, lvl: "error", data: { message: "HTTP 503" } })],
+      "answer.1.0",
+    )!;
+    expect(view.attempts[0]!.partial).toBeNull();
+  });
+});

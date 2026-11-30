@@ -67,6 +67,16 @@ const OPEN_SECRET_AT_END: readonly RegExp[] = [
   /--(?:api-key|token)(?:(?:\s+|=)\S*)?$/i,
 ];
 
+/**
+ * The most text an open secret may hold back. Past this the whole held part is released as one
+ * `[REDACTED]` and the rest of that run of non-space characters is dropped as it arrives, so the
+ * scan per chunk stays bounded however long the run gets (a real key or JWT is far shorter).
+ */
+export const MAX_HELD_CHARS = 8192;
+
+/** A dropped run that ends with a prefix still waiting for its value (`Bearer`, `--api-key`, `--token`). */
+const OPEN_PREFIX_DROPPED = /(?:Bearer|--(?:api-key|token))=?$/i;
+
 export interface StreamRedactor {
   /** Adds a chunk. Returns the part that is safe to show: no secret in it, whole or in part. */
   push(chunk: string): string;
@@ -128,17 +138,98 @@ export function createStreamRedactor(secrets: readonly string[] = []): StreamRed
     return Math.max(0, cut);
   };
 
+  /**
+   * Dropping the rest of an over-long held run. `space`: the held part ended with a prefix still
+   * waiting for its value (`Bearer `, `--api-key `), so the whitespace and then the value go.
+   * `run`: the non-space characters of the run go. `edge`: the run has ended, but a vault secret
+   * that started inside it may still be arriving; the text after the run waits until that is known.
+   */
+  let swallow: "off" | "space" | "run" | "edge" = "off";
+  /** The end of what was dropped, as long as the longest vault secret (to find one that runs past the drop). */
+  let dropped = "";
+  /** Text after the run while `edge` cannot tell yet whether it finishes a secret. */
+  let edge = "";
+  const longestLiteral = literals.reduce((most, literal) => Math.max(most, literal.length), 0);
+  // Long enough for a vault secret that runs past the drop and for an open prefix at its end.
+  const droppedKept = Math.max(longestLiteral - 1, 16);
+  const keepDropped = (text: string) => {
+    dropped = (dropped + text).slice(-droppedKept);
+  };
+
+  /**
+   * Text right after a dropped run. A vault secret that started in the run and goes on past it
+   * (one with a space in it) loses its rest too. Returns null while that cannot be told yet.
+   */
+  const afterDrop = (text: string): string | null => {
+    const probe = dropped + text;
+    const border = dropped.length;
+    let skip = 0;
+    for (const literal of literals) {
+      for (let at = probe.indexOf(literal); at >= 0 && at < border; at = probe.indexOf(literal, at + 1)) {
+        if (at + literal.length > border) skip = Math.max(skip, at + literal.length - border);
+      }
+      // A secret that started in the run and is still arriving.
+      for (let size = Math.min(literal.length - 1, probe.length); size > probe.length - border; size -= 1) {
+        if (probe.endsWith(literal.slice(0, size))) return null;
+      }
+    }
+    return text.slice(skip);
+  };
+
+  const release = (text: string): string => {
+    pending += text;
+    const cut = safeCut();
+    const out = pending.slice(0, cut);
+    const held = pending.slice(cut);
+    if (held.length > MAX_HELD_CHARS) {
+      // Too long to keep scanning: everything held could be a secret, so none of it is shown.
+      pending = "";
+      dropped = "";
+      keepDropped(held);
+      swallow = /\s$/.test(held) ? "space" : "run";
+      return `${redactText(out, secrets)}[REDACTED]`;
+    }
+    pending = held;
+    return redactText(out, secrets);
+  };
+
   return {
     push(chunk) {
-      pending += chunk;
-      const cut = safeCut();
-      const out = pending.slice(0, cut);
-      pending = pending.slice(cut);
-      return redactText(out, secrets);
+      let rest = chunk;
+      while (swallow === "space" || swallow === "run") {
+        if (swallow === "space") {
+          const blank = /^\s*/.exec(rest)?.[0] ?? "";
+          keepDropped(blank);
+          rest = rest.slice(blank.length);
+          if (rest === "") return "";
+          swallow = "run";
+        }
+        const run = /^\S*/.exec(rest)?.[0] ?? "";
+        keepDropped(run);
+        rest = rest.slice(run.length);
+        if (rest === "") return "";
+        // A run that ends with `Bearer` or `--api-key` is still waiting for its value: the gap and the value go too.
+        swallow = OPEN_PREFIX_DROPPED.test(dropped) ? "space" : "edge";
+        edge = "";
+      }
+      if (swallow === "edge") {
+        edge += rest;
+        const kept = afterDrop(edge);
+        if (kept === null) return "";
+        swallow = "off";
+        dropped = "";
+        edge = "";
+        rest = kept;
+      }
+      return release(rest);
     },
     flush() {
-      const out = pending;
+      // A secret still arriving when the stream ends is not shown either.
+      const out = swallow === "edge" ? "" : pending;
       pending = "";
+      swallow = "off";
+      dropped = "";
+      edge = "";
       return redactText(out, secrets);
     },
   };

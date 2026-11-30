@@ -379,9 +379,19 @@ export function reduceStage(state: StageState, event: LiveEvent): StageState {
         status: seat.status === "failed" ? "writing" : seat.status,
         retry: typeof event.data.next === "number" ? event.data.next : (event.att ?? 0) + 1,
       }));
-    case "call.failed":
+    case "call.failed": {
       if (typeof event.seat !== "number") return state;
-      return mapSeat(state, event.seat, (seat) => ({ ...seat, failed: true, status: "failed" }));
+      // A call cut short keeps the reply it had streamed, so the card still shows it under "Stopped".
+      const partial = typeof event.data.partialText === "string" ? event.data.partialText : "";
+      const partialThought = typeof event.data.partialReasoning === "string" ? event.data.partialReasoning : "";
+      return mapSeat(state, event.seat, (seat) => ({
+        ...seat,
+        failed: true,
+        status: "failed",
+        stream: partial === "" ? seat.stream : { phase: event.phase, raw: partial },
+        thought: partialThought === "" ? seat.thought : partialThought,
+      }));
+    }
     case "session.completed":
       return { ...state, status: "completed", phase: "done", banner: null };
     case "session.failed": {
