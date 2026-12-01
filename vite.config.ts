@@ -6,6 +6,13 @@ import { resolveBase } from "./vite.base.ts";
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
 
+// Extra host names `vite preview` accepts besides localhost (for example a LAN or VPN name).
+// Comma-separated in PREVIEW_ALLOWED_HOSTS. Unset or empty keeps the Vite default.
+const previewHosts = (process.env.PREVIEW_ALLOWED_HOSTS ?? "")
+  .split(",")
+  .map((host) => host.trim())
+  .filter(Boolean);
+
 export default defineConfig(({ command }) => {
   const base = resolveBase(command, process.env.BASE_PATH);
   return {
@@ -24,9 +31,6 @@ export default defineConfig(({ command }) => {
     server: {
       port: 5175,
     },
-    // Tailscale preview: `npm run build && npm run preview` answers to the Mac mini's host names.
-    preview: {
-      allowedHosts: ["sk-mac-mini", "sk-mac-mini.local"],
-    },
+    preview: previewHosts.length > 0 ? { allowedHosts: previewHosts } : {},
   };
 });

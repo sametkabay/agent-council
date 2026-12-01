@@ -6,8 +6,8 @@ import { defineConfig, devices } from "@playwright/test";
  * No test reaches the network: `e2e/fixtures.ts` aborts every request that leaves the preview.
  */
 const PORT = 4183;
-// This Mac's WindowServer aborts when Playwright WebKit captures windows.
-// Local runs stay on one headless Chromium worker, with no trace filmstrip.
+// WebKit is disabled locally on macOS (its window capture is unstable there).
+// Local runs on macOS stay on one headless Chromium worker, with no trace filmstrip.
 const onMac = process.platform === "darwin";
 
 export default defineConfig({
@@ -31,7 +31,7 @@ export default defineConfig({
   },
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
-    // WebKit stays on Linux CI. On this Mac it leaks IOSurfaces and kills WindowServer.
+    // WebKit runs on Linux only: it is disabled on macOS, where its window capture is unstable.
     ...(onMac ? [] : [{ name: "webkit", use: { ...devices["Desktop Safari"] } }]),
     // Pixel 7 is 412 px wide; the 360 px width is set inside the tests that need it.
     { name: "mobile", use: { ...devices["Pixel 7"] } },

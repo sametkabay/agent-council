@@ -4,6 +4,14 @@
   "version": "0.1.0",
   "description": "Open-source browser council: agents answer in parallel, score each other anonymously, and revise. No hosted backend.",
   "license": "MIT",
+  "homepage": "https://sametkabay.github.io/agent-council/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sametkabay/agent-council.git"
+  },
+  "bugs": {
+    "url": "https://github.com/sametkabay/agent-council/issues"
+  },
   "engines": {
     "node": ">=24"
   },

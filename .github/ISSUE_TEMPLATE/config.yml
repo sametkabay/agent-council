@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Live demo
+    url: https://sametkabay.github.io/agent-council/
+    about: Try the app before you file a bug.
+  - name: Contributing guide
+    url: https://github.com/sametkabay/agent-council/blob/main/CONTRIBUTING.md
+    about: Setup, checks and the pull request flow.
+  - name: Security advisory
+    url: https://github.com/sametkabay/agent-council/security/advisories/new
+    about: Report a vulnerability that could expose API keys privately.
