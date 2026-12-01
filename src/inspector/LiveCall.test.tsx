@@ -53,6 +53,22 @@ describe("inspector: a call that is running", () => {
     expect(screen.getByText(/Bu çağrı bitti/)).toBeTruthy();
   });
 
+  it("a call that failed before the log has it says 'Error', never 'Done', and has no time (ui-ux-v4 §4.1)", () => {
+    render(panel([stream({ call: "critique.1.1", phase: "critique", done: true, ended: "failed", ms: 14 })]));
+    const row = screen.getAllByRole("option").find((option) => /Critique/.test(option.textContent ?? ""))!;
+    expect(row.textContent).toMatch(/Error/);
+    expect(row.textContent).not.toMatch(/Done|14 ms/);
+    const live = screen.getByRole("region", { name: "Live call" });
+    expect(live.textContent).toContain("This call failed");
+    expect(live.textContent).toContain("No reply came.");
+    expect(live.textContent).not.toContain("Waiting for the first token");
+  });
+
+  it("a call the user stopped is 'Stopped', in Turkish too", () => {
+    render(panel([stream({ call: "critique.1.1", phase: "critique", done: true, ended: "cancelled" })], undefined, "tr"));
+    expect(screen.getByRole("region", { name: "Canlı çağrı" }).textContent).toContain("Bu çağrı durduruldu");
+  });
+
   it("lets the user pick another call, and a call the log already has is shown from the log", () => {
     const events = sampleEvents().filter((event) => event.seq <= 18);
     const first = events.find((event) => event.call !== null)!.call!;

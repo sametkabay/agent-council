@@ -299,6 +299,41 @@ describe("council stage markup", () => {
     expect(html).toContain("▲ Birch (GPT)");
     expect(html).toContain("Error");
   });
+
+  it("a failed seat names its cause on the chip and offers Fix model, Details and Stop (ui-ux-v4 §4.1)", () => {
+    const failed = reduceStage(
+      reduceStage(initialStage(3), makeEvent(1, "phase.started", { phase: "answer", round: 1 })),
+      makeEvent(2, "call.failed", { seat: 2, call: "answer.1.2", phase: "answer", round: 1, data: { class: "error", message: "HTTP 404: model `evren/does-not-exist` does not exist" } }),
+    );
+    const actions = { onFixModel: () => undefined, onDetail: () => undefined, onStop: () => undefined };
+    const html = render(failed, { actions });
+    expect(html).toContain("Error · model not found");
+    expect(html).toMatch(/class="seat-actions"[^]*Fix model[^]*Details[^]*Stop/);
+    expect(count(html, 'class="seat-actions"')).toBe(1);
+    expect(render(failed, { actions, locale: "tr" })).toContain("Hata · model bulunamadı");
+    // Without actions (a replay of a record), the card has no buttons that would do nothing.
+    expect(render(failed)).not.toContain("seat-actions");
+  });
+
+  it("a retrying seat says its attempt and why the last one failed, and counts no time down", () => {
+    let state = reduceStage(initialStage(3), makeEvent(3, "phase.started", { phase: "answer", round: 1 }));
+    state = reduceStage(state, makeEvent(4, "call.started", { seat: 0, call: "answer.1.0", phase: "answer", round: 1, att: 1 }));
+    state = reduceStage(state, makeEvent(5, "call.failed", { seat: 0, call: "answer.1.0", phase: "answer", round: 1, att: 1, data: { class: "error", message: "HTTP 503: upstream" } }));
+    state = reduceStage(state, makeEvent(6, "call.retry", { seat: 0, call: "answer.1.0", phase: "answer", round: 1, att: 1, data: { next: 2 } }));
+    const html = render(state, { actions: { onFixModel: () => undefined } });
+    expect(html).toContain("Retrying · attempt 2");
+    expect(html).toContain("provider returned 503");
+    expect(html).not.toContain("seat-actions");
+    const tr = render(state, { locale: "tr" });
+    expect(tr).toContain("Yeniden deneniyor · 2. deneme");
+    expect(tr).toContain("sağlayıcı 503 döndü");
+
+    const timedOut = reduceStage(
+      reduceStage(state, makeEvent(7, "call.failed", { seat: 0, call: "answer.1.0", phase: "answer", round: 1, att: 2, data: { class: "error", message: "Timed out after 60000 ms" } })),
+      makeEvent(8, "call.retry", { seat: 0, call: "answer.1.0", phase: "answer", round: 1, att: 2, data: { next: 3 } }),
+    );
+    expect(render(timedOut, { locale: "tr" })).toContain("zaman aşımı");
+  });
 });
 
 describe("hall text", () => {
@@ -320,7 +355,7 @@ describe("hall text", () => {
     expect(seatStateText({ ...seat(), status: "writing", stream: { phase: "answer", raw: "Hi" } }, t, "en")).toBe("Writing");
     expect(seatStateText({ ...seat(), status: "reading", read: { k: 1, m: 4 } }, t, "en")).toBe("Reading");
     expect(seatStateText({ ...seat(), failed: true }, t, "en")).toBe("Error");
-    expect(seatStateText({ ...seat(), status: "writing", retry: 2 }, t, "en")).toBe("Retrying · 2");
+    expect(seatStateText({ ...seat(), status: "writing", retry: 2 }, t, "en")).toBe("Retrying · attempt 2");
     expect(seatStateText({ ...seat(), status: "failed" }, t, "en")).toBe("Error");
   });
 

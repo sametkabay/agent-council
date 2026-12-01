@@ -18,7 +18,8 @@ interface LiveCallProps {
  */
 export function LiveCall({ stream, seatNames, t }: LiveCallProps): ReactElement {
   const seatName = typeof stream.seat === "number" ? seatNames[stream.seat]?.trim() : "";
-  const status: CallStatus = stream.done ? "done" : "running";
+  const status: CallStatus = stream.ended ?? (stream.done ? "done" : "running");
+  const note = stream.ended === "failed" ? "insp_live_noteFailed" : stream.ended === "cancelled" ? "insp_live_noteStopped" : stream.done ? "insp_live_noteDone" : "insp_live_note";
   // Both boxes follow their last line while the call runs; scrolling up stops it and offers "Jump to end" (§4.4).
   const following = !stream.done;
   return (
@@ -48,7 +49,7 @@ export function LiveCall({ stream, seatNames, t }: LiveCallProps): ReactElement 
         ) : null}
         <h3 className="ins-h3">{t("insp_live_reply")}</h3>
         {stream.text === "" ? (
-          <p className="ins-empty">{t("insp_live_waiting")}</p>
+          <p className="ins-empty">{t(stream.ended === undefined ? "insp_live_waiting" : "insp_live_noReply")}</p>
         ) : (
           <FollowBox follow={following} jumpLabel={t("insp_jumpToEnd")} label={t("insp_live_reply")} className="ins-follow">
             <pre className="ins-pre ins-pre--flat" data-kind="reply">
@@ -56,7 +57,7 @@ export function LiveCall({ stream, seatNames, t }: LiveCallProps): ReactElement 
             </pre>
           </FollowBox>
         )}
-        <p className="ins-note">{stream.done ? t("insp_live_noteDone") : t("insp_live_note")}</p>
+        <p className="ins-note">{t(note)}</p>
       </div>
     </section>
   );

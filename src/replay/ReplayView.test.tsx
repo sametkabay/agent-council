@@ -14,10 +14,13 @@ import { useReplay } from "./useReplay";
 let mockHallDialog = false;
 
 vi.mock("@/hall/CouncilHall", () => ({
-  CouncilHall: ({ onSeat, pace, live, compact }: { onSeat?: (seat: number) => void; pace?: number; live?: boolean; compact?: boolean }) => (
+  CouncilHall: ({ onSeat, pace, live, compact, actions }: { onSeat?: (seat: number) => void; pace?: number; live?: boolean; compact?: boolean; actions?: { onDetail?: (call: string) => void } }) => (
     <div data-testid="hall" data-pace={pace} data-live={live ? "true" : undefined} data-compact={compact ? "true" : undefined}>
       <button type="button" onClick={() => onSeat?.(1)}>
         seat two
+      </button>
+      <button type="button" onClick={() => actions?.onDetail?.("critique.1.2")}>
+        seat three details
       </button>
       {mockHallDialog ? (
         <dialog open aria-label="Seat reader">
@@ -340,6 +343,18 @@ describe("ReplayView on the new stage", () => {
     expect(within(banner).getByText("Details")).toBeTruthy();
     fireEvent.click(within(banner).getByRole("button", { name: "Test the model in Settings" }));
     expect(onTestModel).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("ReplayView: a failed seat's Details (ui-ux-v4 §4.1)", () => {
+  it("opens the inspector on that seat's call", () => {
+    render(<Harness />);
+    key(shell(), { key: "End" });
+    fireEvent.click(screen.getByRole("button", { name: "seat three details" }));
+    const calls = within(screen.getByRole("region", { name: "Calls" })).getAllByRole("option");
+    const picked = calls.filter((option) => option.getAttribute("aria-selected") === "true");
+    expect(picked).toHaveLength(1);
+    expect(picked[0]!.textContent).toContain("S3");
   });
 });
 

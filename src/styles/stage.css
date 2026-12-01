@@ -267,6 +267,9 @@
 .idea-card__jump:focus-visible { outline: none; box-shadow: var(--ring); }
 
 .idea-card__foot { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+/* A failed seat's actions sit where the read button sits: one short row, small buttons (ui-ux-v4 §4.1). */
+.seat-actions { display: flex; min-width: 0; align-items: center; gap: var(--sp-1); }
+.seat-actions .btn { min-height: 28px; padding-inline: var(--sp-2); }
 
 /* A card with text opens in the reader: the whole card is the target, "Read more" is the keyboard's way in. */
 .idea-card[data-readable="true"] { cursor: pointer; }

@@ -1,3 +1,5 @@
+import type { MessageKey } from "@/i18n";
+
 /**
  * A failed call's message told in a few plain words (ui-ux-v3 §4.6, B6). The engine writes the message
  * as "<call> failed: <reason>" and the provider client writes the reason as "HTTP 400: <snippet>",
@@ -21,10 +23,26 @@ export interface FailureReason {
   status: number | null;
 }
 
+/**
+ * The plain words a seat names its failure with (ui-ux-v4 §4.1). `other` has none: it is named by its
+ * HTTP status instead, or not at all, so the card never invents a cause.
+ */
+export const FAILURE_WORD: Record<Exclude<FailureKind, "other" | "provider_error">, MessageKey> = {
+  model_not_found: "stage_reason_modelNotFound",
+  key_rejected: "stage_reason_keyRejected",
+  key_missing: "stage_reason_keyMissing",
+  endpoint_not_found: "stage_reason_endpointNotFound",
+  timeout: "stage_reason_timeout",
+  rate_limited: "stage_reason_rateLimited",
+  network: "stage_reason_network",
+};
+
 const HTTP_STATUS = /\bHTTP (\d{3})\b/;
-/** A 400 that is about the model: it names the model as missing or unusable, or says `invalid_request`. */
-const MODEL_WORDS =
-  /model_not_found|(?:unknown|invalid|no such|unsupported)[ _]model|\b(?:model|deployment)\b[\s\S]{0,60}?(?:not found|does not exist|not exist|unknown|invalid|unavailable|not supported|decommission|deprecated)|invalid[_ ]request/i;
+/** A reply that names the model as missing or unusable. */
+const MODEL_NAMED =
+  /model_not_found|(?:unknown|invalid|no such|unsupported)[ _]model|\b(?:model|deployment)\b[\s\S]{0,60}?(?:not found|does not exist|not exist|unknown|invalid|unavailable|not supported|decommission|deprecated)/i;
+/** A 400 that is about the model: it names the model, or says `invalid_request`. */
+const MODEL_WORDS = new RegExp(`${MODEL_NAMED.source}|invalid[_ ]request`, "i");
 const TIMEOUT_WORDS = /timed? ?out|timeout/i;
 const NETWORK_WORDS = /network|cors|failed to fetch|fetch failed|load failed|connection/i;
 const MISSING_KEY = /^No API key|^No value for the/i;
@@ -35,7 +53,8 @@ export function classifyFailure(message: string): FailureReason {
   const status = found ? Number(found[1]) : null;
   if (status !== null) {
     if (status === 401 || status === 403) return { kind: "key_rejected", status };
-    if (status === 404) return { kind: "endpoint_not_found", status };
+    // OpenAI and its gateways answer an unknown model with a 404 that names it; a bare 404 is the address.
+    if (status === 404) return { kind: MODEL_NAMED.test(message) ? "model_not_found" : "endpoint_not_found", status };
     if (status === 408) return { kind: "timeout", status };
     if (status === 429) return { kind: "rate_limited", status };
     if (status >= 500) return { kind: "provider_error", status };

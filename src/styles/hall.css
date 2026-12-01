@@ -306,6 +306,7 @@ html[data-motion="reduce"] .live-think__dot { animation: none; }
 
 .statusbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-3);
@@ -317,9 +318,33 @@ html[data-motion="reduce"] .live-think__dot { animation: none; }
   color: var(--c-text-muted);
   font-size: var(--fs-sm);
 }
-.statusbar__text { flex: 1 1 auto; min-width: 0; margin: 0; font-weight: 500; font-variant-numeric: tabular-nums; }
+.statusbar__text { flex: 1 1 8rem; min-width: 0; margin: 0; font-weight: 500; font-variant-numeric: tabular-nums; }
+/* The error chip and the waiting line: beside the sentence on a wide screen, a row of their own on a phone. */
+.statusbar__alerts { display: inline-flex; flex: 0 1 auto; min-width: 0; align-items: center; gap: var(--sp-3); }
 .statusbar__skip { flex: none; }
 .statusbar__stop { flex: none; min-height: 44px; }
+/* A failed seat is counted apart: a danger chip (ui-ux-v4 §4.1), 24 px tall, that takes the reader to the seat. */
+.statusbar__error {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-1);
+  min-height: 24px;
+  padding: 0 var(--sp-2);
+  border: 1px solid var(--c-danger);
+  border-radius: var(--r-full);
+  background: transparent;
+  color: var(--c-danger);
+  font: inherit;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+.statusbar__error:focus-visible { outline: 3px solid var(--c-focus); outline-offset: 2px; }
+/* The seat the others wait for: its name and count, and the reader beside them (ui-ux-v4 §4.1). */
+.statusbar__slow { display: inline-flex; flex: 0 1 auto; min-width: 0; align-items: center; gap: var(--sp-2); font-variant-numeric: tabular-nums; }
+.statusbar__slow-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--c-text); font-weight: 600; white-space: nowrap; }
+.statusbar__read { flex: none; }
 
 /* A phone: the run bar and the steps stick under the top bar with the tabs; the status bar is fixed to the bottom. */
 .rv-head { position: sticky; top: var(--bar-h); z-index: 9; padding-bottom: var(--sp-1); background: var(--c-bg); }
@@ -338,6 +363,10 @@ html[data-motion="reduce"] .live-think__dot { animation: none; }
   }
   .statusbar__skip .btn__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .statusbar__skip { min-width: 44px; }
+  /* The sentence, Skip and Stop keep their one row; the alerts sit above it. */
+  .rv > .statusbar { column-gap: var(--sp-2); row-gap: 0; }
+  .rv > .statusbar .statusbar__alerts { order: -1; flex: 1 0 100%; justify-content: space-between; padding-top: var(--sp-2); }
+  .rv:has(.statusbar__alerts) { padding-bottom: calc(76px + 40px + env(safe-area-inset-bottom)); }
 }
 /* A tablet: the status bar stays under the stage while the page scrolls. */
 @media (min-width: 768px) {

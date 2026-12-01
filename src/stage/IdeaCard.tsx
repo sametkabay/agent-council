@@ -29,6 +29,11 @@ export interface IdeaCardProps {
   /** Bottom-right corner: the score badge in a live session (WP3). */
   foot?: ReactNode;
   /**
+   * A failed seat's actions (ui-ux-v4 §4.1), in the foot's left slot where the read button sits. They replace
+   * that button; a card that can be read still opens its reader on a click.
+   */
+  actions?: ReactNode;
+  /**
    * Opens the card's text in the reader. The whole card is then a click target, and a "Read more" button
    * (the keyboard's way in) sits at the foot's left. A click on a button inside the card, or one that
    * ends a text selection, is not a click on the card.
@@ -58,6 +63,7 @@ export function IdeaCard({
   failed = false,
   empty = false,
   foot,
+  actions,
   onRead,
   readLabel,
   readName,
@@ -111,9 +117,11 @@ export function IdeaCard({
           </button>
         ) : null}
       </div>
-      {foot === undefined && !onRead ? null : (
+      {foot === undefined && !onRead && actions === undefined ? null : (
         <div className="idea-card__foot">
-          {onRead ? (
+          {actions !== undefined ? (
+            actions
+          ) : onRead ? (
             <button type="button" className="idea-card__read" aria-label={readName} onClick={onRead}>
               {readLabel}
               <span aria-hidden="true"> →</span>

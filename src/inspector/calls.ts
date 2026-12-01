@@ -13,7 +13,7 @@ export interface CallRow extends CallListItem {
 }
 
 /** What the provider client says for a call the user's stop cut short (`ProviderError("Cancelled")`). */
-const CANCELLED = /^(?:cancelled|canceled|aborted)\.?$/i;
+export const CANCELLED_CALL = /^(?:cancelled|canceled|aborted)\.?$/i;
 
 export interface CallSelection {
   seat: Seat | "all";
@@ -57,7 +57,7 @@ export function callRows(events: readonly CouncilEvent[]): CallRow[] {
     let status: CallStatus;
     if (closedAs) status = closedAs;
     else if (item.outcome === "completed") status = "done";
-    else if (item.outcome === "failed") status = retrying.has(item.call) ? "retry" : CANCELLED.test(lastFailure.get(item.call) ?? "") ? "cancelled" : "failed";
+    else if (item.outcome === "failed") status = retrying.has(item.call) ? "retry" : CANCELLED_CALL.test(lastFailure.get(item.call) ?? "") ? "cancelled" : "failed";
     else if (item.attempts === 0) status = "queued";
     else status = item.attempts > 1 ? "retry" : "running";
     const start = firstStart.get(item.call);

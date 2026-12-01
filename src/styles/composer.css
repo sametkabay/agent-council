@@ -50,6 +50,9 @@
 }
 .composer__chips > li { min-width: 0; }
 .composer__chips .popover-anchor { display: flex; width: 100%; }
+/* A model that has not passed a test: a quiet line under the seats (ui-ux-v4 §4.1). It never blocks the start, and its line is kept so the composer does not move. */
+.composer__test { min-height: 20px; margin: var(--sp-1) 0 0; font-size: var(--fs-xs); color: var(--c-text-muted); }
+.composer__test[data-state="failed"] { color: var(--c-danger); }
 .composer__more { display: flex; margin-left: auto; }
 .composer__note { margin: calc(var(--sp-2) * -1) 0 0; font-size: var(--fs-sm); color: var(--c-text-muted); }
 

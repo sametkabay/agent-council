@@ -585,6 +585,10 @@ export default function App() {
                   openSettings("models", "new");
                 },
                 onEnterKey: setKeyPrompt,
+                onTestModel: (modelId) => {
+                  setFocusModelId(modelId);
+                  openSettings("models");
+                },
               }}
             />
           ) : null}
