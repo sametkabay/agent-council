@@ -31,21 +31,21 @@ describe("export and import", () => {
     const leaky = [
       ...events.slice(0, 4),
       makeEvent(900, "call.raw", { call: "answer.1.0", att: 1, data: { text: "trace line" } }),
-      makeEvent(901, "log", { data: { msg: "token sk-ant-api03-abcdefghijklmnop and my-own-secret-value" } }),
+      makeEvent(901, "log", { data: { msg: "token sk-ant-test-abcdefghijklmnop and my-own-secret-value" } }),
     ];
     const plain = buildExport(meta, leaky, ["my-own-secret-value"], false);
     expect(plain).not.toContain("trace line");
-    expect(plain).not.toContain("sk-ant-api03");
+    expect(plain).not.toContain("sk-ant-test");
     expect(plain).not.toContain("my-own-secret-value");
     expect(plain).toContain("[REDACTED]");
     expect(buildExport(meta, leaky, [], true)).toContain("trace line");
   });
 
   it("imports NDJSON too, and scrubs an imported file again", async () => {
-    const lines = events.slice(0, 6).map((event) => JSON.stringify({ ...event, data: { ...event.data, note: "key sk-ant-api03-zzzzzzzzzzzzzzzz" } }));
+    const lines = events.slice(0, 6).map((event) => JSON.stringify({ ...event, data: { ...event.data, note: "key sk-ant-test-zzzzzzzzzzzzzzzz" } }));
     const imported = await readImportFile(file("run.ndjson", lines.join("\n")), []);
     expect(imported.ok).toBe(true);
-    if (imported.ok) expect(JSON.stringify(imported.events)).not.toContain("sk-ant-api03");
+    if (imported.ok) expect(JSON.stringify(imported.events)).not.toContain("sk-ant-test");
   });
 
   it("says what is wrong with a bad file and never asks for a key", async () => {

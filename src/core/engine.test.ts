@@ -920,7 +920,7 @@ describe("golden leak test", () => {
 
   const leaks = [
     "sk-abcdEFGH12345678",
-    "sk-ant-api03-AbCdEf_1234567890",
+    "sk-ant-test-AbCdEf_1234567890",
     "AIzaSyA1234567890abcdefghijk",
     "ghp_1234567890abcdefghijkl",
     "Bearer abcDEF123.456-xyz",

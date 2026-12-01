@@ -9,7 +9,13 @@ Thanks for taking the time to contribute. The [code of conduct](./CODE_OF_CONDUC
 3. Run `npm ci`. It runs `prepare`, which installs a **pre-commit** hook through [simple-git-hooks](https://github.com/toplenboren/simple-git-hooks). The hook runs `npm run lint && npm test`.
 4. Run `npm run dev` and open the URL it prints.
 
-Please do not skip the hook. CI runs the same checks on every pull request.
+The hook does **not** run `npm run build` (it is slower; CI still builds). Please do not skip it. In an emergency you can use `git commit --no-verify`; CI on the pull request will still run lint, tests, and build.
+
+## Commit messages
+
+- Write a short subject that describes the change a reader will see.
+- Do not put internal ticket ids (`AGE-123`) or private host names in the subject or the body. A **commit-msg** hook rejects those ids.
+- Name branches `feat/<slug>` or `fix/<slug>` without ticket prefixes.
 
 ## Checks
 

@@ -95,7 +95,7 @@ describe("Technical detail of a failed session", () => {
   });
 
   it("redacts a key in the session's own message as well, and a pattern-shaped token without any vault key", async () => {
-    const view = await renderFailed("HTTP 401: bad token sk-ant-api03-ABCDEFGHIJKLMNOPQRSTUV");
+    const view = await renderFailed("HTTP 401: bad token sk-ant-test-ABCDEFGHIJKLMNOPQRSTUV");
     const text = technicalText(view, []);
     expect(text).toContain("[REDACTED]");
     expect(text).not.toContain("ABCDEFGHIJKLMNOPQRSTUV");

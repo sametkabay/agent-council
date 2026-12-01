@@ -6,7 +6,7 @@ describe("redactText: provider key shapes", () => {
   it("masks the key shapes of every provider the app can call, with no vault list at all", () => {
     const keys = [
       "sk-proj-abcdefghijklmnop",
-      "sk-ant-api03-abcdefghij",
+      "sk-ant-test-abcdefghij",
       "sk-or-v1-abcdefghijklmnop",
       "xai-abcdefghijklmnop",
       "gsk_abcdefghijklmnop1234",
@@ -53,7 +53,7 @@ describe("createStreamRedactor", () => {
   });
 
   it("catches a key by its shape, with no secret list", () => {
-    const out = run(["token sk-ant-api03-abcdef", "ghijkl-1234 ok"], []);
+    const out = run(["token sk-ant-test-abcdef", "ghijkl-1234 ok"], []);
     expect(out.join("")).toBe("token [REDACTED] ok");
   });
 
@@ -221,7 +221,7 @@ describe("createStreamRedactor", () => {
   });
 
   it("masks a long key with a known prefix, and a long Bearer token, at every chunk size", () => {
-    const anthropic = `sk-ant-api03-${"A1b2".repeat(100)}`;
+    const anthropic = `sk-ant-test-${"A1b2".repeat(100)}`;
     everyChunkSize(`use ${anthropic} ok`, [], /sk-|A1b2/, "use [REDACTED] ok");
     const bearer = `Bearer ${"Zy9x".repeat(100)}`;
     everyChunkSize(`Authorization: ${bearer} ok`, [], /Zy9x|Bearer/, "Authorization: [REDACTED] ok");
@@ -265,17 +265,17 @@ describe("redactEvent: the partial reply of a call cut short", () => {
         class: "error",
         message: "Cancelled",
         latencyMs: 12,
-        partialText: "use sk-ant-api03-AbCdEf_1234567890 or LITERALKEY12345 here",
+        partialText: "use sk-ant-test-AbCdEf_1234567890 or LITERALKEY12345 here",
         partialReasoning: "weighing LITERALKEY12345",
       },
     } as CouncilEvent;
     const clean = redactEvent(event, ["LITERALKEY12345"]);
     const text = JSON.stringify(clean);
-    expect(text).not.toContain("sk-ant-api03");
+    expect(text).not.toContain("sk-ant-test");
     expect(text).not.toContain("LITERALKEY12345");
     expect(clean.data.partialText).toBe("use [REDACTED] or [REDACTED] here");
     expect(clean.data.partialReasoning).toBe("weighing [REDACTED]");
     expect(clean.data.message).toBe("Cancelled");
-    expect(event.data.partialText).toContain("sk-ant-api03");
+    expect(event.data.partialText).toContain("sk-ant-test");
   });
 });

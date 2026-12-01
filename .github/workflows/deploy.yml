@@ -1,9 +1,8 @@
 name: Deploy to GitHub Pages
 
-# Manual skeleton. It runs only from the Actions tab (workflow_dispatch) until Pages is enabled
-# for the repository. Add a push trigger on main only after that decision.
-
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:

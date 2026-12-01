@@ -1,13 +1,12 @@
 # Agent Council — agent notes
 
-Local git repository. There is no `origin`.
+Public origin: `https://github.com/sametkabay/agent-council`. Pushes and pull requests to `main` run CI; a push to `main` also deploys GitHub Pages at `https://sametkabay.github.io/agent-council/`.
 
-- Work on `feat/*` or `fix/*` from local `main`.
-- Open a review request (branch, head SHA, test evidence). Do not open a GitHub pull request.
-- Reviewer approval is bound to that SHA. Tech Lead merges that SHA into local `main` only after approval. No force push.
-- Do not add a remote, tag, release, or npm publish.
+- Work on `feat/<slug>` or `fix/<slug>` from local `main`, without internal ticket prefixes in the branch name.
+- Open a review request (branch, head SHA, test evidence). Reviewer approval is bound to that SHA. Merge that SHA into `main` only after approval.
+- Do not force-push `main`. Do not push, tag, release, or npm publish unless Samet asks.
 - Do not put secrets, `.env`, or API keys in the tree, issues, or docs.
-- Commit messages stay free of `Co-Authored-By` and `Made with Cursor` trailers.
+- Commit messages stay free of internal ticket ids (`AGE-123`), `Co-Authored-By` and `Made with Cursor` trailers, and private host names.
 - Hooks run. Do not pass `--no-verify`.
 
 ## Checks

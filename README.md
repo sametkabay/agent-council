@@ -140,6 +140,10 @@ Known limitations today:
 - If a referee summary fails, the full winning answer is shown instead.
 - History is per browser. There is no sync between devices.
 
+## Deploying
+
+Pushes to `main` run [CI](./.github/workflows/ci.yml) and [deploy](./.github/workflows/deploy.yml) to GitHub Pages at [sametkabay.github.io/agent-council](https://sametkabay.github.io/agent-council/). Production builds use `BASE_PATH=/agent-council/`. To deploy a fork, enable **Settings → Pages → Source: GitHub Actions** and change that base if your repository has another name.
+
 ## Contributing
 
 Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) for setup, checks and the review flow, and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) for community expectations. To report a security problem, follow [SECURITY.md](SECURITY.md).
