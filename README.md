@@ -20,7 +20,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/readme/hero-dark.png">
-    <img src="docs/readme/hero.png" alt="The council hall during a session" width="900">
+    <img src="docs/readme/hero.png" alt="The council hall on the home screen: four seats revise their drafts in the built-in demo" width="900">
   </picture>
 </p>
 
@@ -66,9 +66,12 @@ Open the URL the command prints (`npm run preview` normally uses <http://localho
 
 | | |
 | --- | --- |
-| ![Sample record replay in History](docs/screenshot-history-replay.png) | ![Call inspector](docs/screenshot-inspector.png) |
-| ![Result screen with the ranking](docs/screenshot-result.png) | ![Settings](docs/screenshot-settings.png) |
-| ![Mobile layout](docs/screenshot-mobile.png) | ![Short demo](docs/readme/demo.webp) |
+| ![Sample record replay opened from History, with the inspector beside the hall](docs/screenshot-history-replay.png) | ![Call inspector showing one critique call, its votes and the judge × answer matrix](docs/screenshot-inspector.png) |
+| History → **Sample record**: a recorded three-seat session replays step by step, with no provider calls. | Inspector: one critique call with its votes, and the judge × answer matrix with median, Borda count and rank. |
+| ![Result screen with the podium, the winning answer and why it won](docs/screenshot-result.png) | ![Settings, adding an OpenAI model with an empty API key field](docs/screenshot-settings.png) |
+| Result: the podium, the winning answer with why it won, and the other answers. | Settings → Models: adding a model. The API key field is empty until you paste your own. |
+| ![The home screen on a 390 px wide phone](docs/screenshot-mobile.png) | ![Short animation of the home screen demo: seats write, read each other and revise](docs/readme/demo.webp) |
+| A phone, 390 px wide: the seats stack in one column. | The home screen demo: seats write, read each other and revise. |
 
 ## Architecture
 
