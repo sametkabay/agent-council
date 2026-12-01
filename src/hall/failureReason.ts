@@ -8,6 +8,7 @@ import type { MessageKey } from "@/i18n";
  */
 export type FailureKind =
   | "model_not_found"
+  | "request_rejected"
   | "key_rejected"
   | "key_missing"
   | "endpoint_not_found"
@@ -29,6 +30,7 @@ export interface FailureReason {
  */
 export const FAILURE_WORD: Record<Exclude<FailureKind, "other" | "provider_error">, MessageKey> = {
   model_not_found: "stage_reason_modelNotFound",
+  request_rejected: "stage_reason_requestRejected",
   key_rejected: "stage_reason_keyRejected",
   key_missing: "stage_reason_keyMissing",
   endpoint_not_found: "stage_reason_endpointNotFound",
@@ -41,8 +43,6 @@ const HTTP_STATUS = /\bHTTP (\d{3})\b/;
 /** A reply that names the model as missing or unusable. */
 const MODEL_NAMED =
   /model_not_found|(?:unknown|invalid|no such|unsupported)[ _]model|\b(?:model|deployment)\b[\s\S]{0,60}?(?:not found|does not exist|not exist|unknown|invalid|unavailable|not supported|decommission|deprecated)/i;
-/** A 400 that is about the model: it names the model, or says `invalid_request`. */
-const MODEL_WORDS = new RegExp(`${MODEL_NAMED.source}|invalid[_ ]request`, "i");
 const TIMEOUT_WORDS = /timed? ?out|timeout/i;
 const NETWORK_WORDS = /network|cors|failed to fetch|fetch failed|load failed|connection/i;
 const MISSING_KEY = /^No API key|^No value for the/i;
@@ -58,7 +58,9 @@ export function classifyFailure(message: string): FailureReason {
     if (status === 408) return { kind: "timeout", status };
     if (status === 429) return { kind: "rate_limited", status };
     if (status >= 500) return { kind: "provider_error", status };
-    if (status === 400 && MODEL_WORDS.test(message)) return { kind: "model_not_found", status };
+    // A 400 is the request's fault. Providers answer every bad request with `invalid_request`, so only a
+    // message that also names the model says it is the model; any other 400 is a plain rejected request.
+    if (status === 400) return { kind: MODEL_NAMED.test(message) ? "model_not_found" : "request_rejected", status };
     return { kind: "other", status };
   }
   const reason = message.replace(/^.*? failed: /, "");

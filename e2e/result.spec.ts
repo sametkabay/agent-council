@@ -23,6 +23,13 @@ test.describe("AGE-159 · result screen", () => {
     const podium = page.getByRole("list", { name: "Podium" });
     await expect(podium).toBeVisible();
     await expect(podium.locator("li")).toHaveCount(3);
+    // "What changed" counts its notes out of the same notes the list shows (AGE-182).
+    const summary = page.locator(".result-changes__sum");
+    await expect(summary).toContainText(/\d+ of \d+ notes accepted/);
+    const shown = await summary.innerText();
+    const total = Number(/of (\d+) notes accepted/.exec(shown)?.[1]);
+    await page.locator(".result-changes > summary").click();
+    await expect(page.locator(".result-changes .result-notes > li")).toHaveCount(total);
     await expect(podium).toContainText("Amber");
     await expect(podium).toContainText("Birch");
     await expect(podium).toContainText("Cedar");
@@ -39,6 +46,31 @@ test.describe("AGE-159 · result screen", () => {
 
     expect(await noOverflow(page)).toBe(0);
     expect(await serious(page)).toEqual([]);
+  });
+
+  test("a 400 that does not name the model says the request was rejected, not that the model is missing (AGE-182)", async ({ page }) => {
+    await addModel(page, "OpenAI", "gpt-x");
+    await addModel(page, "Anthropic", "claude-y");
+    await mockCouncil(page);
+    await mockProvider(page, "https://api.anthropic.com/**", () => ({
+      status: 400,
+      json: { type: "error", error: { type: "invalid_request_error", message: "max_tokens: 99999 > 8192" } },
+    }));
+
+    await page.goto("/");
+    await expect(form(page)).toBeVisible();
+    await question(page).fill("Close the main street on weekends?");
+    await chooseSeat(page, 0, /gpt-x/);
+    await chooseSeat(page, 1, /gpt-x/);
+    await chooseSeat(page, 2, /claude-y/);
+    await chooseReferee(page, /No referee/);
+    await startButton(page).click();
+    await page.getByRole("button", { name: "Skip animation" }).click({ timeout: 5_000 }).catch(() => undefined);
+    const alert = page.locator(".result").getByRole("alert");
+    await expect(alert).toBeVisible({ timeout: 60_000 });
+    await expect(alert.locator(".result-failed__line")).toContainText("request rejected");
+    await expect(alert.locator(".result-failed__line")).toContainText("(HTTP 400)");
+    await expect(alert).not.toContainText("model not found");
   });
 
   test("failed: plain banner, finished answers, Technical detail redacted, Open the call, Fix the model", async ({ page }) => {

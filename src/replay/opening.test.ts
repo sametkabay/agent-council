@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { buildResultView } from "@/hall/resultView";
 import { makeEvent, sampleEvents } from "@/testing/sampleEvents";
 import { autoplays, replayOpening } from "./opening.ts";
 
@@ -41,6 +42,22 @@ describe("where a replay opens", () => {
       makeEvent(7, "session.failed", { lvl: "error", data: { message: "answer.1.0 failed: HTTP 401" } }),
     ];
     expect(replayOpening(log, "history")).toEqual({ seq: 4 });
+  });
+
+  it("the replay opens on the call the result screen names, last attempt and message included (AGE-182)", () => {
+    const base = { call: "answer.1.2", phase: "answer" as const, round: 1, seat: 2, att: 1 };
+    const log = [
+      makeEvent(1, "session.created"),
+      makeEvent(2, "call.started", base),
+      makeEvent(3, "call.failed", { ...base, lvl: "error", data: { message: "HTTP 503" } }),
+      makeEvent(4, "call.retry", { ...base, data: { next: 2 } }),
+      makeEvent(5, "call.started", { ...base, att: 2 }),
+      makeEvent(6, "call.failed", { ...base, att: 2, lvl: "error", data: { message: "HTTP 401" } }),
+      makeEvent(7, "session.failed", { lvl: "error", data: { message: "answer.1.2 failed: HTTP 401" } }),
+    ];
+    const view = buildResultView(log);
+    expect(replayOpening(log, "history")).toEqual({ seq: 6 });
+    expect(view.failedCall).toMatchObject({ call: "answer.1.2", seat: 2, message: "HTTP 401" });
   });
 
   it("falls back to the last failed call when session.failed names none", () => {

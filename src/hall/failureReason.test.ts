@@ -4,7 +4,8 @@ import { classifyFailure } from "./failureReason";
 describe("classifyFailure", () => {
   it.each([
     ["HTTP 400: The model `evren/does-not-exist` does not exist", "model_not_found", 400],
-    ["answer.1.5 failed: HTTP 400: {\"error\":{\"code\":\"invalid_request_error\"}}", "model_not_found", 400],
+    ["answer.1.5 failed: HTTP 400: {\"error\":{\"code\":\"invalid_request_error\"}}", "request_rejected", 400],
+    ["answer.1.5 failed: HTTP 400: {\"error\":{\"code\":\"invalid_request_error\",\"message\":\"The model `x` does not exist\"}}", "model_not_found", 400],
     ["HTTP 400: model_not_found", "model_not_found", 400],
     ["HTTP 401: the provider rejected the API key", "key_rejected", 401],
     ["HTTP 403: forbidden", "key_rejected", 403],
@@ -27,8 +28,13 @@ describe("classifyFailure", () => {
     expect(classifyFailure("answer.1.0 failed: No API key for key-1")).toEqual({ kind: "key_missing", status: null });
   });
 
-  it("does not make up a cause: an unrelated 400, or words it does not know, are unexpected", () => {
-    expect(classifyFailure("HTTP 400: max_tokens is too large for this context")).toEqual({ kind: "other", status: 400 });
+  it("a 400 that does not name the model is a rejected request, not a missing model (AGE-182)", () => {
+    expect(classifyFailure("HTTP 400: max_tokens is too large for this context")).toEqual({ kind: "request_rejected", status: 400 });
+    expect(classifyFailure("answer.1.0 failed: HTTP 400: {\"error\":{\"type\":\"invalid_request_error\",\"message\":\"max_tokens: 99999 > 8192\"}}")).toEqual({ kind: "request_rejected", status: 400 });
+    expect(classifyFailure("HTTP 400: {\"error\":{\"code\":\"invalid_request_error\"}}")).toEqual({ kind: "request_rejected", status: 400 });
+  });
+
+  it("does not make up a cause: an unrelated status, or words it does not know, are unexpected", () => {
     expect(classifyFailure("HTTP 422: bad body")).toEqual({ kind: "other", status: 422 });
     expect(classifyFailure("quota exceeded")).toEqual({ kind: "other", status: null });
     expect(classifyFailure("")).toEqual({ kind: "other", status: null });
