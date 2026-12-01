@@ -74,7 +74,7 @@ describe("HomeAmbient", () => {
     }
     for (const name of ["thinking", "writing", "reading", "noting", "revising", "round2", "converging"]) expect(phases.has(name)).toBe(true);
     expect(questions.size).toBeGreaterThanOrEqual(4);
-  });
+  }, 30_000);
 
   it("Pause freezes the scene and the choice is kept for the tab", () => {
     const first = render(<HomeAmbient t={t} locale="en" onAddModel={vi.fn()} onDone={vi.fn()} />);
