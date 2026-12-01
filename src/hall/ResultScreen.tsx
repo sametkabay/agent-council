@@ -125,11 +125,15 @@ function WhyHint({ t }: { t: Translator }) {
   );
 }
 
-/** "+42 / −18 words · 2 notes accepted": the line that stays visible when "What changed" is shut. */
+/**
+ * "+42 / −18 words · 2 of 4 notes accepted": the line that stays visible when "What changed" is shut.
+ * The count is out of the same notes the list below shows, so the two never disagree.
+ */
 function changesSummary(view: NonNullable<ResultView["changes"]>, t: Translator): string {
   const words = t("result_changesSummary", { added: view.added, removed: view.removed });
-  if (view.accepted === 0) return words;
-  return `${words} · ${view.accepted === 1 ? t("result_changesNotesOne") : t("result_changesNotes", { n: view.accepted })}`;
+  const total = view.notes.length;
+  if (total === 0) return words;
+  return `${words} · ${total === 1 ? t("result_changesNotesOne", { n: view.accepted }) : t("result_changesNotes", { n: view.accepted, m: total })}`;
 }
 
 function Changes({ view, t, locale }: { view: NonNullable<ResultView["changes"]>; t: Translator; locale: Locale }) {

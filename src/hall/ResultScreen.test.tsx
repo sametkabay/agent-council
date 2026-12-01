@@ -67,13 +67,14 @@ describe("a finished session on the result screen (ui-ux-v3 §4.5)", () => {
     const changes = document.querySelector("details.result-changes") as HTMLDetailsElement;
     expect(changes.open).toBe(false);
     expect(within(changes).getByText("What changed")).toBeTruthy();
-    expect(within(changes).getByText("+3 / −0 words")).toBeTruthy();
+    // Seed 4: four notes taken in, none accepted outright. The summary counts out of the same four the list shows (AGE-182).
+    expect(within(changes).getByText("+3 / −0 words · 0 of 4 notes accepted")).toBeTruthy();
     fireEvent.click(changes.querySelector("summary") as HTMLElement);
     changes.open = true;
     expect(within(changes).getByRole("region", { name: "Draft and revised answer, compared" })).toBeTruthy();
     expect(within(changes).getByText("Notes it took in")).toBeTruthy();
+    expect(changes.querySelectorAll(".result-notes > li")).toHaveLength(4);
   });
-
   it("the other answers are buttons with a chevron and Read, and open on a press", async () => {
     await renderResult();
     const section = screen.getByRole("heading", { name: "Other answers" }).closest("section") as HTMLElement;

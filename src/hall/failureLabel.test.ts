@@ -14,6 +14,10 @@ describe("failure words on a seat (ui-ux-v4 §4.1)", () => {
     expect(failureLabel({ kind: "provider_error", status: 503 }, en)).toBe("Error · provider returned 503");
     expect(failureLabel({ kind: "provider_error", status: 503 }, tr)).toBe("Hata · sağlayıcı 503 döndü");
     expect(failureLabel({ kind: "timeout", status: null }, tr)).toBe("Hata · zaman aşımı");
+    // A 400 that does not name the model is a rejected request, never a missing model (AGE-182).
+    const rejected = classifyFailure("answer.1.0 failed: HTTP 400: max_tokens is too large");
+    expect(failureLabel(rejected, en)).toBe("Error · request rejected");
+    expect(failureLabel(rejected, tr)).toBe("Hata · istek reddedildi");
     expect(failureLabel({ kind: "network", status: null }, en)).toBe("Error · connection lost");
   });
 

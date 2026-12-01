@@ -107,20 +107,17 @@ function thresholdOf(events: readonly CouncilEvent[]): number {
 
 /**
  * The call that took the session down. The engine rethrows the lowest seat's failure of a phase, and
- * `session.failed` names that call ("<call> failed: ..."), so that call wins. Without a match, the
- * lowest seat among the unrecovered failures of the last failing phase. A call that failed and then
- * succeeded on a retry is not to blame. Referee and non-call failures give null.
+ * `session.failed` names that call ("<call> failed: ..."), so that call wins: its last attempt, the one
+ * that gave up. Without a match, the lowest seat among the unrecovered failures of the last failing phase.
+ * A call that failed and then succeeded on a retry is not to blame. Referee and non-call failures give null.
+ * The result screen and the replay's opening both read the call from here, so they always name the same one.
  */
 export function failedCallEvent(events: readonly CouncilEvent[]): CouncilEvent | null {
-  const completed = new Set<string>();
-  for (const event of events) if (event.type === "call.completed" && event.call) completed.add(event.call);
-  const failures = events.filter(
-    (event) => event.type === "call.failed" && typeof event.seat === "number" && event.call && !completed.has(event.call),
-  );
+  const failures = unrecoveredFailures(events);
   if (failures.length === 0) return null;
   const message = [...events].reverse().find((event) => event.type === "session.failed")?.data.message;
   if (typeof message === "string") {
-    const named = failures.find((event) => message.startsWith(`${event.call} failed:`));
+    const named = [...failures].reverse().find((event) => message.startsWith(`${event.call} failed:`));
     if (named) return named;
   }
   const last = failures[failures.length - 1] as CouncilEvent;
@@ -135,15 +132,24 @@ export function failedSeatOf(events: readonly CouncilEvent[]): number | null {
   return event === null ? null : (event.seat as number);
 }
 
+/**
+ * The failed attempts of calls that never succeeded afterwards. A call that failed and then completed on a
+ * retry is recovered; one that completed before it failed is not, since nothing came after the failure.
+ */
+function unrecoveredFailures(events: readonly CouncilEvent[]): CouncilEvent[] {
+  const lastDone = new Map<string, number>();
+  events.forEach((event, index) => {
+    if (event.type === "call.completed" && event.call) lastDone.set(event.call, index);
+  });
+  return events.filter((event, index) => {
+    if (event.type !== "call.failed" || typeof event.seat !== "number" || !event.call) return false;
+    return (lastDone.get(event.call) ?? -1) < index;
+  });
+}
+
 /** Every seat with a call that failed and never succeeded on a retry. */
 function unrecoveredSeats(events: readonly CouncilEvent[]): Set<number> {
-  const completed = new Set<string>();
-  for (const event of events) if (event.type === "call.completed" && event.call) completed.add(event.call);
-  const seats = new Set<number>();
-  for (const event of events) {
-    if (event.type === "call.failed" && typeof event.seat === "number" && event.call && !completed.has(event.call)) seats.add(event.seat);
-  }
-  return seats;
+  return new Set(unrecoveredFailures(events).map((event) => event.seat as number));
 }
 
 /** Why the winner won: the median, then the judges' ranking, then the seat order. */
