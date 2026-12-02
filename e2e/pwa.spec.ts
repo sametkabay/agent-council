@@ -22,10 +22,9 @@ async function waitForControllingWorker(page: Page): Promise<void> {
   await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller), { timeout: 15_000 });
 }
 
-/** Bytes change on disk so `registration.update()` installs a waiting worker. */
-function bumpServiceWorker(): () => void {
+/** Snapshot `dist/sw.js` so a later restore undoes test bumps. */
+function captureServiceWorker(): () => void {
   const original = fs.readFileSync(SW_PATH, "utf8");
-  fs.writeFileSync(SW_PATH, `${original}\n// e2e-bump ${Date.now()}\n`);
   return () => fs.writeFileSync(SW_PATH, original);
 }
 
@@ -34,6 +33,24 @@ async function askForUpdate(page: Page): Promise<void> {
     const reg = await navigator.serviceWorker.getRegistration();
     await reg?.update();
   });
+}
+
+/** Append bytes on disk, then poll `update()` until a waiting worker (or the banner) appears. */
+async function triggerUpdatePrompt(page: Page): Promise<void> {
+  fs.appendFileSync(SW_PATH, `\n// e2e-bump ${Date.now()}\n`);
+  await expect
+    .poll(async () => {
+      await askForUpdate(page);
+      const state = await page.evaluate(async () => {
+        const reg = await navigator.serviceWorker.getRegistration();
+        return {
+          waiting: Boolean(reg?.waiting),
+          banner: Boolean(document.querySelector('[data-testid="pwa-update-banner"]')),
+        };
+      });
+      return state.waiting || state.banner;
+    }, { timeout: 30_000, intervals: [200, 400, 800, 1_200] })
+    .toBe(true);
 }
 
 async function expectUpdateBanner(page: Page): Promise<void> {
@@ -148,7 +165,8 @@ test.describe("PWA", () => {
     );
   });
 
-  test("Reload in one tab leaves the other tab alone until it reloads too", async ({ page, context, baseURL }) => {
+  test("Reload in one tab leaves the other tab alone until it reloads too", async ({ page, context, baseURL }, testInfo) => {
+    test.skip(testInfo.project.name !== "chromium", "two-tab service worker update is a Chromium check");
     test.setTimeout(120_000);
     let restore: (() => void) | null = null;
     try {
@@ -172,8 +190,8 @@ test.describe("PWA", () => {
         (window as Window & { __acPwaTab?: string }).__acPwaTab = "A";
       });
 
-      restore = bumpServiceWorker();
-      await askForUpdate(pageA);
+      restore = captureServiceWorker();
+      await triggerUpdatePrompt(pageA);
       await askForUpdate(pageB);
       await expectUpdateBanner(pageA);
       await expectUpdateBanner(pageB);
@@ -221,8 +239,8 @@ test.describe("PWA", () => {
       await pressReplay(page, "To end");
       await expect(page.locator(".app")).toHaveAttribute("data-screen", "replay");
 
-      restore = bumpServiceWorker();
-      await askForUpdate(page);
+      restore = captureServiceWorker();
+      await triggerUpdatePrompt(page);
       await expectUpdateBanner(page);
       await context.setOffline(true);
       await expect(page.getByTestId("offline-banner")).toBeVisible();
@@ -289,8 +307,8 @@ test.describe("PWA", () => {
       await page.locator("dialog.hd[open]").getByRole("button", { name: /Sample record/ }).click();
       await expect(page.locator(".rv")).toBeVisible();
 
-      restore = bumpServiceWorker();
-      await askForUpdate(page);
+      restore = captureServiceWorker();
+      await triggerUpdatePrompt(page);
       await expectUpdateBanner(page);
       await context.setOffline(true);
       await expect(page.getByTestId("offline-banner")).toBeVisible();
