@@ -150,6 +150,8 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 }
 .pwa-notices--overlay .pwa-notice {
   pointer-events: auto;
+  /* The banner tints are translucent; a floating notice needs an opaque base under them. */
+  background: var(--c-surface);
   border-radius: var(--r-md);
   box-shadow: var(--shadow-2);
   overflow: hidden;
@@ -171,7 +173,6 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   gap: var(--sp-2);
   align-items: center;
 }
-
 
 .notice {
   border-left: 0.3rem solid var(--c-danger);
