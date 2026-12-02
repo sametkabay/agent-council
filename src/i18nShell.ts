@@ -40,6 +40,10 @@ export const shellEn = {
     "Reload to use the new build. Reloading will end the council session running in this window.",
   pwaUpdateReload: "Reload",
   pwaUpdateLater: "Later",
+
+  chunkLoadTitle: "This screen failed to load",
+  chunkLoadBody: "A part of the app is missing, often after an update. Reload to fetch the new build.",
+  chunkLoadReload: "Reload",
 } as const;
 
 export const shellTr: Record<keyof typeof shellEn, string> = {
@@ -80,4 +84,8 @@ export const shellTr: Record<keyof typeof shellEn, string> = {
     "Yeni derlemeyi kullanmak için yenile. Yenilemek bu penceredeki kurul oturumunu keser.",
   pwaUpdateReload: "Yenile",
   pwaUpdateLater: "Sonra",
+
+  chunkLoadTitle: "Bu ekran yüklenemedi",
+  chunkLoadBody: "Uygulamanın bir parçası eksik; çoğu zaman bir güncellemeden sonra olur. Yeni derlemeyi almak için yenile.",
+  chunkLoadReload: "Yeniden yükle",
 };

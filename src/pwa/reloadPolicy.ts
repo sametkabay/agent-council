@@ -14,3 +14,19 @@ export function decideControllingReload(reloadRequestedByThisTab: boolean): "rel
 export function decideApplyUpdate(alreadyActivated: boolean): "reload-now" | "skip-waiting" {
   return alreadyActivated ? "reload-now" : "skip-waiting";
 }
+
+/**
+ * Classify `navigator.serviceWorker` `controllerchange`.
+ *
+ * workbox-window sets `isUpdate` only from whether a controller existed at
+ * `register()` time. On a first visit that is false even after `clientsClaim`, so
+ * vite-plugin-pwa's `onNeedReload` never fires. We listen ourselves and treat the
+ * first claim separately from a later update taking control.
+ */
+export function decideControllerChange(
+  hadControllerBefore: boolean,
+  reloadRequestedByThisTab: boolean,
+): "ignore-first-claim" | "reload" | "prompt" {
+  if (!hadControllerBefore) return "ignore-first-claim";
+  return decideControllingReload(reloadRequestedByThisTab);
+}

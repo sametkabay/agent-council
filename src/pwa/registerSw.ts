@@ -1,14 +1,15 @@
 export interface RegisterSwHandlers {
   onNeedRefresh: () => void;
   /**
-   * Called when a waiting worker takes control. Without this, vite-plugin-pwa reloads
-   * every tab that saw the update — including tabs that chose Later.
+   * Passed through so vite-plugin-pwa does not fall back to `location.reload()`.
+   * Reload / prompt after activation is owned by our `controllerchange` listener
+   * (`usePwaUpdate`): the plugin's `isUpdate` flag is wrong on a first visit.
    */
   onNeedReload: () => void;
   onOfflineReady?: () => void;
 }
 
-/** Asks the waiting worker to activate. Reload is owned by `onNeedReload` / the tab. */
+/** Asks the waiting worker to activate. Document reload is owned by the tab. */
 export type SwUpdater = (reloadPage?: boolean) => Promise<void>;
 
 /**

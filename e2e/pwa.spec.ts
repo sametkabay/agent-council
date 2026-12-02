@@ -9,6 +9,17 @@ test.use({ serviceWorkers: "allow" });
 
 const SW_PATH = path.resolve("dist/sw.js");
 
+type VisitMode = "first-visit" | "with-controller";
+
+/** Wait until a worker controls this document without reloading (first-visit path). */
+async function waitForControllerNoReload(page: Page): Promise<void> {
+  await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller), { timeout: 30_000 });
+}
+
+/**
+ * Ensures a controlling worker. May reload a few times — use only for the
+ * "opened under an existing controller" half of the state table.
+ */
 async function waitForControllingWorker(page: Page): Promise<void> {
   await page.waitForFunction(async () => {
     if (!("serviceWorker" in navigator)) return false;
@@ -20,6 +31,12 @@ async function waitForControllingWorker(page: Page): Promise<void> {
     await page.reload({ waitUntil: "domcontentloaded" });
   }
   await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller), { timeout: 15_000 });
+}
+
+async function openVisit(page: Page, mode: VisitMode): Promise<void> {
+  await page.goto("/");
+  if (mode === "first-visit") await waitForControllerNoReload(page);
+  else await waitForControllingWorker(page);
 }
 
 /** Snapshot `dist/sw.js` so a later restore undoes test bumps. */
@@ -55,6 +72,17 @@ async function triggerUpdatePrompt(page: Page): Promise<void> {
 
 async function expectUpdateBanner(page: Page): Promise<void> {
   await expect(page.getByTestId("pwa-update-banner")).toBeVisible({ timeout: 30_000 });
+}
+
+/** Abort cross-origin noise so a second tab stays focused on the preview origin. */
+async function blockForeignOrigins(page: Page, origin: string): Promise<void> {
+  await page.route("**/*", (route) => {
+    const url = route.request().url();
+    if (url.startsWith(origin) || url.startsWith("data:") || url.startsWith("blob:")) {
+      return route.continue();
+    }
+    return route.abort();
+  });
 }
 
 test.describe("PWA", () => {
@@ -165,65 +193,95 @@ test.describe("PWA", () => {
     );
   });
 
-  test("Reload in one tab leaves the other tab alone until it reloads too", async ({ page, context, baseURL }, testInfo) => {
-    test.skip(testInfo.project.name !== "chromium", "two-tab service worker update is a Chromium check");
-    test.setTimeout(120_000);
-    let restore: (() => void) | null = null;
-    try {
-      const pageA = page;
-      await pageA.goto("/");
-      await waitForControllingWorker(pageA);
+  /**
+   * State table (visit mode × how Reload is used):
+   *   first-visit | with-controller
+   *     × this-tab Reload
+   *     × other-tab Reload → prompt returns → later Reload
+   * Install never auto-reloads; only the tab that asks refreshes.
+   */
+  for (const mode of ["first-visit", "with-controller"] as const) {
+    test(`${mode}: Reload on this tab refreshes the page`, async ({ page }, testInfo) => {
+      test.skip(testInfo.project.name !== "chromium", "service worker update is a Chromium check");
+      test.setTimeout(90_000);
+      let restore: (() => void) | null = null;
+      try {
+        await openVisit(page, mode);
+        await page.evaluate(() => {
+          (window as Window & { __acPwaMark?: number }).__acPwaMark = 1;
+        });
+        restore = captureServiceWorker();
+        await triggerUpdatePrompt(page);
+        await expectUpdateBanner(page);
 
-      const pageB = await context.newPage();
-      const origin = baseURL ?? "http://localhost:4183";
-      await pageB.route("**/*", (route) => {
-        const url = route.request().url();
-        if (url.startsWith(origin) || url.startsWith("data:") || url.startsWith("blob:")) {
-          return route.continue();
-        }
-        return route.abort();
-      });
-      await pageB.goto("/");
-      await waitForControllingWorker(pageB);
+        const reloaded = page.waitForEvent("load");
+        await page.getByRole("button", { name: "Reload" }).click();
+        await reloaded;
+        await expect(page.locator(".app")).toBeVisible({ timeout: 30_000 });
+        expect(await page.evaluate(() => (window as Window & { __acPwaMark?: number }).__acPwaMark)).toBeUndefined();
+      } finally {
+        restore?.();
+      }
+    });
 
-      await pageA.evaluate(() => {
-        (window as Window & { __acPwaTab?: string }).__acPwaTab = "A";
-      });
+    test(`${mode}: other-tab Reload leaves this tab; later Reload works`, async ({ page, context, baseURL }, testInfo) => {
+      test.skip(testInfo.project.name !== "chromium", "two-tab service worker update is a Chromium check");
+      test.setTimeout(120_000);
+      let restore: (() => void) | null = null;
+      try {
+        const pageA = page;
+        await openVisit(pageA, mode);
 
-      restore = captureServiceWorker();
-      await triggerUpdatePrompt(pageA);
-      await askForUpdate(pageB);
-      await expectUpdateBanner(pageA);
-      await expectUpdateBanner(pageB);
+        const origin = baseURL ?? "http://localhost:4183";
+        const pageB = await context.newPage();
+        await blockForeignOrigins(pageB, origin);
+        await openVisit(pageB, mode);
 
-      await pageA.getByRole("button", { name: "Later" }).click();
-      await expect(pageA.getByTestId("pwa-update-banner")).toHaveCount(0);
+        await pageA.evaluate(() => {
+          (window as Window & { __acPwaTab?: string }).__acPwaTab = "A";
+        });
 
-      let aNavigated = false;
-      pageA.on("framenavigated", (frame) => {
-        if (frame === pageA.mainFrame()) aNavigated = true;
-      });
+        restore = captureServiceWorker();
+        await triggerUpdatePrompt(pageA);
+        await askForUpdate(pageB);
+        await expectUpdateBanner(pageA);
+        await expectUpdateBanner(pageB);
 
-      const bReloaded = pageB.waitForEvent("load");
-      await pageB.getByRole("button", { name: "Reload" }).click();
-      await bReloaded;
-      await expect(pageB.locator(".app")).toBeVisible({ timeout: 30_000 });
+        await pageA.getByRole("button", { name: "Later" }).click();
+        await expect(pageA.getByTestId("pwa-update-banner")).toHaveCount(0);
 
-      // Tab A must not have been force-reloaded.
-      expect(aNavigated).toBe(false);
-      expect(await pageA.evaluate(() => (window as Window & { __acPwaTab?: string }).__acPwaTab)).toBe("A");
+        let aNavigated = false;
+        pageA.on("framenavigated", (frame) => {
+          if (frame === pageA.mainFrame()) aNavigated = true;
+        });
 
-      // Prompt returns so a later Reload in A still works.
-      await expectUpdateBanner(pageA);
-      const aReloaded = pageA.waitForEvent("load");
-      await pageA.getByRole("button", { name: "Reload" }).click();
-      await aReloaded;
-      await expect(pageA.locator(".app")).toBeVisible();
-      expect(await pageA.evaluate(() => (window as Window & { __acPwaTab?: string }).__acPwaTab)).toBeUndefined();
-    } finally {
-      restore?.();
-    }
-  });
+        const bReloaded = pageB.waitForEvent("load");
+        await pageB.getByRole("button", { name: "Reload" }).click();
+        await bReloaded;
+        await expect(pageB.locator(".app")).toBeVisible({ timeout: 30_000 });
+
+        expect(aNavigated).toBe(false);
+        expect(await pageA.evaluate(() => (window as Window & { __acPwaTab?: string }).__acPwaTab)).toBe("A");
+
+        // Prompt returns after the other tab activated the worker (controllerchange).
+        await expect
+          .poll(async () => pageA.getByTestId("pwa-update-banner").count(), {
+            timeout: 30_000,
+            intervals: [200, 400, 800, 1_200],
+          })
+          .toBe(1);
+        await expectUpdateBanner(pageA);
+
+        const aReloaded = pageA.waitForEvent("load");
+        await pageA.getByRole("button", { name: "Reload" }).click();
+        await aReloaded;
+        await expect(pageA.locator(".app")).toBeVisible();
+        expect(await pageA.evaluate(() => (window as Window & { __acPwaTab?: string }).__acPwaTab)).toBeUndefined();
+      } finally {
+        restore?.();
+      }
+    });
+  }
 
   test("offline + update overlays keep the replay hall in view at 1440×900", async ({ page, context }) => {
     test.setTimeout(90_000);
@@ -327,5 +385,28 @@ test.describe("PWA", () => {
       await context.setOffline(false);
       restore?.();
     }
+  });
+});
+
+test.describe("PWA chunk load (no service worker)", () => {
+  // Precache would hide a 404; this checks the ErrorBoundary path alone.
+  test.use({ serviceWorkers: "block" });
+
+  test("a missing ReplayView chunk shows the reload boundary, not a blank root", async ({ page }) => {
+    test.setTimeout(60_000);
+    await page.goto("/");
+    await page.route("**/assets/ReplayView-*.js", (route) => route.fulfill({ status: 404, body: "gone" }));
+
+    await page.getByRole("button", { name: "History", exact: true }).click();
+    await page.locator("dialog.hd[open]").getByRole("button", { name: /Sample record/ }).click();
+
+    const boundary = page.getByTestId("chunk-load-error");
+    await expect(boundary).toBeVisible({ timeout: 15_000 });
+    await expect(boundary.getByRole("button", { name: /Reload|Yeniden yükle/ })).toBeVisible();
+    // Preload failure also surfaces the update prompt; notices stay mounted with the shell.
+    await expect(page.getByTestId("pwa-update-banner")).toBeVisible();
+    await expect(page.locator(".app")).toBeVisible();
+    const rootLen = await page.evaluate(() => document.getElementById("root")?.innerHTML.length ?? 0);
+    expect(rootLen).toBeGreaterThan(100);
   });
 });
