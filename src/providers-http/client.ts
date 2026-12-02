@@ -25,10 +25,19 @@ export interface HttpModelOptions {
   timeoutMs?: number;
   /** In-flight calls at once. Default 4 (analiz §5.5). */
   concurrency?: number;
+  /**
+   * Tells the client the tab came back after being hidden for a while (`hiddenAt`: epoch ms). A stream
+   * that was open and heard nothing the whole time is taken for dead and ended as a retryable failure,
+   * so the engine retries it instead of the session waiting out the call timeout. Returns an unsubscribe.
+   */
+  onResume?: (listener: (away: { hiddenAt: number }) => void) => () => void;
+  /** Silence on an open stream, in ms, after which a return from a hidden tab ends it. Default 30 s. */
+  deadAfterMs?: number;
 }
 
 export const DEFAULT_TIMEOUT_MS = 240_000;
 export const DEFAULT_CONCURRENCY = 4;
+export const DEFAULT_DEAD_AFTER_MS = 30_000;
 
 class Gate {
   private active = 0;
@@ -200,8 +209,25 @@ export function createHttpModel(options: HttpModelOptions): ModelClient {
     };
     const limit = profile.timeoutSec === undefined ? timeoutMs : profile.timeoutSec * 1000;
     const timeout = AbortSignal.timeout(limit);
-    const signal = hooks?.signal ? AbortSignal.any([hooks.signal, timeout]) : timeout;
-    const onDelta = hooks?.onDelta;
+    const revive = new AbortController();
+    const signal = AbortSignal.any([...(hooks?.signal ? [hooks.signal] : []), timeout, revive.signal]);
+    // The tab went away and came back while the open stream stayed silent: the connection is dead.
+    let lastActivity = Date.now();
+    let streamOpen = false;
+    let revived = false;
+    const deadAfterMs = options.deadAfterMs ?? DEFAULT_DEAD_AFTER_MS;
+    const unwatch = options.onResume?.((away) => {
+      if (!streamOpen || revived || lastActivity > away.hiddenAt || Date.now() - lastActivity < deadAfterMs) return;
+      revived = true;
+      revive.abort();
+    });
+    const listener = hooks?.onDelta;
+    const onDelta: typeof listener = listener
+      ? (delta) => {
+          lastActivity = Date.now();
+          listener(delta);
+        }
+      : undefined;
     // Gemini is called in one piece. Everyone else streams when someone is listening.
     let streaming = onDelta !== undefined && PROVIDERS[profile.provider].family !== "gemini";
     try {
@@ -230,6 +256,8 @@ export function createHttpModel(options: HttpModelOptions): ModelClient {
       }
       const isStream = streaming && res.body !== null && /text\/event-stream/i.test(res.headers.get("content-type") ?? "");
       if (isStream && onDelta !== undefined && res.body !== null) {
+        streamOpen = true;
+        lastActivity = Date.now();
         const streamed = await readStream(profile.provider, res.body, signal, secrets, onDelta);
         const reply = parseReply(request, streamed.text);
         return streamed.reasoning === "" ? reply : { ...reply, reasoning: streamed.reasoning };
@@ -240,6 +268,9 @@ export function createHttpModel(options: HttpModelOptions): ModelClient {
       const reasoning = readReasoning(profile.provider, raw);
       return reasoning === "" ? reply : { ...reply, reasoning };
     } catch (error) {
+      if (revived && !hooks?.signal?.aborted) {
+        throw new ProviderError("Connection lost while the tab was hidden", null);
+      }
       if (error instanceof ProviderError) throw error;
       if (error instanceof Error && error.name === "TimeoutError") {
         throw new ProviderError(`Timed out after ${Math.round(limit / 1000)}s`, null);
@@ -248,6 +279,8 @@ export function createHttpModel(options: HttpModelOptions): ModelClient {
       const message = error instanceof Error ? error.message : String(error);
       const network = error instanceof TypeError ? "Network or CORS error" : message;
       throw new ProviderError(redactText(network, secrets), null);
+    } finally {
+      unwatch?.();
     }
   };
 

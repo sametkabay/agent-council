@@ -42,15 +42,34 @@ export function seatLabel(config: CouncilProfileConfig, seat: number | null): st
   return profile?.label?.trim() || profile?.model || null;
 }
 
+/**
+ * A session while it runs (v3). It is rewritten as events arrive and deleted when the session is saved, so
+ * what is left is a run the tab did not outlive. Keys are never part of it. The shape holds what a later
+ * "resume where it stopped" needs: the config, the question and the redacted `core` events so far.
+ */
+export interface CheckpointRecord {
+  sid: string;
+  createdAt: number;
+  updatedAt: number;
+  question: string;
+  config: CouncilProfileConfig;
+  /** `core` events so far, already redacted. */
+  events: CouncilEvent[];
+}
+
+/** Older checkpoints than this many are dropped when a new one is written. */
+export const CHECKPOINT_LIMIT = 5;
+
 interface CouncilDb extends DBSchema {
+  checkpoints: { key: string; value: CheckpointRecord; indexes: { updatedAt: number } };
   sessions: { key: string; value: SessionRecord; indexes: { createdAt: number } };
   settings: { key: string; value: unknown };
   /** The model library (ui-ux-v2 §4.3.3). Holds no key and no header value. */
   models: { key: string; value: ModelEntry; indexes: { createdAt: number } };
 }
 
-/** Bumped when a store is added. v1: sessions, settings. v2: models. */
-export const DB_VERSION = 2;
+/** Bumped when a store is added. v1: sessions, settings. v2: models. v3: checkpoints. */
+export const DB_VERSION = 3;
 
 const CONFIG_KEY = "config";
 const MIGRATED_KEY = "migratedV2";
@@ -85,6 +104,11 @@ export interface SessionStore {
   getSession(sid: string): Promise<SessionRecord | undefined>;
   listSessions(): Promise<SessionListItem[]>;
   deleteSession(sid: string): Promise<void>;
+  /** Writes (or replaces) the running session's checkpoint, scrubbed of `secrets`. Keeps the newest few. */
+  saveCheckpoint(record: CheckpointRecord, secrets: readonly string[]): Promise<void>;
+  /** Newest first. */
+  listCheckpoints(): Promise<CheckpointRecord[]>;
+  deleteCheckpoint(sid: string): Promise<void>;
   saveConfig(config: CouncilProfileConfig): Promise<void>;
   loadConfig(): Promise<CouncilProfileConfig | null>;
   /** The composer's seats, rounds and referee choice (ui-ux-v2 §5.2). Never the question, never a key. */
@@ -122,6 +146,10 @@ export async function openSessionStore(name = "agent-council"): Promise<SessionS
       if (oldVersion < 2) {
         const models = upgrade.createObjectStore("models", { keyPath: "id" });
         models.createIndex("createdAt", "createdAt");
+      }
+      if (oldVersion < 3) {
+        const checkpoints = upgrade.createObjectStore("checkpoints", { keyPath: "sid" });
+        checkpoints.createIndex("updatedAt", "updatedAt");
       }
     },
   });
@@ -171,6 +199,22 @@ export async function openSessionStore(name = "agent-council"): Promise<SessionS
       }));
     },
     deleteSession: (sid) => db.delete("sessions", sid),
+    async saveCheckpoint(record, secrets) {
+      const clean: CheckpointRecord = {
+        ...record,
+        question: redactText(record.question, secrets),
+        events: record.events.filter((event) => event.cls === "core").map((e) => redactEvent(e, secrets)),
+      };
+      const tx = db.transaction("checkpoints", "readwrite");
+      await tx.store.put(clean);
+      const keys = await tx.store.index("updatedAt").getAllKeys();
+      for (const key of keys.slice(0, Math.max(0, keys.length - CHECKPOINT_LIMIT))) await tx.store.delete(key);
+      await tx.done;
+    },
+    async listCheckpoints() {
+      return (await db.getAllFromIndex("checkpoints", "updatedAt")).reverse();
+    },
+    deleteCheckpoint: (sid) => db.delete("checkpoints", sid),
     async saveConfig(config) {
       await db.put("settings", config, CONFIG_KEY);
     },
@@ -189,9 +233,11 @@ export async function openSessionStore(name = "agent-council"): Promise<SessionS
     putModels: (entries) => writeModels(entries),
     deleteModel: (id) => db.delete("models", id),
     clearModels: () => db.clear("models"),
-    clearSessions: () => db.clear("sessions"),
+    clearSessions: async () => {
+      await Promise.all([db.clear("sessions"), db.clear("checkpoints")]);
+    },
     async resetAll() {
-      await Promise.all([db.clear("sessions"), db.clear("models"), db.clear("settings")]);
+      await Promise.all([db.clear("sessions"), db.clear("checkpoints"), db.clear("models"), db.clear("settings")]);
     },
     async migrateLegacyConfig(now = Date.now()) {
       if ((await db.get("settings", MIGRATED_KEY)) === true) return [];
