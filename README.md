@@ -19,8 +19,8 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/hero-dark.png">
-    <img src="docs/readme/hero.png" alt="The council hall on the home screen: four seats revise their drafts in the built-in demo" width="900">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/hero-dark.gif">
+    <img src="docs/readme/hero.gif" alt="The council hall on the home screen: four seats write, read each other and revise in the built-in demo" width="900">
   </picture>
 </p>
 
