@@ -4,6 +4,7 @@ test.use({ serviceWorkers: "allow" });
 
 test.describe("PWA under /agent-council/", () => {
   test("registers the worker and resolves icons under the Pages base", async ({ page, request }) => {
+    test.setTimeout(90_000);
     await page.goto("./");
     await expect(page.locator('link[rel="manifest"]')).toBeAttached();
 
@@ -34,7 +35,8 @@ test.describe("PWA under /agent-council/", () => {
       const reg = await navigator.serviceWorker.getRegistration();
       return Boolean(reg?.active);
     }, { timeout: 30_000 });
-    if (!(await page.evaluate(() => Boolean(navigator.serviceWorker.controller)))) {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      if (await page.evaluate(() => Boolean(navigator.serviceWorker.controller))) break;
       await page.reload({ waitUntil: "domcontentloaded" });
     }
     await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller), { timeout: 30_000 });

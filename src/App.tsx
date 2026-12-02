@@ -102,6 +102,8 @@ export default function App() {
   const storeRef = useRef<SessionStore | null>(null);
   /** The running session's stop switch; `null` when none runs. */
   const runAbort = useRef<AbortController | null>(null);
+  /** True while `runAbort` holds a controller — PWA Reload would cut in-flight calls. */
+  const [liveRun, setLiveRun] = useState(false);
   // The model library lives in IndexedDB; where that is not there it lives in memory, with a notice.
   const [store, setStore] = useState<SessionStore | null>(null);
   const [storageFailed, setStorageFailed] = useState(false);
@@ -315,6 +317,7 @@ export default function App() {
   const start = async () => {
     const abort = new AbortController();
     runAbort.current = abort;
+    setLiveRun(true);
     try {
       const config = draftToConfig(draft, library.models, { lang: locale, theme });
       beginRun(namesFromConfig(config));
@@ -338,6 +341,7 @@ export default function App() {
       setView("setup");
     } finally {
       if (runAbort.current === abort) runAbort.current = null;
+      setLiveRun(false);
     }
   };
 
@@ -546,7 +550,11 @@ export default function App() {
             </Banner>
           </div>
         ) : null}
-        <PwaNotices t={t} liveSession={screen === "running"} />
+        <PwaNotices
+          t={t}
+          liveSession={liveRun}
+          overlay={screen === "running" || screen === "replay"}
+        />
         <main {...(screen === "setup" ? { "data-home": homeMode } : {})}>
           {error ? (
             <p className="panel notice" role="alert">

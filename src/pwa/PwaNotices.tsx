@@ -10,23 +10,40 @@ type T = (key: MessageKey, vars?: Record<string, string | number>) => string;
 /**
  * Offline status strip and the "new version" prompt. Offline never blocks a model call;
  * loopback providers can still answer when the browser reports offline.
+ *
+ * On running/replay, notices float over the shell so the stage height is unchanged.
+ * On setup they stay in flow but share one compact stack.
  */
-export function PwaNotices({ t, liveSession }: { t: T; liveSession: boolean }) {
+export function PwaNotices({
+  t,
+  liveSession,
+  overlay,
+}: {
+  t: T;
+  liveSession: boolean;
+  /** Fixed under the top bar (running / replay) so the hall is not clipped. */
+  overlay?: boolean;
+}) {
   const online = useOnline();
   const { needRefresh, applyUpdate, dismiss } = usePwaUpdate();
   const update = buildUpdatePrompt(liveSession, t);
 
+  if (online && !needRefresh) return null;
+
   return (
-    <>
+    <div
+      className={overlay ? "pwa-notices pwa-notices--overlay" : "pwa-notices pwa-notices--inline"}
+      data-testid="pwa-notices"
+    >
       {!online ? (
-        <div className="storage-notice" data-testid="offline-banner">
+        <div className="pwa-notice" data-testid="offline-banner">
           <Banner tone="warning" role="status" title={t("pwaOfflineTitle")}>
-            {t("pwaOfflineBody")}
+            {overlay ? null : t("pwaOfflineBody")}
           </Banner>
         </div>
       ) : null}
       {needRefresh ? (
-        <div className="storage-notice" data-testid="pwa-update-banner">
+        <div className="pwa-notice" data-testid="pwa-update-banner">
           <Banner
             tone="info"
             role="status"
@@ -42,10 +59,10 @@ export function PwaNotices({ t, liveSession }: { t: T; liveSession: boolean }) {
               </div>
             }
           >
-            {update.body}
+            {overlay && !liveSession ? null : update.body}
           </Banner>
         </div>
       ) : null}
-    </>
+    </div>
   );
 }

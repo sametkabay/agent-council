@@ -1,9 +1,14 @@
 export interface RegisterSwHandlers {
   onNeedRefresh: () => void;
+  /**
+   * Called when a waiting worker takes control. Without this, vite-plugin-pwa reloads
+   * every tab that saw the update — including tabs that chose Later.
+   */
+  onNeedReload: () => void;
   onOfflineReady?: () => void;
 }
 
-/** Reloads once the waiting worker takes control. `true` applies the update now. */
+/** Asks the waiting worker to activate. Reload is owned by `onNeedReload` / the tab. */
 export type SwUpdater = (reloadPage?: boolean) => Promise<void>;
 
 /**
@@ -17,6 +22,7 @@ export async function registerServiceWorker(handlers: RegisterSwHandlers): Promi
     return registerSW({
       immediate: true,
       onNeedRefresh: handlers.onNeedRefresh,
+      onNeedReload: handlers.onNeedReload,
       onOfflineReady: handlers.onOfflineReady,
     });
   } catch {

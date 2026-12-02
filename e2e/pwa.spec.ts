@@ -1,18 +1,43 @@
+import fs from "node:fs";
+import path from "node:path";
+import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import { FAKE_KEY, mockProvider } from "./helpers.ts";
+import { pressReplay } from "./session.ts";
 
 test.use({ serviceWorkers: "allow" });
 
-async function waitForControllingWorker(page: import("@playwright/test").Page): Promise<void> {
+const SW_PATH = path.resolve("dist/sw.js");
+
+async function waitForControllingWorker(page: Page): Promise<void> {
   await page.waitForFunction(async () => {
     if (!("serviceWorker" in navigator)) return false;
     const reg = await navigator.serviceWorker.getRegistration();
     return Boolean(reg?.active);
   }, { timeout: 30_000 });
-  if (!(await page.evaluate(() => Boolean(navigator.serviceWorker.controller)))) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (await page.evaluate(() => Boolean(navigator.serviceWorker.controller))) return;
     await page.reload({ waitUntil: "domcontentloaded" });
   }
-  await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller), { timeout: 30_000 });
+  await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller), { timeout: 15_000 });
+}
+
+/** Bytes change on disk so `registration.update()` installs a waiting worker. */
+function bumpServiceWorker(): () => void {
+  const original = fs.readFileSync(SW_PATH, "utf8");
+  fs.writeFileSync(SW_PATH, `${original}\n// e2e-bump ${Date.now()}\n`);
+  return () => fs.writeFileSync(SW_PATH, original);
+}
+
+async function askForUpdate(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const reg = await navigator.serviceWorker.getRegistration();
+    await reg?.update();
+  });
+}
+
+async function expectUpdateBanner(page: Page): Promise<void> {
+  await expect(page.getByTestId("pwa-update-banner")).toBeVisible({ timeout: 30_000 });
 }
 
 test.describe("PWA", () => {
@@ -114,5 +139,175 @@ test.describe("PWA", () => {
 
     expect(leak.hasKey, `cache held key; caches=${leak.names.join(",")}`).toBe(false);
     expect(leak.hasProvider, `cache held provider traffic; urls=${leak.urls.join(",")}`).toBe(false);
+  });
+
+  test("does not expose a production QA hook for the update prompt", async ({ page }) => {
+    await page.goto("/");
+    expect(await page.evaluate(() => typeof (window as Window & { __acPwaShowUpdate?: unknown }).__acPwaShowUpdate)).toBe(
+      "undefined",
+    );
+  });
+
+  test("Reload in one tab leaves the other tab alone until it reloads too", async ({ page, context, baseURL }) => {
+    test.setTimeout(120_000);
+    let restore: (() => void) | null = null;
+    try {
+      const pageA = page;
+      await pageA.goto("/");
+      await waitForControllingWorker(pageA);
+
+      const pageB = await context.newPage();
+      const origin = baseURL ?? "http://localhost:4183";
+      await pageB.route("**/*", (route) => {
+        const url = route.request().url();
+        if (url.startsWith(origin) || url.startsWith("data:") || url.startsWith("blob:")) {
+          return route.continue();
+        }
+        return route.abort();
+      });
+      await pageB.goto("/");
+      await waitForControllingWorker(pageB);
+
+      await pageA.evaluate(() => {
+        (window as Window & { __acPwaTab?: string }).__acPwaTab = "A";
+      });
+
+      restore = bumpServiceWorker();
+      await askForUpdate(pageA);
+      await askForUpdate(pageB);
+      await expectUpdateBanner(pageA);
+      await expectUpdateBanner(pageB);
+
+      await pageA.getByRole("button", { name: "Later" }).click();
+      await expect(pageA.getByTestId("pwa-update-banner")).toHaveCount(0);
+
+      let aNavigated = false;
+      pageA.on("framenavigated", (frame) => {
+        if (frame === pageA.mainFrame()) aNavigated = true;
+      });
+
+      const bReloaded = pageB.waitForEvent("load");
+      await pageB.getByRole("button", { name: "Reload" }).click();
+      await bReloaded;
+      await expect(pageB.locator(".app")).toBeVisible({ timeout: 30_000 });
+
+      // Tab A must not have been force-reloaded.
+      expect(aNavigated).toBe(false);
+      expect(await pageA.evaluate(() => (window as Window & { __acPwaTab?: string }).__acPwaTab)).toBe("A");
+
+      // Prompt returns so a later Reload in A still works.
+      await expectUpdateBanner(pageA);
+      const aReloaded = pageA.waitForEvent("load");
+      await pageA.getByRole("button", { name: "Reload" }).click();
+      await aReloaded;
+      await expect(pageA.locator(".app")).toBeVisible();
+      expect(await pageA.evaluate(() => (window as Window & { __acPwaTab?: string }).__acPwaTab)).toBeUndefined();
+    } finally {
+      restore?.();
+    }
+  });
+
+  test("offline + update overlays keep the replay hall in view at 1440×900", async ({ page, context }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    let restore: (() => void) | null = null;
+    try {
+      await page.goto("/");
+      await waitForControllingWorker(page);
+
+      await page.getByRole("button", { name: "History", exact: true }).click();
+      await page.locator("dialog.hd[open]").getByRole("button", { name: /Sample record/ }).click();
+      await expect(page.locator(".rv")).toBeVisible();
+      await pressReplay(page, "To end");
+      await expect(page.locator(".app")).toHaveAttribute("data-screen", "replay");
+
+      restore = bumpServiceWorker();
+      await askForUpdate(page);
+      await expectUpdateBanner(page);
+      await context.setOffline(true);
+      await expect(page.getByTestId("offline-banner")).toBeVisible();
+
+      const notices = page.getByTestId("pwa-notices");
+      await expect(notices).toHaveClass(/pwa-notices--overlay/);
+
+      const metrics = await page.evaluate(() => {
+        const doc = document.documentElement;
+        const seats = Array.from(document.querySelectorAll<HTMLElement>(".cs-seat")).map((seat) => {
+          const r = seat.getBoundingClientRect();
+          return { top: r.top, bottom: r.bottom, height: r.height };
+        });
+        const main = document.querySelector(".rv-main");
+        const mainBox = main?.getBoundingClientRect();
+        return {
+          scrollHeight: doc.scrollHeight,
+          innerHeight: window.innerHeight,
+          seats,
+          mainHeight: mainBox?.height ?? 0,
+          mainBottom: mainBox?.bottom ?? 0,
+        };
+      });
+
+      expect(metrics.scrollHeight).toBeLessThanOrEqual(metrics.innerHeight);
+      expect(metrics.seats.length).toBeGreaterThanOrEqual(3);
+      for (const seat of metrics.seats) {
+        expect(seat.height).toBeGreaterThan(20);
+        expect(seat.top).toBeGreaterThanOrEqual(-1);
+        expect(seat.bottom).toBeLessThanOrEqual(metrics.innerHeight + 1);
+      }
+      expect(metrics.mainBottom).toBeLessThanOrEqual(metrics.innerHeight + 1);
+
+      // Notices float clear of the transport (bottom-right toast vs left-column bar).
+      const toolbar = page.locator(".rp-toolbar");
+      if (await toolbar.isVisible()) {
+        const noticeBox = await notices.boundingBox();
+        const toolBox = await toolbar.boundingBox();
+        expect(noticeBox).not.toBeNull();
+        expect(toolBox).not.toBeNull();
+        if (noticeBox && toolBox) {
+          const overlapX =
+            Math.min(noticeBox.x + noticeBox.width, toolBox.x + toolBox.width) - Math.max(noticeBox.x, toolBox.x);
+          const overlapY =
+            Math.min(noticeBox.y + noticeBox.height, toolBox.y + toolBox.height) - Math.max(noticeBox.y, toolBox.y);
+          expect(overlapX > 0 && overlapY > 0).toBe(false);
+        }
+      }
+    } finally {
+      await context.setOffline(false);
+      restore?.();
+    }
+  });
+
+  test("offline + update overlays keep seats in view on a phone", async ({ page, context }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: 390, height: 844 });
+    let restore: (() => void) | null = null;
+    try {
+      await page.goto("/");
+      await waitForControllingWorker(page);
+
+      await page.getByRole("button", { name: "History", exact: true }).click();
+      await page.locator("dialog.hd[open]").getByRole("button", { name: /Sample record/ }).click();
+      await expect(page.locator(".rv")).toBeVisible();
+
+      restore = bumpServiceWorker();
+      await askForUpdate(page);
+      await expectUpdateBanner(page);
+      await context.setOffline(true);
+      await expect(page.getByTestId("offline-banner")).toBeVisible();
+      await expect(page.getByTestId("pwa-notices")).toHaveClass(/pwa-notices--overlay/);
+
+      const seats = await page.locator(".cs-seat").evaluateAll((nodes) =>
+        nodes.map((node) => {
+          const r = (node as HTMLElement).getBoundingClientRect();
+          return { top: r.top, bottom: r.bottom, height: r.height };
+        }),
+      );
+      expect(seats.length).toBeGreaterThanOrEqual(1);
+      // At least one seat card is on screen (phone may scroll the hall).
+      expect(seats.some((s) => s.height > 20 && s.top < 844 && s.bottom > 0)).toBe(true);
+    } finally {
+      await context.setOffline(false);
+      restore?.();
+    }
   });
 });
