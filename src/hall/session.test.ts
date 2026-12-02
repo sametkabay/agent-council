@@ -36,7 +36,7 @@ function types(events: readonly CouncilEvent[], type: EventType): CouncilEvent[]
 
 async function run(options: Partial<CouncilServerOptions>, config = configFor(), vault = vaultWith()) {
   const server = createCouncilServer({ answer: () => LONG, referee: () => SHORT, ...options });
-  const record = await runSession({ config, question: "What did the report find?", vault, fetch: server.fetch, seed: 5 });
+  const record = await runSession({ config, question: "What did the report find?", vault, fetch: server.fetch, seed: 5, retryDelayMs: 0 });
   return { record, server, vault };
 }
 
@@ -269,6 +269,7 @@ describe("a key never leaves the vault", () => {
       seed: 5,
       onEvent: (event) => live.push(event),
       onProgress: (event) => progress.push(event),
+      retryDelayMs: 0,
     });
     expect(progress.some((event) => event.type === "call.failed")).toBe(true);
     expect(progress.some((event) => event.type === "answer.submitted")).toBe(true);
@@ -292,6 +293,7 @@ describe("a key never leaves the vault", () => {
       question: `Is ${PLAIN} safe to paste?`,
       vault,
       fetch: server.fetch,
+      retryDelayMs: 0,
     });
     const dump = await everything(record, vault);
     expect(dump).not.toContain(PLAIN);

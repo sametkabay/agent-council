@@ -244,6 +244,7 @@ export const inspectorEn = {
   log_alive: "{n} left",
   log_chars: "{n} chars",
   log_attempt: "attempt {n}",
+  log_attempt_of: "attempt {n}/{total}",
   log_issues: "{n} issues",
   log_votes: "{n} votes",
   // Import / export
@@ -493,6 +494,7 @@ export const inspectorTr: Record<InspectorKey, string> = {
   log_alive: "{n} kaldı",
   log_chars: "{n} karakter",
   log_attempt: "deneme {n}",
+  log_attempt_of: "deneme {n}/{total}",
   log_issues: "{n} sorun",
   log_votes: "{n} oy",
   io_export: "JSON dışa aktar",

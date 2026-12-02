@@ -57,8 +57,18 @@ export interface RunOptions {
   now?: () => number;
   /** Monotonic clock for `t`. Default `performance.now`. */
   monotonic?: () => number;
-  /** Extra attempts after a model call throws. Default 0. */
+  /** Extra attempts after a model call throws a retryable error. Default 0. */
   maxRetries?: number;
+  /**
+   * Base of the exponential backoff between attempts: the wait before retry n is about
+   * `retryDelayMs * 2^(n-1)` plus jitter, or the provider's `Retry-After` when it sent one. Default 0
+   * (no wait), so the headless engine and its tests stay instant; the hall passes 1000.
+   */
+  retryDelayMs?: number;
+  /** Waits for `ms`, rejects early when `signal` aborts. Tests inject it; default is a timer. */
+  sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
+  /** Random source for the backoff jitter, in [0, 1). Default `Math.random`. */
+  random?: () => number;
   /**
    * Called for every event as it is appended, in `seq` order. Events are raw: run them through
    * `redactEvent` before they are stored or shown outside the process.
@@ -146,6 +156,43 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+/** Longest wait a `Retry-After` can ask for. A provider asking for more is treated as down. */
+export const MAX_RETRY_WAIT_MS = 60_000;
+
+/**
+ * A client marks an error it knows will not get better (`retryable: false`: bad key, bad request,
+ * missing key) and may carry the provider's `retryAfterMs`. An error that says nothing is retried.
+ */
+export function isRetryable(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) return true;
+  return (error as { retryable?: unknown }).retryable !== false;
+}
+
+function retryAfterOf(error: unknown): number | null {
+  if (typeof error !== "object" || error === null) return null;
+  const value = (error as { retryAfterMs?: unknown }).retryAfterMs;
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
+}
+
+/** Waits `ms`; an abort ends the wait at once. */
+export function abortableSleep(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new Error("Cancelled"));
+      return;
+    }
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(new Error("Cancelled"));
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
 function listIssues(issues: readonly string[]): string {
   return issues.join(", ");
 }
@@ -161,6 +208,9 @@ export async function runCouncil(
   const limit = config.summarizeOverChars ?? LIMITS.summarizeOverChars;
   const profile = normalizeProfile(config.hakemProfileId);
   const maxRetries = Math.max(0, Math.floor(options.maxRetries ?? 0));
+  const retryDelayMs = Math.max(0, options.retryDelayMs ?? 0);
+  const sleep = options.sleep ?? abortableSleep;
+  const random = options.random ?? Math.random;
   const deltaInterval = Math.max(0, options.deltaIntervalMs ?? 60);
   const clock: Clock = {
     now: options.now ?? (() => Date.now()),
@@ -296,15 +346,29 @@ export async function runCouncil(
           data: { class: "error", message, latencyMs: latency(), ...partial },
         });
         // A stop is not a failure to retry: the call is recorded once and the run ends at once.
-        if (options.signal?.aborted || att - firstAttempt >= maxRetries) {
+        if (options.signal?.aborted || att - firstAttempt >= maxRetries || !isRetryable(error)) {
           throw new CouncilError("call_failed", `${call} failed: ${message}`);
         }
+        const done = att - firstAttempt;
+        const retryAfter = retryAfterOf(error);
+        // Provider's Retry-After wins; else 1x, 2x, 4x the base, +-25% jitter so seats do not retry in lockstep.
+        const delayMs =
+          retryAfter !== null
+            ? Math.min(retryAfter, MAX_RETRY_WAIT_MS)
+            : Math.round(retryDelayMs * 2 ** done * (0.75 + random() * 0.5));
         buffer.push({
           ...base,
           type: "call.retry",
           parent: failed - 1,
-          data: { next: att + 1 },
+          data: { next: att + 1, of: firstAttempt + maxRetries, ...(delayMs > 0 ? { delayMs } : {}) },
         });
+        if (delayMs > 0) {
+          try {
+            await sleep(delayMs, options.signal);
+          } catch {
+            throw new CouncilError("call_failed", `${call} failed: ${message}`);
+          }
+        }
         att += 1;
       }
     }

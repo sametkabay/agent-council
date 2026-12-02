@@ -174,7 +174,8 @@ function SeatItem({ seat, state, agent, model, t, locale, mode, lines, preview, 
     );
   } else if (retryReason !== null) {
     // A retry says why the call failed before it, over an earlier round's text: the reason stays until the next attempt answers (ui-ux-v4 §4.1).
-    body = <span className="live-hint">{retryReason}</span>;
+    const attempt = seat.retry === null || seat.retryOf === null ? "" : `${t("log_attempt_of", { n: seat.retry, total: seat.retryOf })} · `;
+    body = <span className="live-hint">{attempt}{retryReason}</span>;
   } else if (text !== "") {
     body = (
       <span className="live-text" data-stale={seat.status === "writing" ? "true" : undefined}>

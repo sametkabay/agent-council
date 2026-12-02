@@ -28,6 +28,7 @@ async function record(
     vault,
     fetch: server.fetch,
     seed: 2,
+    retryDelayMs: 0,
   });
 }
 

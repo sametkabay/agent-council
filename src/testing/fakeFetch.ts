@@ -10,7 +10,7 @@ export interface FakeCall {
 
 export type FakeReply =
   | { status?: number; json: unknown }
-  | { status?: number; text: string }
+  | { status?: number; text: string; headers?: Record<string, string> }
   | { reject: Error }
   | SseReply;
 
@@ -94,7 +94,7 @@ export function createFakeFetch(handler: (call: FakeCall) => FakeReply | Promise
     const status = reply.status ?? 200;
     if ("sse" in reply) return sseResponse(reply, init?.signal ?? undefined);
     if ("json" in reply) return new Response(JSON.stringify(reply.json), { status });
-    return new Response(reply.text, { status });
+    return new Response(reply.text, { status, ...(reply.headers === undefined ? {} : { headers: reply.headers }) });
   };
   return { fetch: fake as typeof fetch, calls };
 }
