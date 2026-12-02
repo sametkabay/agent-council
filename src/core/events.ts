@@ -85,17 +85,28 @@ export class EventLog {
   private readonly clock: Clock;
   private readonly origin: number;
   private readonly listener: ((event: CouncilEvent) => void) | undefined;
+  /** `t` of the last event a resumed log already had: the new clock starts there, so `t` never goes back. */
+  private readonly tBase: number;
+  private lastSeq: number;
 
-  constructor(sid: string, clock: Clock, listener?: (event: CouncilEvent) => void) {
+  /**
+   * `prior` is a log that is being continued: its events stay, `seq` goes on after its last one and
+   * `t` goes on after its last `t`. The listener is not told about them again.
+   */
+  constructor(sid: string, clock: Clock, listener?: (event: CouncilEvent) => void, prior: readonly CouncilEvent[] = []) {
     this.sid = sid;
     this.clock = clock;
     this.listener = listener;
     this.origin = clock.monotonic();
+    this.events.push(...prior);
+    const last = prior.at(-1);
+    this.lastSeq = last?.seq ?? 0;
+    this.tBase = last?.t ?? 0;
   }
 
   /** Reads both clocks now. A draft carries it so `ts` and `t` say when the event happened, not when it was flushed. */
   stamp(): Stamp {
-    return { ts: this.clock.now(), t: Math.max(0, Math.round(this.clock.monotonic() - this.origin)) };
+    return { ts: this.clock.now(), t: this.tBase + Math.max(0, Math.round(this.clock.monotonic() - this.origin)) };
   }
 
   /** The event a draft will become, minus its position in the log. */
@@ -122,7 +133,8 @@ export class EventLog {
   append(drafts: readonly Draft[]): number[] {
     const seqs: number[] = [];
     for (const draft of drafts) {
-      const seq = this.events.length + 1;
+      const seq = this.lastSeq + 1;
+      this.lastSeq = seq;
       seqs.push(seq);
       const parent = draft.parent === undefined ? undefined : seqs[draft.parent];
       const at = draft.at ?? this.stamp();

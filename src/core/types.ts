@@ -90,6 +90,7 @@ export type EventType =
   | "session.started"
   | "session.completed"
   | "session.failed"
+  | "session.resumed"
   | "phase.started"
   | "phase.completed"
   | "call.started"

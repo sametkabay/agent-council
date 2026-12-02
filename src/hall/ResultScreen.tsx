@@ -1,5 +1,5 @@
 import { useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { BookOpen, Check, ChevronRight, Crown, Download, GitCompare, Info, Microscope, Plus, Wrench } from "lucide-react";
+import { BookOpen, Check, ChevronRight, Crown, Download, GitCompare, Info, Microscope, Play, Plus, Wrench } from "lucide-react";
 import { translate, type Locale, type MessageKey } from "@/i18n";
 import type { CouncilEvent } from "@/core/types";
 import { DiffView } from "@/inspector/DiffView";
@@ -37,6 +37,8 @@ interface ResultScreenProps {
   /** Shortens one non-winning answer. Resolves to what to remember for that seat. */
   onSummarize: (seat: number, text: string) => Promise<LazySummary>;
   onNew: () => void;
+  /** Failed or stopped session: goes on from where it stopped. Left out, the button is hidden. */
+  onResume?: () => void;
   /** Opens the session in the inspector and replay (on the failed call, for a failed session). */
   onInspect?: () => void;
   onExport?: () => void;
@@ -379,7 +381,7 @@ function failureWhere(view: ResultView, t: Translator): string {
   return t("result_failedWhere", { phase: t(`insp_phase_${call.phase}` as MessageKey), n: call.round });
 }
 
-export function ResultScreen({ locale, view, record, onSummarize, onNew, onInspect, onExport, onTestModel, seatNames, secrets }: ResultScreenProps) {
+export function ResultScreen({ locale, view, record, onSummarize, onNew, onResume, onInspect, onExport, onTestModel, seatNames, secrets }: ResultScreenProps) {
   const t: Translator = (key, vars) => translate(locale, key, vars);
   const canSummarize = record.config.referee.profileId !== null;
   const [readerSeat, setReaderSeat] = useState<number | null>(null);
@@ -417,6 +419,12 @@ export function ResultScreen({ locale, view, record, onSummarize, onNew, onInspe
     : view.ranked.map((answer) => ({ seat: answer.seat, rank: answer.rank, score: answer.median, winner: answer.seat === view.winner?.seat }));
   const completedSeats = new Set(view.completed.map((item) => item.seat));
 
+  const resumeButton = (primary: boolean) =>
+    onResume ? (
+      <Button size="sm" variant={primary ? "primary" : "secondary"} icon={<Play size={16} />} onClick={onResume} title={t("result_resumeHint")}>
+        {t("result_resume")}
+      </Button>
+    ) : null;
   const newButton = (primary: boolean) => (
     <Button variant={primary ? "primary" : "secondary"} size="sm" icon={<Plus size={16} />} onClick={onNew}>
       {t("newSession")}
@@ -437,7 +445,8 @@ export function ResultScreen({ locale, view, record, onSummarize, onNew, onInspe
           <Banner tone="info" role="status" title={t("stopped_title", { n: view.progress.done, m: view.progress.total })}>
             <p className="result-failed__line">{t(hasScores(record.events) ? "stopped_bodyScored" : "stopped_body")}</p>
             <div className="result-failed__actions">
-              {newButton(true)}
+              {resumeButton(true)}
+              {newButton(!onResume)}
               {onInspect ? (
                 <Button size="sm" icon={<Microscope size={16} />} onClick={onInspect}>
                   {t("stopped_replay")}
@@ -455,8 +464,9 @@ export function ResultScreen({ locale, view, record, onSummarize, onNew, onInspe
             {failureWhere(view, t) ? <p className="result-failed__where">{failureWhere(view, t)}</p> : null}
             <TechnicalDetail locale={locale} text={technicalText(view, secrets?.() ?? [])} />
             <div className="result-failed__actions">
+              {resumeButton(!onTestModel)}
               {onTestModel ? (
-                <Button size="sm" variant="primary" icon={<Wrench size={16} />} onClick={onTestModel}>
+                <Button size="sm" variant={onResume ? "secondary" : "primary"} icon={<Wrench size={16} />} onClick={onTestModel}>
                   {t("result_fixModel")}
                 </Button>
               ) : null}
@@ -465,7 +475,7 @@ export function ResultScreen({ locale, view, record, onSummarize, onNew, onInspe
                   {t("result_openCall")}
                 </Button>
               ) : null}
-              {newButton(!onTestModel)}
+              {newButton(!onTestModel && !onResume)}
             </div>
           </Banner>
         </div>

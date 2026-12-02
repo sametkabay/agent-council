@@ -25,7 +25,7 @@ function Body({
   t: T;
   provider: ProviderId;
   keyRef: string;
-  models: readonly ModelEntry[];
+  models: readonly Pick<ModelEntry, "label">[];
   vault: KeyVault;
   submitLabel: string;
   onSaved: () => void;
@@ -101,7 +101,7 @@ export function KeyPromptDialog({
   provider: ProviderId;
   keyRef: string;
   /** The models that read this key. */
-  models: readonly ModelEntry[];
+  models: readonly Pick<ModelEntry, "label">[];
   vault: KeyVault;
   /** Defaults to "Save". The composer passes "Save and start". */
   submitLabel?: string;

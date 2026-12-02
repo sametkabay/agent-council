@@ -7,6 +7,7 @@ import { createCheckpointWriter } from "@/hall/checkpoint";
 import { createTabWatch } from "@/hall/tabWatch";
 import { holdWakeLock } from "@/hall/wakeLock";
 import { wasStopped } from "@/hall/stopped";
+import { beatWhileRunning, canResume, missingKeys, recoverCheckpoints, runIsLive, type MissingKey } from "@/hall/resume";
 import { DEMO_NAMES, DEMO_REFEREE } from "@/hall/demo";
 import { useStage } from "@/hall/useStage";
 import { HistoryDrawer } from "@/history/HistoryDrawer";
@@ -32,6 +33,7 @@ import { namesFromConfig } from "@/replay/names";
 import { replayOpening } from "@/replay/opening";
 import type { ReplaySource } from "@/replay/ReplayView";
 import { useReplay } from "@/replay/useReplay";
+import type { CouncilProfileConfig } from "@/core/config";
 import { redactText } from "@/core/redact";
 import type { CouncilEvent, LiveEvent } from "@/core/types";
 import { translate, type MessageKey } from "@/i18n";
@@ -78,6 +80,10 @@ export default function App() {
   const [keysTick, setKeysTick] = useState(0);
   const [restored, setRestored] = useState({ seats: false, referee: false });
   const [keyPrompt, setKeyPrompt] = useState<KeyIssue | null>(null);
+  /** A resume that waits for a key: the session and the first slot it still needs. */
+  const [resumeAsk, setResumeAsk] = useState<{ record: SessionRecord; missing: MissingKey } | null>(null);
+  /** The question of the session on the stage (a resumed one has its own, not the composer's). */
+  const [runQuestion, setRunQuestion] = useState("");
   const [helpOpen, setHelpOpen] = useState(false);
   const [runNames, setRunNames] = useState<RunNames | null>(null);
   /** The seat that asked for "Add a new model…", and the models that were there when it did. */
@@ -102,6 +108,8 @@ export default function App() {
   const [source, setSource] = useState<ReplaySource | null>(null);
   const [replayNames, setReplayNames] = useState<{ seats: string[]; referee: string | null }>({ seats: [], referee: null });
   const [replayConfig, setReplayConfig] = useState<unknown>(undefined);
+  /** The stored session a replay shows, when it failed or was stopped: the toolbar can continue it. */
+  const [replayTarget, setReplayTarget] = useState<SessionRecord | null>(null);
   const vault = useMemo(() => createBrowserVault(), []);
   const storeRef = useRef<SessionStore | null>(null);
   /** The running session's stop switch; `null` when none runs. */
@@ -182,6 +190,8 @@ export default function App() {
         storeRef.current = store;
         // Once per database; a failure leaves it unmarked, so the next load tries again.
         await store.migrateLegacyConfig().catch(() => []);
+        // A run the tab did not outlive (a reload, a crash) becomes a failed session the user can continue.
+        await recoverCheckpoints(store, { busy: runIsLive(Date.now()), secrets: () => vault.secrets() }).catch(() => 0);
         const saved = await store.loadComposer().catch(() => null);
         if (saved && live) {
           setDraft(fromComposerRecord(saved));
@@ -299,14 +309,20 @@ export default function App() {
     progressBatch.push(event);
   }, [progressBatch]);
 
-  const beginRun = (names: RunNames | null) => {
+  const beginRun = (names: RunNames | null, resumed?: SessionRecord) => {
     setError(null);
     setRunNames(names);
     preloadResultScreen();
     setEngineDone(false);
-    resetStage(draft.agentCount, draft.rounds);
     progressBatch.dispose();
-    controller.startLive();
+    if (resumed) {
+      // The session so far is on the stage as it was, and the run goes on after it.
+      resetStage(resumed.config.defaults.seats.length, resumed.config.defaults.rounds);
+      controller.resumeLive(resumed.events);
+    } else {
+      resetStage(draft.agentCount, draft.rounds);
+      controller.startLive();
+    }
     setSource(null);
     setView("running");
   };
@@ -317,6 +333,29 @@ export default function App() {
   }, []);
 
   const start = async () => {
+    let config: CouncilProfileConfig;
+    try {
+      config = draftToConfig(draft, library.models, { lang: locale, theme });
+    } catch (failure) {
+      setError(scrub(failure instanceof Error ? failure.message : String(failure)));
+      setView("setup");
+      return;
+    }
+    await execute({ config, question: question.trim() });
+  };
+
+  /** "Continue" on a failed or stopped session: asks for the keys the vault lacks, then goes on from the log. */
+  const resumeSession = (target: SessionRecord) => {
+    const missing = missingKeys(target.config, (keyRef) => vault.has(keyRef));
+    if (missing[0]) {
+      setResumeAsk({ record: target, missing: missing[0] });
+      return;
+    }
+    setResumeAsk(null);
+    void execute({ config: target.config, question: target.question, resume: target });
+  };
+
+  const execute = async (job: { config: CouncilProfileConfig; question: string; resume?: SessionRecord }) => {
     const abort = new AbortController();
     runAbort.current = abort;
     // A hidden tab can freeze and drop its connections. Progress goes to IndexedDB as the run goes, the
@@ -331,28 +370,32 @@ export default function App() {
     const stopResume = watch.onResume((gone) => {
       setAway({ state: "back", minutes: Math.max(1, Math.round(gone.awayMs / 60_000)) });
     });
+    const stopBeat = beatWhileRunning();
     const stopVisible = () => {
       if (document.visibilityState === "visible") wake.reacquire();
     };
     document.addEventListener("visibilitychange", stopVisible);
     try {
-      const config = draftToConfig(draft, library.models, { lang: locale, theme });
-      beginRun(namesFromConfig(config));
+      const { config, resume } = job;
+      beginRun(namesFromConfig(config), resume);
+      setRunQuestion(job.question);
       setAway(null);
       writer = storeRef.current
         ? createCheckpointWriter({
             store: storeRef.current,
             config,
-            question: question.trim(),
+            question: job.question,
             secrets: () => vault.secrets(),
+            ...(resume ? { initial: resume.events, createdAt: resume.createdAt } : {}),
           })
         : null;
       // The engine and the provider clients load when a run starts, not with the first screen.
       const { runSession } = await import("@/hall/runSession");
       const run = await runSession({
         config,
-        question: question.trim(),
+        question: job.question,
         vault,
+        ...(resume ? { resume } : {}),
         onEvent: (event) => {
           onEvent(event);
           writer?.push(event);
@@ -377,9 +420,11 @@ export default function App() {
     } catch (failure) {
       // Stopped before the first event: there is no session to keep, and nothing went wrong.
       if (!abort.signal.aborted) setError(scrub(failure instanceof Error ? failure.message : String(failure)));
-      setView("setup");
+      // A resume that could not start leaves the session as it was; a new one goes back to the form.
+      setView(job.resume ? "result" : "setup");
     } finally {
       writer?.dispose();
+      stopBeat();
       stopHide();
       stopResume();
       watch.dispose();
@@ -395,8 +440,10 @@ export default function App() {
     next: ReplaySource,
     names: { seats: string[]; referee: string | null },
     config?: unknown,
+    resumable?: SessionRecord,
   ) => {
     setError(null);
+    setReplayTarget(resumable && canResume(resumable) ? resumable : null);
     setSource(next);
     setReplayNames(names);
     setReplayConfig(config);
@@ -440,7 +487,7 @@ export default function App() {
   const replaySaved = async (sid: string) => {
     const found = await storeRef.current?.getSession(sid);
     if (!found) return;
-    openReplay(found.events, { kind: "history" }, namesFromConfig(found.config), found.config);
+    openReplay(found.events, { kind: "history" }, namesFromConfig(found.config), found.config, found);
   };
 
   /** Downloads the record; false when it has no session start to name the file by. */
@@ -657,7 +704,7 @@ export default function App() {
                 seatNames={screen === "replay" ? replayNames.seats : seatNames}
                 refereeName={screen === "replay" ? replayNames.referee : refereeName}
                 source={screen === "replay" ? source : null}
-                {...(screen === "replay" ? { onExit: () => setView("setup") } : { question: question.trim() })}
+                {...(screen === "replay" ? { onExit: () => setView("setup") } : { question: runQuestion })}
                 inspectorPref={prefs.inspectorOpen}
                 onInspectorPref={(open) => updatePrefs({ inspectorOpen: open })}
                 onImportFile={importFile}
@@ -667,6 +714,7 @@ export default function App() {
                 onDemoReplay={openDemoReplay}
                 onTestModel={() => openSettings("models")}
                 {...(screen === "running" ? { onStop: stopRun } : {})}
+                {...(screen === "replay" && replayTarget ? { onResume: () => resumeSession(replayTarget) } : {})}
               />
             </Suspense>
           ) : null}
@@ -679,7 +727,8 @@ export default function App() {
                 onSummarize={summarize}
                 seatNames={namesFromConfig(record.config).seats}
                 onNew={() => setView("setup")}
-                onInspect={() => openReplay(record.events, { kind: "history" }, namesFromConfig(record.config), record.config)}
+                {...(canResume(record) ? { onResume: () => resumeSession(record) } : {})}
+                onInspect={() => openReplay(record.events, { kind: "history" }, namesFromConfig(record.config), record.config, record)}
                 onExport={() => exportRecord(record)}
                 secrets={() => vault.secrets()}
                 {...(failedTarget?.show
@@ -742,6 +791,22 @@ export default function App() {
               if (startToo) startNow();
             }}
             onClose={() => setKeyPrompt(null)}
+          />
+        ) : null}
+        {resumeAsk ? (
+          <KeyPromptDialog
+            t={t}
+            open
+            provider={resumeAsk.missing.provider}
+            keyRef={resumeAsk.missing.keyRef}
+            models={resumeAsk.missing.labels.map((label) => ({ label }))}
+            vault={vault}
+            submitLabel={t("result_resumeKeys")}
+            onSaved={() => {
+              setKeysTick((tick) => tick + 1);
+              resumeSession(resumeAsk.record);
+            }}
+            onClose={() => setResumeAsk(null)}
           />
         ) : null}
         <SettingsDialog

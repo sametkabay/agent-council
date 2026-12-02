@@ -69,6 +69,10 @@ export function stripInfo(
       case "session.completed":
         phase = "done";
         break;
+      case "session.resumed":
+        phase = event.phase ?? "idle";
+        stopped = null;
+        break;
       case "session.failed":
         phase = "failed";
         stopped = typeof event.data.message === "string" ? event.data.message : typeof event.data.code === "string" ? event.data.code : "failed";

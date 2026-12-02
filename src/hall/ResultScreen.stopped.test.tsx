@@ -96,3 +96,20 @@ describe("a stopped session on the result screen", () => {
     expect(screen.getByText("Oturumu durdurdun · 2/3 cevap tamamlandı")).toBeTruthy();
   });
 });
+
+describe("continuing a stopped session", () => {
+  it("offers Continue as the main action next to the stopped banner and calls onResume", async () => {
+    const record = await stoppedRecord();
+    const onResume = vi.fn();
+    render(<ResultScreen locale="en" view={buildResultView(record.events)} record={record} onSummarize={async () => ({ ok: false, reason: "x" })} onNew={() => undefined} onResume={onResume} />);
+    const button = screen.getByRole("button", { name: "Continue" });
+    expect(button.className).toContain("btn--primary");
+    fireEvent.click(button);
+    expect(onResume).toHaveBeenCalledTimes(1);
+  });
+
+  it("has no Continue button when there is nothing to continue from", async () => {
+    await renderStopped();
+    expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
+  });
+});

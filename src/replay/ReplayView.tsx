@@ -71,6 +71,8 @@ interface ReplayViewProps {
   onInspectorPref?: (open: boolean) => void;
   /** Live only: stops the session (its calls are cut short). The view asks "Stop the session?" first. Left out, there is no Stop. */
   onStop?: () => void;
+  /** Replay of a failed or stopped session: goes on from where it stopped. Left out, the toolbar has no such button. */
+  onResume?: () => void;
 }
 
 const MOBILE_QUERY = "(max-width: 767px)";
@@ -366,7 +368,7 @@ export function ReplayView(props: ReplayViewProps): ReactElement {
     </details>
   ) : null;
 
-  const toolbar = live ? null : <ReplayToolbar snapshot={snapshot} controller={controller} t={t} narrow={mobile} menu={menu} />;
+  const toolbar = live ? null : <ReplayToolbar snapshot={snapshot} controller={controller} t={t} narrow={mobile} menu={menu} {...(props.onResume ? { onResume: props.onResume } : {})} />;
   const state = stage.view.state;
   /** Live: the run bar (question, inspector toggle, stop slot), under the top bar on every width. */
   const runbar = live ? (
