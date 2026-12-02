@@ -278,6 +278,7 @@ export async function runCouncil(
             latencyMs: latency(),
             ...(ttftMs === null ? {} : { ttftMs }),
             ...(reasoning === "" ? {} : { reasoning }),
+            ...(response.usage === undefined ? {} : { usage: response.usage }),
           },
         });
         return { response, att, completed: completed - 1 };

@@ -1,4 +1,5 @@
 import type { AuthMode, ProviderId } from "@/core/config";
+import type { ModelUsage } from "@/core/types";
 import { effectiveAuth, PROVIDERS } from "./providers.ts";
 
 /** One provider call, ready for `fetch`. Only this file knows how providers differ. */
@@ -103,7 +104,9 @@ export function buildWire(input: WireInput): WireRequest {
     body: {
       model: input.model,
       ...cap,
-      ...(input.stream === true ? { stream: true } : {}),
+      ...(input.stream === true
+        ? { stream: true, ...(info.family === "openai" ? { stream_options: { include_usage: true } } : {}) }
+        : {}),
       messages: [
         { role: "system", content: input.system },
         { role: "user", content: input.user },
@@ -176,8 +179,63 @@ function reasoningField(holder: Record<string, unknown>): string {
   return "";
 }
 
+function count(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.round(value) : undefined;
+}
+
+/** Only the three counts, only as numbers: nothing else of a usage object is ever kept. */
+function usageOf(input: unknown, output: unknown, total: unknown): ModelUsage | undefined {
+  const usage: ModelUsage = {};
+  const i = count(input);
+  const o = count(output);
+  const t = count(total);
+  if (i !== undefined) usage.input = i;
+  if (o !== undefined) usage.output = o;
+  if (t !== undefined) usage.total = t;
+  else if (i !== undefined && o !== undefined) usage.total = i + o;
+  return Object.keys(usage).length === 0 ? undefined : usage;
+}
+
+function openAiUsage(raw: unknown): ModelUsage | undefined {
+  const usage = record(raw);
+  return usageOf(usage.prompt_tokens, usage.completion_tokens, usage.total_tokens);
+}
+
+function geminiUsage(raw: unknown): ModelUsage | undefined {
+  const meta = record(raw);
+  const out = count(meta.candidatesTokenCount);
+  const thoughts = count(meta.thoughtsTokenCount);
+  const output = out === undefined && thoughts === undefined ? undefined : (out ?? 0) + (thoughts ?? 0);
+  return usageOf(meta.promptTokenCount, output, meta.totalTokenCount);
+}
+
+/** Token counts of a finished (non-streamed) response, or `undefined` when the provider sent none. */
+export function readUsage(provider: ProviderId, raw: unknown): ModelUsage | undefined {
+  const data = record(raw);
+  const family = PROVIDERS[provider].family;
+  if (family === "anthropic") {
+    const usage = record(data.usage);
+    return usageOf(usage.input_tokens, usage.output_tokens, undefined);
+  }
+  if (family === "gemini") return geminiUsage(data.usageMetadata);
+  return openAiUsage(data.usage);
+}
+
+/** Merges usage pieces from one stream: a later count replaces the same field of an earlier one. */
+export function mergeUsage(a: ModelUsage | undefined, b: ModelUsage | undefined): ModelUsage | undefined {
+  if (a === undefined) return b;
+  if (b === undefined) return a;
+  const merged = { ...a, ...b };
+  if (merged.input !== undefined && merged.output !== undefined && (b.total === undefined)) {
+    merged.total = merged.input + merged.output;
+  }
+  return merged;
+}
+
 /** What one streamed event adds to the reply. */
 export interface StreamStep {
+  /** Token counts this event carried (a piece, for Anthropic). */
+  usage?: ModelUsage;
   text?: string;
   reasoning?: string;
   /** The provider said the reply is complete (`[DONE]`, a `finish_reason`, `message_stop`). */
@@ -206,6 +264,14 @@ export function readStreamEvent(provider: ProviderId, name: string | null, data:
     const type = typeof body.type === "string" ? body.type : name;
     if (type === "error") return { error: String(record(body.error).type ?? "error") };
     if (type === "message_stop") return { done: true, last: true };
+    if (type === "message_start") {
+      const usage = usageOf(record(record(body.message).usage).input_tokens, undefined, undefined);
+      return usage ? { usage } : {};
+    }
+    if (type === "message_delta") {
+      const usage = usageOf(undefined, record(body.usage).output_tokens, undefined);
+      return usage ? { usage } : {};
+    }
     if (type !== "content_block_delta") return {};
     const delta = record(body.delta);
     if (delta.type === "text_delta" && typeof delta.text === "string") return { text: delta.text };
@@ -225,5 +291,7 @@ export function readStreamEvent(provider: ProviderId, name: string | null, data:
   const reasoning = reasoningField(delta);
   if (reasoning !== "") step.reasoning = reasoning;
   if (typeof choice.finish_reason === "string" && choice.finish_reason !== "") step.done = true;
+  const usage = openAiUsage(body.usage);
+  if (usage) step.usage = usage;
   return step;
 }

@@ -1,10 +1,10 @@
 import type { CouncilProfile, ProviderId } from "@/core/config";
 import { createStreamRedactor, redactText } from "@/core/redact";
-import type { ModelCallHooks, ModelClient, ModelRequest, ModelResponse } from "@/core/types";
+import type { ModelCallHooks, ModelClient, ModelRequest, ModelResponse, ModelUsage } from "@/core/types";
 import { buildPrompt, parseReply } from "./format.ts";
 import { effectiveAuth, keyRefOf, PROVIDERS } from "./providers.ts";
 import { readSse } from "./sse.ts";
-import { buildWire, readReasoning, readStreamEvent, readWire } from "./wire.ts";
+import { buildWire, mergeUsage, readReasoning, readStreamEvent, readUsage, readWire } from "./wire.ts";
 
 export interface HttpModelOptions {
   profiles: readonly CouncilProfile[];
@@ -77,6 +77,7 @@ const STREAM_REFUSED: ReadonlySet<number> = new Set([400, 405, 415, 422, 501]);
 interface Streamed {
   text: string;
   reasoning: string;
+  usage: ModelUsage | undefined;
 }
 
 /**
@@ -95,6 +96,7 @@ async function readStream(
   const reasoningGuard = createStreamRedactor(secrets);
   let text = "";
   let reasoning = "";
+  let usage: ModelUsage | undefined;
   let finished = false;
   let failure: string | null = null;
   try {
@@ -104,6 +106,7 @@ async function readStream(
         failure = step.error;
         break;
       }
+      if (step.usage) usage = mergeUsage(usage, step.usage);
       if (step.reasoning) {
         reasoning += step.reasoning;
         const safe = reasoningGuard.push(step.reasoning);
@@ -126,7 +129,7 @@ async function readStream(
   }
   if (failure !== null) throw new ProviderError(`The provider reported an error in the stream (${redactText(failure, secrets)})`, null);
   if (!finished) throw new ProviderError("The stream ended before the reply was complete", null);
-  return { text, reasoning };
+  return { text, reasoning, usage };
 }
 
 export function createHttpModel(options: HttpModelOptions): ModelClient {
@@ -204,13 +207,18 @@ export function createHttpModel(options: HttpModelOptions): ModelClient {
       if (isStream && onDelta !== undefined && res.body !== null) {
         const streamed = await readStream(profile.provider, res.body, signal, secrets, onDelta);
         const reply = parseReply(request, streamed.text);
-        return streamed.reasoning === "" ? reply : { ...reply, reasoning: streamed.reasoning };
+        return {
+          ...reply,
+          ...(streamed.reasoning === "" ? {} : { reasoning: streamed.reasoning }),
+          ...(streamed.usage === undefined ? {} : { usage: streamed.usage }),
+        };
       }
       // Not a stream after all (the server ignored `stream`): the whole reply is in the body.
       const raw: unknown = await res.json();
       const reply = parseReply(request, readWire(profile.provider, raw));
       const reasoning = readReasoning(profile.provider, raw);
-      return reasoning === "" ? reply : { ...reply, reasoning };
+      const usage = readUsage(profile.provider, raw);
+      return { ...reply, ...(reasoning === "" ? {} : { reasoning }), ...(usage === undefined ? {} : { usage }) };
     } catch (error) {
       if (error instanceof ProviderError) throw error;
       if (error instanceof Error && error.name === "TimeoutError") {

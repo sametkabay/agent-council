@@ -7,6 +7,8 @@ export interface PhaseTotal {
   retries: number;
   averageMs: number | null;
   tokens: number | null;
+  /** Input and output sums, present only when a call of the phase reported both. */
+  split?: { input: number; output: number };
 }
 
 export interface SessionStats {
@@ -43,12 +45,18 @@ export function sessionStats(events: readonly CouncilEvent[]): SessionStats {
     }
     byPhase.set(row.phase, total);
   }
+  const splits = new Map<EventPhase, { input: number; output: number }>();
   for (const event of events) {
     if (event.type !== "call.completed" || event.call === null) continue;
     const tokens = tokenCount(event.data.usage);
     const phase = phaseOf.get(event.call);
     const total = phase ? byPhase.get(phase) : undefined;
     if (total && tokens !== null) total.tokens = (total.tokens ?? 0) + tokens;
+    const { input, output } = (event.data.usage ?? {}) as { input?: unknown; output?: unknown };
+    if (phase && typeof input === "number" && typeof output === "number") {
+      const sum = splits.get(phase) ?? { input: 0, output: 0 };
+      splits.set(phase, { input: sum.input + input, output: sum.output + output });
+    }
   }
   const sorted = [...durations].sort((a, b) => a - b);
   const mid = Math.floor(sorted.length / 2);
@@ -62,6 +70,7 @@ export function sessionStats(events: readonly CouncilEvent[]): SessionStats {
     phases: order.flatMap((phase) => {
       const total = byPhase.get(phase);
       if (!total) return [];
+      const split = splits.get(phase);
       return [
         {
           phase,
@@ -69,6 +78,7 @@ export function sessionStats(events: readonly CouncilEvent[]): SessionStats {
           retries: total.retries,
           averageMs: total.ms.length === 0 ? null : total.ms.reduce((sum, value) => sum + value, 0) / total.ms.length,
           tokens: total.tokens,
+          ...(split === undefined ? {} : { split }),
         },
       ];
     }),

@@ -515,7 +515,10 @@ function MetricsPanel({ view, events, call, t, locale }: { view: CallView; event
                 <td>{row.calls}</td>
                 <td>{row.retries}</td>
                 <td>{formatDuration(row.averageMs, locale)}</td>
-                <td>{row.tokens === null ? "—" : numbers.format(row.tokens)}</td>
+                <td>
+                  {row.tokens === null ? "—" : numbers.format(row.tokens)}
+                  {row.split ? <div className="ins-note">{t("insp_m_tokensSplit", { input: numbers.format(row.split.input), output: numbers.format(row.split.output) })}</div> : null}
+                </td>
               </tr>
             ))}
           </tbody>
