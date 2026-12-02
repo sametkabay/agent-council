@@ -2,6 +2,7 @@ import react from "@vitejs/plugin-react";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
+import { VitePWA } from "vite-plugin-pwa";
 import { resolveBase } from "./vite.base.ts";
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
@@ -17,7 +18,56 @@ export default defineConfig(({ command }) => {
   const base = resolveBase(command, process.env.BASE_PATH);
   return {
     base,
-    plugins: [react()],
+    plugins: [
+      react(),
+      VitePWA({
+        registerType: "prompt",
+        // App code registers via `virtual:pwa-register` so the update banner can prompt.
+        injectRegister: false,
+        strategies: "generateSW",
+        filename: "sw.js",
+        manifestFilename: "manifest.webmanifest",
+        includeAssets: [
+          "icons/icon-192.png",
+          "icons/icon-512.png",
+          "icons/icon-maskable-512.png",
+          "icons/apple-touch-icon.png",
+        ],
+        manifest: {
+          name: "Agent Council",
+          short_name: "Council",
+          description: "Open-source browser council. Agents answer, score each other, and revise. No hosted backend.",
+          start_url: "./",
+          scope: "./",
+          display: "standalone",
+          background_color: "#12151C",
+          theme_color: "#6250F0",
+          icons: [
+            { src: "icons/icon-192.png", sizes: "192x192", type: "image/png" },
+            { src: "icons/icon-512.png", sizes: "512x512", type: "image/png" },
+            {
+              src: "icons/icon-maskable-512.png",
+              sizes: "512x512",
+              type: "image/png",
+              purpose: "maskable",
+            },
+          ],
+        },
+        workbox: {
+          // Precache same-origin build output only. No runtimeCaching: the SW must not touch
+          // cross-origin provider traffic (LiteLLM, Ollama, OpenAI, …) or put keys in Cache Storage.
+          cleanupOutdatedCaches: true,
+          // Take control of the first visit so an offline reload can serve the shell. Updates still
+          // wait for the prompt (`registerType: "prompt"`); skipWaiting stays off.
+          clientsClaim: true,
+          navigateFallback: "index.html",
+          globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2,webmanifest}"],
+        },
+        devOptions: {
+          enabled: false,
+        },
+      }),
+    ],
     resolve: {
       alias: {
         "@": path.resolve(rootDir, "src"),

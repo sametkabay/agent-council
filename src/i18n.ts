@@ -37,11 +37,13 @@ const en = {
   refereeModel: "Use a model",
   keys: "API keys",
   keysHelp:
-    "Keys stay in this browser tab (sessionStorage) and go straight to the provider. They are never logged, saved in a session or exported.",
+    "Keys stay in this browser tab (sessionStorage) and go straight to the provider. Closing a standalone app window clears them the same way closing a tab does. They are never logged, saved in a session or exported.",
   keyFor: "{provider} key",
   keyRemember: "Remember on this device",
   keyRememberWarning:
     "Stored as plain text in this browser (localStorage). Anyone using this browser profile can read it. Leave it off on a shared computer.",
+  keySessionOnlyHint:
+    "Not remembered: the key is cleared when this tab or standalone app window closes.",
   keyForget: "Forget",
   keySet: "Key set",
   start: "Start session",
@@ -162,11 +164,13 @@ const tr: Messages = {
   refereeModel: "Bir model kullan",
   keys: "API anahtarları",
   keysHelp:
-    "Anahtarlar bu tarayıcı sekmesinde (sessionStorage) kalır ve doğrudan sağlayıcıya gider. Günlüğe yazılmaz, oturumla saklanmaz, dışa aktarılmaz.",
+    "Anahtarlar bu tarayıcı sekmesinde (sessionStorage) kalır ve doğrudan sağlayıcıya gider. Tek başına uygulama penceresini kapatmak, sekmeyi kapatmak gibi onları siler. Günlüğe yazılmaz, oturumla saklanmaz, dışa aktarılmaz.",
   keyFor: "{provider} anahtarı",
   keyRemember: "Bu cihazda hatırla",
   keyRememberWarning:
     "Bu tarayıcıda düz metin olarak saklanır (localStorage). Bu tarayıcı profilini kullanan herkes okuyabilir. Ortak bilgisayarda kapalı tut.",
+  keySessionOnlyHint:
+    "Hatırlanmıyor: bu sekme veya tek başına uygulama penceresi kapanınca anahtar silinir.",
   keyForget: "Unut",
   keySet: "Anahtar kayıtlı",
   start: "Oturumu başlat",

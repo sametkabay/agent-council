@@ -46,6 +46,7 @@ import {
   type SessionStore,
 } from "@/storage/db";
 import { createBrowserVault } from "@/vault/keyVault";
+import { PwaNotices } from "@/pwa/PwaNotices";
 import { Banner } from "@/ui/Banner";
 import { ToastProvider } from "@/ui/Toast";
 import { TopBar } from "@/ui/TopBar";
@@ -545,6 +546,7 @@ export default function App() {
             </Banner>
           </div>
         ) : null}
+        <PwaNotices t={t} liveSession={screen === "running"} />
         <main {...(screen === "setup" ? { "data-home": homeMode } : {})}>
           {error ? (
             <p className="panel notice" role="alert">

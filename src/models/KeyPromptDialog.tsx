@@ -70,7 +70,7 @@ function Body({
         {...(empty ? { error: t("fi_key_required") } : {})}
       />
       <Checkbox label={t("keyRemember")} checked={remember} onChange={(event) => setRemember(event.target.checked)} />
-      {remember ? <Banner tone="warning">{t("keyRememberWarning")}</Banner> : null}
+      {remember ? <Banner tone="warning">{t("keyRememberWarning")}</Banner> : <Banner tone="info">{t("keySessionOnlyHint")}</Banner>}
       <div className="key-prompt__actions">
         <Button type="submit" variant="primary">
           {submitLabel}

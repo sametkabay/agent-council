@@ -113,6 +113,13 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .storage-notice { padding: var(--sp-3) var(--sp-4) 0; }
 @media (min-width: 640px) { .storage-notice { padding-inline: var(--sp-6); } }
 
+.pwa-update-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  align-items: center;
+}
+
 .notice {
   border-left: 0.3rem solid var(--c-danger);
   padding: 0.5rem 0.8rem;
