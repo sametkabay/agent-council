@@ -19,6 +19,26 @@ describe("buildResultView", () => {
     expect(view.winner?.long).toBe(true);
   });
 
+  it("reads the judges' agreement and one stats row per seat from the events", async () => {
+    const result = await runCouncil({ question: "Q?", seed: 4, hakemProfileId: null }, createMockModel(4));
+    const view = buildResultView(result.events);
+    expect(view.consensus).not.toBeNull();
+    expect(view.consensus?.level).toBe(view.consensus!.w >= 0.66 ? "high" : view.consensus!.w >= 0.33 ? "medium" : "low");
+    expect(view.seatStats.map((row) => row.seat)).toEqual([0, 1, 2]);
+    for (const row of view.seatStats) {
+      expect(row.calls).toBeGreaterThan(0);
+      expect(row.words).toBeGreaterThan(0);
+      expect(row.rank).not.toBeNull();
+    }
+    expect(view.seatStats.find((row) => row.rank === 1)?.seat).toBe(view.winner?.seat);
+  });
+
+  it("has no consensus and no seat statistics for an empty or unfinished log", () => {
+    const view = buildResultView([]);
+    expect(view.consensus).toBeNull();
+    expect(view.seatStats).toEqual([]);
+  });
+
   it("falls back to the documented threshold and survives an empty log", () => {
     const view = buildResultView([]);
     expect(view.threshold).toBe(2400);

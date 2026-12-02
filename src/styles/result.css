@@ -294,3 +294,20 @@ html[data-motion="reduce"] .result-aurora { animation: none; }
 html[data-motion="reduce"] .podium__seat,
 html[data-motion="reduce"] .result-winner { animation-name: result-fade; animation-delay: 0ms; }
 html[data-motion="reduce"] .answer-row__chevron { transition: none; }
+
+/* ---- Winner score and agreement badge ---------------------------------------------------------- */
+
+.result-score { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-3); margin: var(--sp-2) 0; color: var(--c-text-muted); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.result-consensus { font-weight: 600; }
+.result-consensus--high { color: var(--c-success, var(--c-text)); }
+.result-consensus--low { color: var(--c-warning, var(--c-text)); }
+
+/* ---- Seat statistics: a table that scrolls sideways on its own, never the page ----------------- */
+
+.result-stats { min-width: 0; max-width: 100%; }
+.result-stats > summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); min-height: 32px; }
+.result-stats__scroll { min-width: 0; max-width: 100%; margin-top: var(--sp-3); overflow-x: auto; }
+.result-stats__table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.result-stats__table th, .result-stats__table td { padding: var(--sp-2) var(--sp-3); border-top: 1px solid var(--c-border); text-align: right; white-space: nowrap; }
+.result-stats__table thead th { border-top: 0; color: var(--c-text-muted); font-weight: 600; }
+.result-stats__table th:first-child, .result-stats__table td:first-child { text-align: left; }

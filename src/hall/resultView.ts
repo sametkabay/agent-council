@@ -2,6 +2,8 @@ import { replaySession, type ReplayState } from "@/core/replay";
 import { LIMITS } from "@/core/types";
 import type { CouncilEvent, EventPhase } from "@/core/types";
 import { diffWords } from "@/inspector/wordDiff";
+import { agreementLevel, type Agreement } from "@/inspector/scoresView";
+import { seatStats, type SeatStat } from "@/inspector/stats";
 import { readerFromEvents, type ReaderNote } from "@/stage/readerView";
 import { classifyFailure, type FailureReason } from "./failureReason";
 import { answerProgress, wasStopped, type AnswerProgress } from "./stopped";
@@ -56,6 +58,21 @@ export interface SeatOutcome {
   state: "done" | "failed" | "open";
 }
 
+/** How far the judges agreed on the final round (Kendall's W). */
+export interface ConsensusView {
+  w: number;
+  level: Agreement;
+  /** Scores the winner got. */
+  votes: number;
+}
+
+/** A seat's row in the statistics table: what it wrote and cost, with its score. */
+export interface SeatStatView extends SeatStat {
+  rank: number | null;
+  median: number | null;
+  borda: number | null;
+}
+
 export interface ResultView {
   status: ReplayState["status"];
   failure: ReplayState["failure"];
@@ -80,6 +97,10 @@ export interface ResultView {
   others: AnswerView[];
   summary: ReplayState["summary"];
   why: WhyView | null;
+  /** The judges' agreement on the last scored round; `null` when the log has no `w`. */
+  consensus: ConsensusView | null;
+  /** Per-seat statistics of a finished session; empty otherwise. */
+  seatStats: SeatStatView[];
   /** The user stopped the session (it is stored as failed; ui-ux-v3 §10.1). */
   stopped: boolean;
   /** Answers finished, of the seats the session had. */
@@ -193,6 +214,13 @@ function outcomes(events: readonly CouncilEvent[], total: number, failed: Readon
   }));
 }
 
+function consensusOf(state: ReplayState, winnerSeat: number | null): ConsensusView | null {
+  const round = [...state.rounds].reverse().find((item) => item.w !== null);
+  if (!round || round.w === null) return null;
+  const votes = round.table.find((row) => row.seat === winnerSeat)?.votes ?? 0;
+  return { w: round.w, level: agreementLevel(round.w), votes };
+}
+
 /** The result screen's data, built from `core` events alone (live and from history alike). */
 export function buildResultView(events: readonly CouncilEvent[]): ResultView {
   const state = replaySession(events);
@@ -247,6 +275,14 @@ export function buildResultView(events: readonly CouncilEvent[]): ResultView {
     others,
     summary: state.summary,
     why: winner ? whyOf(winner, others) : null,
+    consensus: winner ? consensusOf(state, winner.seat) : null,
+    seatStats:
+      state.status === "completed"
+        ? seatStats(events).map((stat) => {
+            const answer = answers.find((item) => item.seat === stat.seat);
+            return { ...stat, rank: answer?.rank ?? null, median: answer?.median ?? null, borda: answer?.borda ?? null };
+          })
+        : [],
     stopped,
     progress: answerProgress(events),
     completed: state.status === "failed" ? completedAnswers(events) : [],

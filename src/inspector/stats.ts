@@ -116,3 +116,74 @@ export function callExtras(events: readonly CouncilEvent[], call: string): CallE
   }
   return extras;
 }
+
+export interface SeatStat {
+  seat: number;
+  /** Words of the answer and revision texts the seat wrote. */
+  words: number;
+  /** Model calls the seat made (referee excluded). */
+  calls: number;
+  /** Attempts beyond the first, over all of the seat's calls. */
+  retries: number;
+  /** Sum of the measured call times; `null` when no call has one. */
+  totalMs: number | null;
+  averageMs: number | null;
+  /** Mean time to first token over the calls that streamed; `null` when none did. */
+  ttftMs: number | null;
+  /** Tokens the seat's calls reported; `null` when the provider reported none. */
+  tokens: number | null;
+}
+
+function wordCount(text: string): number {
+  return text.split(/\s+/).filter(Boolean).length;
+}
+
+/** One row per seat that made a call, from the events alone: words, calls, retries, times and tokens. */
+export function seatStats(events: readonly CouncilEvent[]): SeatStat[] {
+  const rows = callRows(events);
+  const seatOfCall = new Map<string, number>();
+  const acc = new Map<number, { words: number; calls: number; retries: number; ms: number[]; ttft: number[]; tokens: number | null }>();
+  const slot = (seat: number) => {
+    let found = acc.get(seat);
+    if (!found) {
+      found = { words: 0, calls: 0, retries: 0, ms: [], ttft: [], tokens: null };
+      acc.set(seat, found);
+    }
+    return found;
+  };
+  for (const row of rows) {
+    if (typeof row.seat !== "number") continue;
+    seatOfCall.set(row.call, row.seat);
+    const total = slot(row.seat);
+    total.calls += 1;
+    total.retries += Math.max(0, row.attempts - 1);
+    if (row.durationMs !== null) total.ms.push(row.durationMs);
+  }
+  for (const event of events) {
+    if (typeof event.seat !== "number") continue;
+    if ((event.type === "answer.submitted" || event.type === "revision.submitted") && typeof event.data.text === "string") {
+      slot(event.seat).words += wordCount(event.data.text);
+    }
+    if (event.type !== "call.completed" || event.call === null) continue;
+    const seat = seatOfCall.get(event.call);
+    if (seat === undefined) continue;
+    const total = slot(seat);
+    const ttft = pick(event.data.ttftMs);
+    if (ttft !== null && ttft > 0) total.ttft.push(ttft);
+    const tokens = tokenCount(event.data.usage);
+    if (tokens !== null) total.tokens = (total.tokens ?? 0) + tokens;
+  }
+  const mean = (values: number[]) => (values.length === 0 ? null : values.reduce((sum, value) => sum + value, 0) / values.length);
+  return [...acc]
+    .sort(([a], [b]) => a - b)
+    .map(([seat, total]) => ({
+      seat,
+      words: total.words,
+      calls: total.calls,
+      retries: total.retries,
+      totalMs: total.ms.length === 0 ? null : total.ms.reduce((sum, value) => sum + value, 0),
+      averageMs: mean(total.ms),
+      ttftMs: mean(total.ttft),
+      tokens: total.tokens,
+    }));
+}
