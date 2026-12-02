@@ -178,8 +178,8 @@ button.podium__go:focus-visible { outline: none; box-shadow: var(--ring); }
 
 .result-changes { margin: var(--sp-3) 0 0; border-top: 1px solid var(--c-border); padding-top: var(--sp-3); }
 .result-changes > summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); min-height: 32px; }
-.result-changes__title { font-weight: 600; }
-.result-changes__sum { color: var(--c-text-muted); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.result-changes__title, .result-stats__title { font-weight: 600; }
+.result-changes__sum, .result-stats__sum { color: var(--c-text-muted); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
 .result-changes .ins-diff { margin-top: var(--sp-3); }
 .result-changes__notes { margin: var(--sp-3) 0 var(--sp-1); font-size: var(--fs-sm); font-weight: 600; }
 .result-notes { display: grid; gap: var(--sp-2); margin: 0; padding: 0; list-style: none; font-size: var(--fs-sm); line-height: var(--lh-sm); }

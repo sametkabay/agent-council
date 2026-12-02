@@ -154,10 +154,10 @@ function SeatStatsTable({ view, t, locale, models }: { view: ResultView; t: Tran
   return (
     <details className="panel result-stats">
       <summary>
-        <span className="result-changes__title">{t("result_stats")}</span>
-        <span className="result-changes__sum">{t("result_statsSummary", { n: view.seatStats.length, words: num.format(words) })}</span>
+        <span className="result-stats__title">{t("result_stats")}</span>
+        <span className="result-stats__sum">{t("result_statsSummary", { n: view.seatStats.length, words: num.format(words) })}</span>
       </summary>
-      <div className="result-stats__scroll">
+      <div className="result-stats__scroll" role="region" aria-label={t("result_stats")} tabIndex={0}>
         <table className="result-stats__table">
           <thead>
             <tr>
