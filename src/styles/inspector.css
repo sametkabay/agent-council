@@ -218,6 +218,7 @@
 /* Play and Pause (and Restart) share this width: the longest of the words in either language, with its icon. */
 .rp-play { inline-size: 8.5rem; font-weight: 600; }
 .rp-icon { flex: none; }
+.rp-toolbar button.rp-resume { border-color: var(--c-accent); font-weight: 600; }
 .rp-position { flex: 1 1 auto; min-width: 9ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; font-size: var(--fs-sm); color: var(--c-text-muted); }
 .rp-speed { display: inline-flex; flex: none; flex-direction: row; align-items: center; gap: 0.4rem; white-space: nowrap; }
 .rp-progress {
@@ -235,8 +236,16 @@
   .rp-toolbar .rp-label, .rp-toolbar .rp-speed__label {
     position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
   }
-  .rp-toolbar .rp-transport button { padding: 0; }
+  .rp-toolbar .rp-transport button, .rp-toolbar .rp-resume { padding: 0; }
   .rp-play { inline-size: 44px; }
+}
+/* With Continue in the bar there is one more button to fit: the words go at a wider stage. */
+@container (max-width: 1079px) {
+  .rp-toolbar[data-resume] .rp-label, .rp-toolbar[data-resume] .rp-speed__label {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  .rp-toolbar[data-resume] .rp-transport button, .rp-toolbar[data-resume] .rp-resume { padding: 0; }
+  .rp-toolbar[data-resume] .rp-play { inline-size: 44px; }
 }
 /* The ranking and the shortcuts share one row under the bar, so the stage keeps the height. */
 .rv-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem var(--sp-4); }

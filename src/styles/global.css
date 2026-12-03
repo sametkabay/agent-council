@@ -207,9 +207,23 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 details.full-text { margin: 0.5rem 0; }
 details summary { cursor: pointer; }
 
-.markdown { overflow-wrap: anywhere; }
-.markdown pre { overflow-x: auto; padding: 0.6rem; background: color-mix(in srgb, currentColor 8%, transparent); border-radius: 0.5rem; }
-.markdown img { max-width: 100%; }
+.markdown { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.markdown > :first-child { margin-top: 0; }
+.markdown > :last-child { margin-bottom: 0; }
+.markdown pre { max-width: 100%; overflow-x: auto; padding: 0.6rem; background: color-mix(in srgb, currentColor 8%, transparent); border-radius: 0.5rem; overflow-wrap: normal; }
+.markdown code { overflow-wrap: anywhere; }
+.markdown pre code { overflow-wrap: normal; white-space: pre; }
+.markdown a { overflow-wrap: anywhere; }
+.markdown img { max-width: 100%; height: auto; }
+.markdown__table { max-width: 100%; margin: 0.75em 0; overflow-x: auto; }
+.markdown table { border-collapse: collapse; font-size: 0.95em; }
+.markdown th, .markdown td { padding: 0.35rem 0.6rem; border: 1px solid var(--c-border); text-align: left; vertical-align: top; overflow-wrap: normal; }
+.markdown th { font-weight: 600; background: color-mix(in srgb, currentColor 6%, transparent); }
+.markdown blockquote { margin: 0.75em 0; padding: 0 0 0 0.9rem; border-left: 3px solid var(--c-border); color: var(--c-text-muted); }
+.markdown ul, .markdown ol { padding-left: 1.4rem; }
+.markdown li > input[type="checkbox"] { margin-right: 0.4rem; }
+.markdown hr { border: 0; border-top: 1px solid var(--c-border); margin: 1em 0; }
+.markdown h1, .markdown h2, .markdown h3, .markdown h4 { line-height: 1.25; }
 
 .visually-hidden {
   position: absolute;

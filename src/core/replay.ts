@@ -101,7 +101,10 @@ export function replaySession(events: readonly CouncilEvent[]): ReplayState {
       case "revision.submitted":
         if (seat !== null && event.round !== null) {
           latest.set(seat, String(data.text));
-          roundOf(event.round).revisions.push({
+          // A resumed session may write a seat's revision again; the latest one stands.
+          const round = roundOf(event.round);
+          round.revisions = round.revisions.filter((item) => item.seat !== seat);
+          round.revisions.push({
             seat,
             decisions: data.decisions as CritiqueDecision[],
             text: String(data.text),
@@ -118,7 +121,10 @@ export function replaySession(events: readonly CouncilEvent[]): ReplayState {
         break;
       case "critique.submitted":
         if (seat !== null && event.round !== null) {
-          roundOf(event.round).critiques.push({
+          // Same for a critique: a seat is in the list once.
+          const round = roundOf(event.round);
+          round.critiques = round.critiques.filter((item) => item.seat !== seat);
+          round.critiques.push({
             seat,
             voterLabel: String(data.voterLabel),
             votes: data.votes as ScoreVote[],
@@ -147,6 +153,11 @@ export function replaySession(events: readonly CouncilEvent[]): ReplayState {
         break;
       case "session.completed":
         state.status = "completed";
+        break;
+      case "session.resumed":
+        // The run goes on: it is no longer failed until it fails again.
+        state.status = "running";
+        state.failure = null;
         break;
       case "session.failed":
         state.status = "failed";

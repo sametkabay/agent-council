@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CouncilError, runCouncil, type RunOptions } from "./engine.ts";
+import { CouncilError, isRetryable, MAX_RETRY_WAIT_MS, runCouncil, type RunOptions } from "./engine.ts";
 import { createMockModel } from "./mockModel.ts";
 import { exportNdjson, redactEvent } from "./redact.ts";
 import { parseNdjson, replaySession } from "./replay.ts";
@@ -576,6 +576,98 @@ describe("protocol", () => {
     const issues = ofType(error.events, "parse.failed").flatMap((event) => event.data.issues);
     expect(issues).toContain("empty_answer");
     expect(error.events.at(-1)?.type).toBe("session.failed");
+  });
+
+  describe("retry policy", () => {
+    function failing(times: number, error: () => unknown) {
+      let left = times;
+      return recording(1, (request, fallback) => {
+        if (request.phase === "answer" && request.seat === 1 && left > 0) {
+          left -= 1;
+          throw error();
+        }
+        return fallback.complete(request);
+      });
+    }
+
+    it("retries up to 3 extra attempts with doubling backoff and records attempt x of y", async () => {
+      const waits: number[] = [];
+      const flaky = failing(3, () => new Error("busy"));
+      const result = await runCouncil(base, flaky.model, {
+        ...det(),
+        maxRetries: 3,
+        retryDelayMs: 1000,
+        random: () => 0.5,
+        sleep: async (ms) => {
+          waits.push(ms);
+        },
+      });
+      expect(waits).toEqual([1000, 2000, 4000]);
+      const retries = ofType(result.events, "call.retry");
+      expect(retries.map((event) => event.data)).toEqual([
+        { next: 2, of: 4, delayMs: 1000 },
+        { next: 3, of: 4, delayMs: 2000 },
+        { next: 4, of: 4, delayMs: 4000 },
+      ]);
+    });
+
+    it("gives up after the last retry", async () => {
+      const waits: number[] = [];
+      const down = failing(99, () => new Error("still down"));
+      const error = (await runCouncil(base, down.model, {
+        ...det(),
+        maxRetries: 3,
+        retryDelayMs: 10,
+        sleep: async (ms) => {
+          waits.push(ms);
+        },
+      }).catch((caught: unknown) => caught)) as CouncilError;
+      expect(error.code).toBe("call_failed");
+      expect(waits).toHaveLength(3);
+      expect(ofType(error.events, "call.failed")).toHaveLength(4);
+    });
+
+    it("does not retry an error marked not retryable", async () => {
+      const rejected = failing(1, () => Object.assign(new Error("HTTP 401"), { retryable: false }));
+      const error = (await runCouncil(base, rejected.model, { ...det(), maxRetries: 3 }).catch((caught: unknown) => caught)) as CouncilError;
+      expect(error.code).toBe("call_failed");
+      expect(ofType(error.events, "call.failed")).toHaveLength(1);
+      expect(ofType(error.events, "call.retry")).toHaveLength(0);
+      expect(isRetryable(new Error("x"))).toBe(true);
+      expect(isRetryable("x")).toBe(true);
+    });
+
+    it("waits for Retry-After instead of the backoff, capped", async () => {
+      const waits: number[] = [];
+      let n = 0;
+      const limited = recording(1, (request, fallback) => {
+        if (request.phase === "answer" && request.seat === 1 && n < 2) {
+          n += 1;
+          throw Object.assign(new Error("HTTP 429"), { retryAfterMs: n === 1 ? 7000 : 10 * 60_000 });
+        }
+        return fallback.complete(request);
+      });
+      await runCouncil(base, limited.model, {
+        ...det(),
+        maxRetries: 3,
+        retryDelayMs: 1000,
+        sleep: async (ms) => {
+          waits.push(ms);
+        },
+      });
+      expect(waits).toEqual([7000, MAX_RETRY_WAIT_MS]);
+    });
+
+    it("a stop during the wait ends the run without another attempt", async () => {
+      const stop = new AbortController();
+      const flaky = failing(5, () => new Error("busy"));
+      const run = runCouncil(base, flaky.model, { ...det(), maxRetries: 3, retryDelayMs: 60_000, signal: stop.signal });
+      await sleep(20);
+      stop.abort();
+      const error = (await run.catch((caught: unknown) => caught)) as CouncilError;
+      expect(error.code).toBe("call_failed");
+      expect(ofType(error.events, "call.failed")).toHaveLength(1);
+    });
   });
 
   it("retries a throwing call when allowed and fails the session when not", async () => {

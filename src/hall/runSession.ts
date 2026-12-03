@@ -11,6 +11,12 @@ export interface RunInput {
   config: CouncilProfileConfig;
   question: string;
   vault: KeyVault;
+  /**
+   * Goes on with a session that failed, was stopped or was cut off, instead of starting a new one. Its
+   * events, seed and creation time are kept; the same `sid` comes back with the log grown, and the
+   * returned record replaces the stored one. `config` and `question` should be the record's own.
+   */
+  resume?: Pick<SessionRecord, "events" | "createdAt" | "lazy">;
   /** Tests pass a fake fetch. The default is the browser's. */
   fetch?: typeof fetch;
   seed?: number;
@@ -26,13 +32,22 @@ export interface RunInput {
    * cancelled call; the hall tells it from a real failure with `wasStopped`.
    */
   signal?: AbortSignal;
+  /** Base of the retry backoff in ms (1, 2, 4 s by default). Tests pass 0 so a failing fake does not wait. */
+  retryDelayMs?: number;
+  /** Tells the model clients the tab came back after being hidden; see `HttpModelOptions.onResume`. */
+  onResume?: (listener: (away: { hiddenAt: number }) => void) => () => void;
 }
 
 function randomSeed(): number {
   return globalThis.crypto.getRandomValues(new Uint32Array(1))[0]! >>> 1;
 }
 
-function modelFor(config: CouncilProfileConfig, vault: KeyVault, fetchImpl?: typeof fetch): ModelClient {
+function modelFor(
+  config: CouncilProfileConfig,
+  vault: KeyVault,
+  fetchImpl?: typeof fetch,
+  onResume?: RunInput["onResume"],
+): ModelClient {
   return createHttpModel({
     profiles: config.profiles,
     seats: config.defaults.seats,
@@ -42,6 +57,7 @@ function modelFor(config: CouncilProfileConfig, vault: KeyVault, fetchImpl?: typ
     timeoutMs: (config.limits?.callTimeoutSec ?? 240) * 1000,
     concurrency: config.limits?.concurrency.http ?? 4,
     ...(fetchImpl === undefined ? {} : { fetch: fetchImpl }),
+    ...(onResume === undefined ? {} : { onResume }),
   });
 }
 
@@ -55,16 +71,25 @@ export async function runSession(input: RunInput): Promise<SessionRecord> {
   return redactRecord(record, input.vault.secrets());
 }
 
+/** Extra attempts after a transient model-call failure (so up to 4 tries in all). */
+export const MODEL_CALL_RETRIES = 3;
+
 async function runRaw(input: RunInput): Promise<SessionRecord> {
   const { config, question, vault } = input;
-  const model = modelFor(config, vault, input.fetch);
-  const councilConfig = toCouncilConfig(config, question, input.seed ?? randomSeed());
-  const createdAt = Date.now();
+  const model = modelFor(config, vault, input.fetch, input.onResume);
+  const resume = input.resume;
+  const created = resume?.events.find((event) => event.type === "session.created");
+  const seed = resume ? Number(created?.data.seed) : (input.seed ?? randomSeed());
+  const councilConfig = toCouncilConfig(config, question, seed);
+  const createdAt = resume?.createdAt ?? Date.now();
+  const lazy = resume?.lazy ?? {};
   const onEvent = input.onEvent;
   const onProgress = input.onProgress;
   try {
     const result = await runCouncil(councilConfig, model, {
-      maxRetries: 1,
+      maxRetries: MODEL_CALL_RETRIES,
+      retryDelayMs: input.retryDelayMs ?? 1000,
+      ...(resume === undefined ? {} : { resumeFrom: resume.events }),
       ...(input.signal === undefined ? {} : { signal: input.signal }),
       ...(onEvent === undefined ? {} : { onEvent: (event: CouncilEvent) => onEvent(redactEvent(event, vault.secrets())) }),
       ...(onProgress === undefined
@@ -79,7 +104,7 @@ async function runRaw(input: RunInput): Promise<SessionRecord> {
       winnerSeat: result.winnerSeat,
       config,
       events: result.events,
-      lazy: {},
+      lazy,
     };
   } catch (error) {
     if (!(error instanceof CouncilError) || error.events.length === 0) throw error;
@@ -91,7 +116,7 @@ async function runRaw(input: RunInput): Promise<SessionRecord> {
       winnerSeat: null,
       config,
       events: error.events,
-      lazy: {},
+      lazy,
     };
   }
 }

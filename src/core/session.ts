@@ -14,6 +14,7 @@ const EVENT_TYPES = [
   "session.started",
   "session.completed",
   "session.failed",
+  "session.resumed",
   "phase.started",
   "phase.completed",
   "call.started",

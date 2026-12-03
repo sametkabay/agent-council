@@ -26,6 +26,8 @@ export function isStoppedMessage(message: string | null | undefined): boolean {
 export function wasStopped(events: readonly CouncilEvent[]): boolean {
   for (let index = events.length - 1; index >= 0; index -= 1) {
     const event = events[index] as CouncilEvent;
+    // A session that was resumed (and finished or is running) is not stopped, whatever stopped it before.
+    if (event.type === "session.resumed" || event.type === "session.completed") return false;
     if (event.type === "session.failed") return isStoppedMessage(typeof event.data.message === "string" ? event.data.message : null);
   }
   return false;

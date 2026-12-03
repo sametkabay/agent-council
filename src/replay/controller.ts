@@ -286,6 +286,23 @@ export class ReplayController {
   }
 
   /**
+   * Goes on with a session that stopped: its log is shown as it was and the end is open again, so the
+   * events of the resumed run (`session.resumed` first) follow it like any live event.
+   */
+  resumeLive(events: readonly CouncilEvent[]): void {
+    this.stopTimer();
+    this.playing = false;
+    this.all = events;
+    this.steps = events.filter((event) => isStep(event, this.includeTrace));
+    this.cursor = createCursor(this.steps, { at: "end", open: true });
+    this.behind = 0;
+    this.pending = [];
+    this.streams = new Map();
+    this.options.stage.restore(this.stageAt(this.cursor));
+    this.changed();
+  }
+
+  /**
    * An event that just happened but is not in the log yet (the engine writes parallel seats to the
    * log together, once all of them are done). The hall plays it now, so a seat that finished shows
    * as finished while the others still work. The log and the cursor do not see it: the same event

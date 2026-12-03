@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { CouncilProfile, ProviderId } from "@/core/config";
 import type { ModelRequest } from "@/core/types";
 import { createFakeFetch, openAiReply } from "@/testing/fakeFetch";
-import { createHttpModel, ProviderError } from "./client.ts";
+import { createHttpModel, isRetryableStatus, parseRetryAfter, ProviderError } from "./client.ts";
 import { effectiveAuth, keyRefOf, PROVIDER_LIST, PROVIDERS } from "./providers.ts";
 import { buildWire } from "./wire.ts";
 
@@ -412,5 +412,34 @@ describe("concurrency limit", () => {
     const client = model("openai", fake, { concurrency: 1 });
     const results = await Promise.allSettled([client.complete(answer), client.complete(answer)]);
     expect(results.map((result) => result.status)).toEqual(["rejected", "fulfilled"]);
+  });
+});
+
+describe("retry classification", () => {
+  it("retries network, timeout, 408/425/429 and 5xx; never 400/401/403/404", () => {
+    for (const status of [null, 408, 425, 429, 500, 502, 503, 529]) expect(isRetryableStatus(status), String(status)).toBe(true);
+    for (const status of [400, 401, 403, 404, 422]) expect(isRetryableStatus(status), String(status)).toBe(false);
+  });
+
+  it("marks errors by cause", async () => {
+    const e401 = (await model("openai", createFakeFetch(() => ({ status: 401, text: "no" }))).complete(answer).catch((e: unknown) => e)) as ProviderError;
+    expect(e401.retryable).toBe(false);
+    const e503 = (await model("openai", createFakeFetch(() => ({ status: 503, text: "busy" }))).complete(answer).catch((e: unknown) => e)) as ProviderError;
+    expect(e503.retryable).toBe(true);
+    const net = (await model("openai", createFakeFetch(() => ({ reject: new TypeError("x") }))).complete(answer).catch((e: unknown) => e)) as ProviderError;
+    expect(net.retryable).toBe(true);
+    const noKey = createHttpModel({ profiles: [profile("seat-1", "openai")], seats: ["seat-1"], getKey: () => null, fetch: createFakeFetch(() => ({ status: 200, text: "" })).fetch });
+    expect(((await noKey.complete(answer).catch((e: unknown) => e)) as ProviderError).retryable).toBe(false);
+  });
+
+  it("reads Retry-After as seconds or an HTTP date", async () => {
+    expect(parseRetryAfter("7")).toBe(7000);
+    expect(parseRetryAfter(null)).toBeNull();
+    expect(parseRetryAfter("soon")).toBeNull();
+    expect(parseRetryAfter("Wed, 21 Oct 2015 07:28:10 GMT", Date.parse("Wed, 21 Oct 2015 07:28:00 GMT"))).toBe(10_000);
+    const fake = createFakeFetch(() => ({ status: 429, text: "slow down", headers: { "retry-after": "3" } }));
+    const error = (await model("openai", fake).complete(answer).catch((e: unknown) => e)) as ProviderError;
+    expect(error.retryAfterMs).toBe(3000);
+    expect(error.retryable).toBe(true);
   });
 });

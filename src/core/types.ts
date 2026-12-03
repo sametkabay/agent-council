@@ -56,8 +56,17 @@ export interface ModelRequest {
   hakemProfileId?: string;
 }
 
+/** Token counts a provider reported for one call. A field the provider did not report is absent. */
+export interface ModelUsage {
+  input?: number;
+  output?: number;
+  total?: number;
+}
+
 export interface ModelResponse {
   text: string;
+  /** What the provider said the call cost in tokens. Absent when it reported nothing. */
+  usage?: ModelUsage;
   /** What the model thought before it answered (a reasoning model's stream). Never part of `text`. */
   reasoning?: string;
   scores?: ScoreVote[];
@@ -90,6 +99,7 @@ export type EventType =
   | "session.started"
   | "session.completed"
   | "session.failed"
+  | "session.resumed"
   | "phase.started"
   | "phase.completed"
   | "call.started"

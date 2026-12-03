@@ -34,6 +34,10 @@ test.describe("AGE-159 · result screen", () => {
     await expect(podium).toContainText("Birch");
     await expect(podium).toContainText("Cedar");
     await expect(page.locator(".result-winner")).toContainText("Why it won:");
+    // The winner's agreement badge and the collapsible agent statistics (one row per agent).
+    await expect(page.locator(".result-winner .result-consensus")).toContainText(/Agreement: (high|medium|low)/);
+    await page.locator(".result-stats > summary").click();
+    await expect(page.locator(".result-stats tbody tr")).toHaveCount(3);
     const why = await page.locator(".result-winner .why").innerText();
     expect(why).not.toMatch(/median|borda|seat/i);
 
@@ -129,5 +133,37 @@ test.describe("AGE-159 · result screen", () => {
     // Open the call opens the replay on the call that failed.
     await alert.getByRole("button", { name: "Open the call" }).click();
     await expect(page.locator(".rv")).toBeVisible();
+  });
+});
+
+test.describe("result screen: wide answers never widen the page", () => {
+  test("a long table, URL and code line scroll or wrap inside the answer", async ({ page }) => {
+    await twoModels(page);
+    await mockCouncil(page);
+    const wide = [
+      "| " + Array.from({ length: 14 }, (_, i) => `column-number-${i}`).join(" | ") + " |",
+      "|" + "---|".repeat(14),
+      "| " + Array.from({ length: 14 }, (_, i) => `value-with-some-length-${i}`).join(" | ") + " |",
+      "",
+      "https://example.com/" + "very-long-path-segment/".repeat(12),
+      "",
+      "```",
+      "const x = " + "'a-very-long-string-literal-' + ".repeat(14) + "'end';",
+      "```",
+    ].join("\n");
+    // Later routes win: answer prompts get the wide text, every other phase falls through to mockCouncil.
+    await page.route("https://api.openai.com/**", async (route) => {
+      const body = route.request().postData() ?? "";
+      if (/Score every other answer|Critiques:/.test(body)) return route.fallback();
+      return route.fulfill({ json: { choices: [{ message: { role: "assistant", content: wide } }] } });
+    });
+    for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+      await page.setViewportSize(size);
+      await runCouncil(page, "Wide answers?");
+      await expect(page.locator(".result-winner .markdown__table table").first()).toBeVisible();
+      expect(await noOverflow(page)).toBe(0);
+      const box = await page.locator(".result-winner").boundingBox();
+      expect(box!.x + box!.width).toBeLessThanOrEqual(size.width + 1);
+    }
   });
 });

@@ -1,5 +1,5 @@
 import { useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { BookOpen, Check, ChevronRight, Crown, Download, GitCompare, Info, Microscope, Plus, Wrench } from "lucide-react";
+import { BookOpen, Check, ChevronRight, Crown, Download, GitCompare, Info, Microscope, Play, Plus, Wrench } from "lucide-react";
 import { translate, type Locale, type MessageKey } from "@/i18n";
 import type { CouncilEvent } from "@/core/types";
 import { DiffView } from "@/inspector/DiffView";
@@ -22,7 +22,7 @@ import { Markdown } from "./Markdown";
 import { ResultPodium, type PodiumSeat } from "./ResultPodium";
 import { TechnicalDetail } from "./TechnicalDetail";
 import { technicalText } from "./failureText";
-import type { AnswerView, ResultView, WhyView } from "./resultView";
+import type { AnswerView, ConsensusView, ResultView, WhyView } from "./resultView";
 
 /** A model name next to a seat's name keeps at most this many characters; the full name sits in `title`. */
 const WHO_MODEL_MAX = 30;
@@ -37,6 +37,8 @@ interface ResultScreenProps {
   /** Shortens one non-winning answer. Resolves to what to remember for that seat. */
   onSummarize: (seat: number, text: string) => Promise<LazySummary>;
   onNew: () => void;
+  /** Failed or stopped session: goes on from where it stopped. Left out, the button is hidden. */
+  onResume?: () => void;
   /** Opens the session in the inspector and replay (on the failed call, for a failed session). */
   onInspect?: () => void;
   onExport?: () => void;
@@ -107,6 +109,16 @@ function whyText(why: WhyView, t: Translator, locale: Locale): string {
   return t("result_whyTie", { n });
 }
 
+/** The winner's score and how far the judges agreed: a badge the eye finds without opening the inspector. */
+function ConsensusBadge({ consensus, t, locale }: { consensus: ConsensusView; t: Translator; locale: Locale }) {
+  const w = numberFormat(locale).format(Math.round(consensus.w * 100) / 100);
+  return (
+    <span className={`badge result-consensus result-consensus--${consensus.level}`} title={t("result_consensusTitle", { w, votes: consensus.votes })}>
+      {consensus.level === "low" ? "◇" : "◆"} {t("result_consensus", { level: t(`insp_sc_${consensus.level}` as MessageKey) })}
+    </span>
+  );
+}
+
 /** The ⓘ next to "Why it won": what score and ranking score mean, the only place those words appear. */
 function WhyHint({ t }: { t: Translator }) {
   const [open, setOpen] = useState(false);
@@ -134,6 +146,55 @@ function changesSummary(view: NonNullable<ResultView["changes"]>, t: Translator)
   const total = view.notes.length;
   if (total === 0) return words;
   return `${words} · ${total === 1 ? t("result_changesNotesOne", { n: view.accepted }) : t("result_changesNotes", { n: view.accepted, m: total })}`;
+}
+
+function SeatStatsTable({ view, t, locale, models }: { view: ResultView; t: Translator; locale: Locale; models: readonly string[] }) {
+  const num = numberFormat(locale);
+  const time = (ms: number | null) => formatMeasured(ms, locale) ?? t("result_statsNone");
+  const words = view.seatStats.reduce((sum, stat) => sum + stat.words, 0);
+  const anyTokens = view.seatStats.some((stat) => stat.tokens !== null);
+  return (
+    <details className="panel result-stats">
+      <summary>
+        <span className="result-stats__title">{t("result_stats")}</span>
+        <span className="result-stats__sum">{t("result_statsSummary", { n: view.seatStats.length, words: num.format(words) })}</span>
+      </summary>
+      <div className="result-stats__scroll" role="region" aria-label={t("result_stats")} tabIndex={0}>
+        <table className="result-stats__table">
+          <thead>
+            <tr>
+              <th scope="col">{t("result_statsSeat")}</th>
+              <th scope="col">{t("result_statsScore")}</th>
+              <th scope="col">{t("result_statsWords")}</th>
+              <th scope="col">{t("result_statsCalls")}</th>
+              <th scope="col">{t("result_statsRetries")}</th>
+              <th scope="col">{t("result_statsTime")}</th>
+              <th scope="col">{t("result_statsAvg")}</th>
+              <th scope="col">{t("result_statsTtft")}</th>
+              {anyTokens ? <th scope="col">{t("result_statsTokens")}</th> : null}
+            </tr>
+          </thead>
+          <tbody>
+            {view.seatStats.map((stat) => (
+              <tr key={stat.seat}>
+                <th scope="row">
+                  <Who locale={locale} seat={stat.seat} model={models[stat.seat]} />
+                </th>
+                <td>{stat.median === null ? t("result_statsNone") : num.format(stat.median)}</td>
+                <td>{num.format(stat.words)}</td>
+                <td>{stat.calls}</td>
+                <td>{stat.retries}</td>
+                <td>{time(stat.totalMs)}</td>
+                <td>{time(stat.averageMs)}</td>
+                <td>{time(stat.ttftMs)}</td>
+                {anyTokens ? <td>{stat.tokens === null ? t("result_statsNone") : num.format(stat.tokens)}</td> : null}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  );
 }
 
 function Changes({ view, t, locale }: { view: NonNullable<ResultView["changes"]>; t: Translator; locale: Locale }) {
@@ -189,6 +250,12 @@ function Winner({ locale, view, winner, model, onRead }: WinnerProps) {
       <p className="meta result-meta">
         <Who locale={locale} seat={winner.seat} model={model} />
       </p>
+      {view.consensus || view.winner ? (
+        <p className="result-score">
+          {view.winner ? <span>{t("result_winnerScore", { median: numberFormat(locale).format(winner.median), borda: numberFormat(locale).format(winner.borda) })}</span> : null}
+          {view.consensus ? <ConsensusBadge consensus={view.consensus} t={t} locale={locale} /> : null}
+        </p>
+      ) : null}
       {view.why ? (
         <p className="why">
           <strong>{t("why")}:</strong> {whyText(view.why, t, locale)} <WhyHint t={t} />
@@ -379,7 +446,7 @@ function failureWhere(view: ResultView, t: Translator): string {
   return t("result_failedWhere", { phase: t(`insp_phase_${call.phase}` as MessageKey), n: call.round });
 }
 
-export function ResultScreen({ locale, view, record, onSummarize, onNew, onInspect, onExport, onTestModel, seatNames, secrets }: ResultScreenProps) {
+export function ResultScreen({ locale, view, record, onSummarize, onNew, onResume, onInspect, onExport, onTestModel, seatNames, secrets }: ResultScreenProps) {
   const t: Translator = (key, vars) => translate(locale, key, vars);
   const canSummarize = record.config.referee.profileId !== null;
   const [readerSeat, setReaderSeat] = useState<number | null>(null);
@@ -417,6 +484,12 @@ export function ResultScreen({ locale, view, record, onSummarize, onNew, onInspe
     : view.ranked.map((answer) => ({ seat: answer.seat, rank: answer.rank, score: answer.median, winner: answer.seat === view.winner?.seat }));
   const completedSeats = new Set(view.completed.map((item) => item.seat));
 
+  const resumeButton = (primary: boolean) =>
+    onResume ? (
+      <Button size="sm" variant={primary ? "primary" : "secondary"} icon={<Play size={16} />} onClick={onResume} title={t("result_resumeHint")}>
+        {t("result_resume")}
+      </Button>
+    ) : null;
   const newButton = (primary: boolean) => (
     <Button variant={primary ? "primary" : "secondary"} size="sm" icon={<Plus size={16} />} onClick={onNew}>
       {t("newSession")}
@@ -437,7 +510,8 @@ export function ResultScreen({ locale, view, record, onSummarize, onNew, onInspe
           <Banner tone="info" role="status" title={t("stopped_title", { n: view.progress.done, m: view.progress.total })}>
             <p className="result-failed__line">{t(hasScores(record.events) ? "stopped_bodyScored" : "stopped_body")}</p>
             <div className="result-failed__actions">
-              {newButton(true)}
+              {resumeButton(true)}
+              {newButton(!onResume)}
               {onInspect ? (
                 <Button size="sm" icon={<Microscope size={16} />} onClick={onInspect}>
                   {t("stopped_replay")}
@@ -455,8 +529,9 @@ export function ResultScreen({ locale, view, record, onSummarize, onNew, onInspe
             {failureWhere(view, t) ? <p className="result-failed__where">{failureWhere(view, t)}</p> : null}
             <TechnicalDetail locale={locale} text={technicalText(view, secrets?.() ?? [])} />
             <div className="result-failed__actions">
+              {resumeButton(!onTestModel)}
               {onTestModel ? (
-                <Button size="sm" variant="primary" icon={<Wrench size={16} />} onClick={onTestModel}>
+                <Button size="sm" variant={onResume ? "secondary" : "primary"} icon={<Wrench size={16} />} onClick={onTestModel}>
                   {t("result_fixModel")}
                 </Button>
               ) : null}
@@ -465,7 +540,7 @@ export function ResultScreen({ locale, view, record, onSummarize, onNew, onInspe
                   {t("result_openCall")}
                 </Button>
               ) : null}
-              {newButton(!onTestModel)}
+              {newButton(!onTestModel && !onResume)}
             </div>
           </Banner>
         </div>
@@ -527,6 +602,8 @@ export function ResultScreen({ locale, view, record, onSummarize, onNew, onInspe
           ))}
         </section>
       ) : null}
+
+      {!unfinished && view.seatStats.length > 0 ? <SeatStatsTable view={view} t={t} locale={locale} models={models} /> : null}
 
       <div className="result-actions">
         {!unfinished ? (

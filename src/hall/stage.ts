@@ -45,6 +45,8 @@ export interface SeatState {
   read: { k: number; m: number } | null;
   /** Next attempt number while a call is being retried. */
   retry: number | null;
+  /** Tries allowed for the call in all (first try plus retries), from the latest `call.retry`. */
+  retryOf: number | null;
   /** The seat's latest call failed and no retry has undone it. A failed seat is never "done". */
   failed: boolean;
   /**
@@ -136,6 +138,7 @@ function seatState(seat: number): SeatState {
     handKind: "answers",
     read: null,
     retry: null,
+    retryOf: null,
     failed: false,
     failure: null,
     score: null,
@@ -244,6 +247,7 @@ function startWriting(state: StageState, event: LiveEvent, phase: "answer" | "re
     handKind: "notes",
     read: null,
     retry: null,
+    retryOf: null,
     failure: null,
     tally: null,
     typed: null,
@@ -272,6 +276,7 @@ function startReading(state: StageState, event: LiveEvent): StageState {
     handKind: "answers",
     read: { k: 0, m: Math.max(0, readers - 1) },
     retry: null,
+    retryOf: null,
     failure: null,
     typed: null,
     ms: null,
@@ -298,6 +303,7 @@ function submit(state: StageState, event: LiveEvent): StageState {
     text: kind !== "critique" && typeof event.data.text === "string" ? event.data.text : seat.text,
     stream: NO_STREAM,
     retry: null,
+    retryOf: null,
     failure: null,
   }));
 }
@@ -434,6 +440,7 @@ function applyEvent(state: StageState, event: LiveEvent): StageState {
         failed: false,
         status: seat.status === "failed" ? "writing" : seat.status,
         retry: typeof event.data.next === "number" ? event.data.next : (event.att ?? 0) + 1,
+        retryOf: typeof event.data.of === "number" ? event.data.of : null,
       }));
     case "call.failed": {
       if (typeof event.seat !== "number") return state;
@@ -459,6 +466,25 @@ function applyEvent(state: StageState, event: LiveEvent): StageState {
     }
     case "session.completed":
       return { ...state, status: "completed", phase: "done", banner: null };
+    case "session.resumed": {
+      // The run picks up where it stopped: seats that gave up are asked again, finished ones stay finished.
+      const phase = event.phase;
+      const waiting: SeatState["status"] = phase === "critique" ? "reading" : "writing";
+      const next: StageState = {
+        ...state,
+        status: "running",
+        phase: phase ?? "idle",
+        banner: null,
+        failure: null,
+      };
+      // Not `mapSeats`: that one leaves failed seats alone, and these are the ones to wake.
+      const seats = next.seats.map((seat) =>
+        seat.failed
+          ? { ...seat, status: waiting, failed: false, failure: null, retry: null, retryOf: null, typed: null, ms: null, stream: NO_STREAM, thought: "" }
+          : seat,
+      );
+      return { ...next, seats };
+    }
     case "session.failed": {
       let next: StageState = {
         ...state,
