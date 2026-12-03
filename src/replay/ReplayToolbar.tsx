@@ -1,4 +1,4 @@
-import { Pause, Play, RotateCcw, SkipBack, SkipForward, StepBack, StepForward, type LucideIcon } from "lucide-react";
+import { FastForward, Pause, Play, RotateCcw, SkipBack, SkipForward, StepBack, StepForward, type LucideIcon } from "lucide-react";
 import type { ReactElement, ReactNode } from "react";
 import type { Translate } from "@/inspector/format";
 import { REPLAY_SPEEDS, type ReplayController, type ReplaySnapshot, type ReplaySpeed } from "./controller";
@@ -15,6 +15,8 @@ interface ReplayToolbarProps {
   /** On a phone: three icon buttons (Previous, Play, Next); Start, End and Speed are in the "⋯" menu. */
   narrow: boolean;
   menu?: ReactNode;
+  /** A failed or stopped session: goes on from where it stopped. Left out for any other replay. */
+  onResume?: () => void;
 }
 
 /**
@@ -23,7 +25,7 @@ interface ReplayToolbarProps {
  * for both its words, and each button has its own icon, so nothing moves when it is pressed. A live
  * session has no transport: it has the run bar and the status bar.
  */
-export function ReplayToolbar({ snapshot, controller, t, narrow, menu }: ReplayToolbarProps): ReactElement {
+export function ReplayToolbar({ snapshot, controller, t, narrow, menu, onResume }: ReplayToolbarProps): ReactElement {
   const { cursor, playing, speed, position, total } = snapshot;
   const atEndOfReplay = position >= total && total > 0;
   const playLabel = playing ? t("rp_pause") : atEndOfReplay ? t("rp_restart") : t("rp_play");
@@ -34,7 +36,7 @@ export function ReplayToolbar({ snapshot, controller, t, narrow, menu }: ReplayT
   const positionText = t("rp_position", { n: position, total });
   const progress = total === 0 ? 0 : Math.round((position / total) * 100);
   return (
-    <div className="rp-toolbar" role="toolbar" aria-label={t("rp_toolbar")} data-narrow={narrow}>
+    <div className="rp-toolbar" role="toolbar" aria-label={t("rp_toolbar")} data-narrow={narrow} {...(onResume ? { "data-resume": "" } : {})}>
       <div className="rp-transport">
         {!narrow ? (
           <button type="button" onClick={() => controller.toStart()} disabled={position === 0}>
@@ -75,6 +77,12 @@ export function ReplayToolbar({ snapshot, controller, t, narrow, menu }: ReplayT
             ))}
           </select>
         </label>
+      ) : null}
+      {onResume ? (
+        <button type="button" className="rp-resume" onClick={onResume} title={t("result_resumeHint")}>
+          <Glyph icon={FastForward} />
+          {text(t("result_resume"))}
+        </button>
       ) : null}
       {menu}
       <span className="rp-progress" aria-hidden="true">

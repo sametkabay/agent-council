@@ -13,6 +13,7 @@ import type {
   ModelDelta,
   ModelRequest,
   ModelResponse,
+  EventPhase,
   Phase,
   ScoreVote,
 } from "./types.ts";
@@ -88,6 +89,114 @@ export interface RunOptions {
    * seat (the rest of a burst is joined into it). Default 60 ms; 0 reports every piece.
    */
   deltaIntervalMs?: number;
+  /**
+   * Continues a session that stopped (failed, was stopped, or was cut off by a reload) from its own log.
+   * The same `sid`; `seq` and `t` go on after the last event. Every seat call the log already has an
+   * answer for is kept and not asked again; the run goes on from the first missing one. The events must be
+   * the ones `config` made; a log that does not fit it is refused with `resume_mismatch`.
+   */
+  resumeFrom?: readonly CouncilEvent[];
+}
+
+/** What a stopped session's log already holds, read once when a run is resumed. */
+interface Prior {
+  events: readonly CouncilEvent[];
+  answers: Map<number, string>;
+  revisions: Map<string, string>;
+  critiques: Map<string, ScoreVote[]>;
+  /** Highest attempt number seen for each call id. */
+  attempts: Map<string, number>;
+  marks: Set<string>;
+  calls: number;
+  referee: { text: string | null } | null;
+  resumes: number;
+}
+
+const markOf = (type: string, round: number | null, phase: string | null) => `${type}|${round ?? ""}|${phase ?? ""}`;
+
+function readPrior(
+  events: readonly CouncilEvent[],
+  config: { agentCount: number; rounds: number; seed: number },
+): Prior {
+  const first = events[0];
+  const created = first?.type === "session.created" ? first : null;
+  const shape = (created?.data.config ?? {}) as { agentCount?: unknown; rounds?: unknown };
+  if (
+    created === null ||
+    created.data.seed !== config.seed ||
+    shape.agentCount !== config.agentCount ||
+    shape.rounds !== config.rounds
+  ) {
+    throw new CouncilError("resume_mismatch", "The saved log does not belong to this session");
+  }
+  const prior: Prior = {
+    events,
+    answers: new Map(),
+    revisions: new Map(),
+    critiques: new Map(),
+    attempts: new Map(),
+    marks: new Set(),
+    calls: 0,
+    referee: null,
+    resumes: 0,
+  };
+  for (const event of events) {
+    if (event.call !== null && event.att !== null) {
+      prior.attempts.set(event.call, Math.max(prior.attempts.get(event.call) ?? 0, event.att));
+    }
+    const seat = typeof event.seat === "number" ? event.seat : null;
+    switch (event.type) {
+      case "session.completed":
+        throw new CouncilError("resume_done", "The session already finished");
+      case "session.resumed":
+        prior.resumes += 1;
+        break;
+      case "call.started":
+        prior.calls += 1;
+        break;
+      case "answer.submitted":
+        if (seat !== null) prior.answers.set(seat, String(event.data.text));
+        break;
+      case "revision.submitted":
+        if (seat !== null) prior.revisions.set(`${event.round}.${seat}`, String(event.data.text));
+        break;
+      case "critique.submitted":
+        // A seat with no valid vote did not do its part; it is asked again.
+        if (seat !== null && Array.isArray(event.data.votes) && event.data.votes.length > 0) {
+          prior.critiques.set(`${event.round}.${seat}`, event.data.votes as ScoreVote[]);
+        }
+        break;
+      case "referee.summary.completed":
+        prior.referee = { text: String(event.data.text) };
+        break;
+      case "referee.summary.skipped":
+      case "referee.summary.failed":
+        prior.referee = { text: null };
+        break;
+      case "phase.started":
+      case "phase.completed":
+      case "scores.computed":
+      case "ranking.final":
+        prior.marks.add(markOf(event.type, event.round, event.phase));
+        break;
+      default:
+        break;
+    }
+  }
+  return prior;
+}
+
+/** Where a resumed run picks up: the phase that was open when the log ended, else nowhere in particular. */
+function openPhase(events: readonly CouncilEvent[]): { round: number | null; phase: EventPhase | null } {
+  const open = new Map<string, { round: number | null; phase: EventPhase | null }>();
+  for (const event of events) {
+    if (event.type === "phase.started") {
+      open.set(`${event.round}.${event.phase}`, { round: event.round, phase: event.phase });
+    } else if (event.type === "phase.completed") {
+      open.delete(`${event.round}.${event.phase}`);
+    }
+  }
+  return [...open.values()].at(-1) ?? { round: null, phase: null };
 }
 
 function normalizeProfile(value: string | null): string | null {
@@ -216,12 +325,16 @@ export async function runCouncil(
     now: options.now ?? (() => Date.now()),
     monotonic: options.monotonic ?? (() => performance.now()),
   };
-  const sid = options.sid ?? newSessionId(clock.now());
-  const log = new EventLog(sid, clock, options.onEvent);
+  const prior =
+    options.resumeFrom !== undefined && options.resumeFrom.length > 0
+      ? readPrior(options.resumeFrom, { agentCount, rounds, seed: config.seed })
+      : null;
+  const sid = prior ? (prior.events[0] as CouncilEvent).sid : (options.sid ?? newSessionId(clock.now()));
+  const log = new EventLog(sid, clock, options.onEvent, prior?.events);
   const seats = Array.from({ length: agentCount }, (_, index) => index);
   const texts = new Map<number, string>();
   const critiques = new Map<number, Critique[]>();
-  let callCount = 0;
+  let callCount = prior?.calls ?? 0;
   let lastRanking: RankedSeat[] = seats.map((seat) => ({
     seat,
     median: 0,
@@ -231,6 +344,11 @@ export async function runCouncil(
 
   const emit = (draft: Draft) => {
     log.append([draft]);
+  };
+  /** A phase marker or result the log already has is not written twice when a run is resumed. */
+  const emitOnce = (draft: Draft) => {
+    if (prior?.marks.has(markOf(draft.type, draft.round, draft.phase))) return;
+    emit(draft);
   };
 
   /**
@@ -257,9 +375,11 @@ export async function runCouncil(
   const callModel = async (
     buffer: Draft[],
     request: ModelRequest,
-    firstAttempt: number,
+    wantedAttempt: number,
   ): Promise<{ response: ModelResponse; att: number; completed: number }> => {
     const call = callId(request.phase, request.round, request.seat);
+    // A resumed call goes on counting after the attempts the log has: no two attempts share a number.
+    const firstAttempt = Math.max(wantedAttempt, (prior?.attempts.get(call) ?? 0) + 1);
     let att = firstAttempt;
     for (;;) {
       const base = { round: request.round, phase: request.phase, seat: request.seat, call, att };
@@ -492,28 +612,39 @@ export async function runCouncil(
     }
   };
 
-  emit({
-    type: "session.created",
-    round: null,
-    phase: null,
-    seat: null,
-    data: {
-      config: {
-        agentCount,
-        rounds,
-        hakemProfileId: profile,
-        summarizeOverChars: limit,
+  if (prior) {
+    const where = openPhase(prior.events);
+    emit({
+      type: "session.resumed",
+      round: where.round,
+      phase: where.phase,
+      seat: null,
+      data: { from: prior.events.at(-1)?.seq ?? 0, times: prior.resumes + 1 },
+    });
+  } else {
+    emit({
+      type: "session.created",
+      round: null,
+      phase: null,
+      seat: null,
+      data: {
+        config: {
+          agentCount,
+          rounds,
+          hakemProfileId: profile,
+          summarizeOverChars: limit,
+        },
+        question: config.question,
+        seed: config.seed,
       },
-      question: config.question,
-      seed: config.seed,
-    },
-  });
-  emit({ type: "session.started", round: null, phase: null, seat: null, data: {} });
+    });
+    emit({ type: "session.started", round: null, phase: null, seat: null, data: {} });
+  }
 
   try {
     for (let round = 1; round <= rounds; round += 1) {
       const writing: Phase = round === 1 ? "answer" : "revise";
-      emit({ type: "phase.started", round, phase: writing, seat: null, data: {} });
+      emitOnce({ type: "phase.started", round, phase: writing, seat: null, data: {} });
 
       if (round === 1) {
         await perSeat(async (seat, buffer) => {
@@ -521,6 +652,11 @@ export async function runCouncil(
             `Question: ${config.question}`,
             "Write your own answer. Do not score anyone.",
           ].join("\n");
+          const kept = prior?.answers.get(seat);
+          if (kept !== undefined) {
+            texts.set(seat, kept);
+            return;
+          }
           const call = callId("answer", round, seat);
           const base = { round, phase: "answer" as const, seat, call };
           const { response, att, completed } = await callModel(
@@ -557,6 +693,11 @@ export async function runCouncil(
         });
       } else {
         await perSeat(async (seat, buffer) => {
+          const kept = prior?.revisions.get(`${round}.${seat}`);
+          if (kept !== undefined) {
+            texts.set(seat, kept);
+            return;
+          }
           const incoming = critiques.get(seat) as Critique[];
           const expected = incoming.map((item) => item.fromLabel);
           const previousText = texts.get(seat) as string;
@@ -656,12 +797,12 @@ export async function runCouncil(
           });
         });
       }
-      emit({ type: "phase.completed", round, phase: writing, seat: null, data: {} });
+      emitOnce({ type: "phase.completed", round, phase: writing, seat: null, data: {} });
 
       const labels = assignLabels(agentCount, mulberry32((config.seed + round * 997) >>> 0));
       const seatOfLabel = new Map<string, number>();
       seats.forEach((seat) => seatOfLabel.set(labelAt(labels, seat), seat));
-      emit({
+      emitOnce({
         type: "phase.started",
         round,
         phase: "critique",
@@ -671,6 +812,8 @@ export async function runCouncil(
 
       const critiqued = await perSeat(async (seat, buffer) => {
         const ownLabel = labelAt(labels, seat);
+        const kept = prior?.critiques.get(`${round}.${seat}`);
+        if (kept !== undefined) return { seat, votes: kept };
         const targets = seats
           .filter((other) => other !== seat)
           .map((other) => ({ seat: other, label: labelAt(labels, other) }));
@@ -767,7 +910,7 @@ export async function runCouncil(
         });
         return { seat, votes: check.votes };
       });
-      emit({ type: "phase.completed", round, phase: "critique", seat: null, data: {} });
+      emitOnce({ type: "phase.completed", round, phase: "critique", seat: null, data: {} });
 
       const votes: Vote[] = [];
       const nextCritiques = new Map<number, Critique[]>();
@@ -797,9 +940,9 @@ export async function runCouncil(
         );
       }
 
-      emit({ type: "phase.started", round, phase: "score", seat: null, data: {} });
+      emitOnce({ type: "phase.started", round, phase: "score", seat: null, data: {} });
       lastRanking = rankSeats(seats, votes);
-      emit({
+      emitOnce({
         type: "scores.computed",
         round,
         phase: "score",
@@ -811,7 +954,7 @@ export async function runCouncil(
           voteCount: votes.length,
         },
       });
-      emit({
+      emitOnce({
         type: "phase.completed",
         round,
         phase: "score",
@@ -822,7 +965,7 @@ export async function runCouncil(
 
     const winner = lastRanking[0] as RankedSeat;
     const winnerText = texts.get(winner.seat) as string;
-    emit({
+    emitOnce({
       type: "ranking.final",
       round: rounds,
       phase: "score",
@@ -834,7 +977,7 @@ export async function runCouncil(
       },
     });
 
-    const winnerSummary = await runReferee(winnerText);
+    const winnerSummary = prior?.referee ? prior.referee.text : await runReferee(winnerText);
     const summaryUsed = winnerSummary !== null;
     emit({
       type: "session.completed",

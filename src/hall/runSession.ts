@@ -11,6 +11,12 @@ export interface RunInput {
   config: CouncilProfileConfig;
   question: string;
   vault: KeyVault;
+  /**
+   * Goes on with a session that failed, was stopped or was cut off, instead of starting a new one. Its
+   * events, seed and creation time are kept; the same `sid` comes back with the log grown, and the
+   * returned record replaces the stored one. `config` and `question` should be the record's own.
+   */
+  resume?: Pick<SessionRecord, "events" | "createdAt" | "lazy">;
   /** Tests pass a fake fetch. The default is the browser's. */
   fetch?: typeof fetch;
   seed?: number;
@@ -71,14 +77,19 @@ export const MODEL_CALL_RETRIES = 3;
 async function runRaw(input: RunInput): Promise<SessionRecord> {
   const { config, question, vault } = input;
   const model = modelFor(config, vault, input.fetch, input.onResume);
-  const councilConfig = toCouncilConfig(config, question, input.seed ?? randomSeed());
-  const createdAt = Date.now();
+  const resume = input.resume;
+  const created = resume?.events.find((event) => event.type === "session.created");
+  const seed = resume ? Number(created?.data.seed) : (input.seed ?? randomSeed());
+  const councilConfig = toCouncilConfig(config, question, seed);
+  const createdAt = resume?.createdAt ?? Date.now();
+  const lazy = resume?.lazy ?? {};
   const onEvent = input.onEvent;
   const onProgress = input.onProgress;
   try {
     const result = await runCouncil(councilConfig, model, {
       maxRetries: MODEL_CALL_RETRIES,
       retryDelayMs: input.retryDelayMs ?? 1000,
+      ...(resume === undefined ? {} : { resumeFrom: resume.events }),
       ...(input.signal === undefined ? {} : { signal: input.signal }),
       ...(onEvent === undefined ? {} : { onEvent: (event: CouncilEvent) => onEvent(redactEvent(event, vault.secrets())) }),
       ...(onProgress === undefined
@@ -93,7 +104,7 @@ async function runRaw(input: RunInput): Promise<SessionRecord> {
       winnerSeat: result.winnerSeat,
       config,
       events: result.events,
-      lazy: {},
+      lazy,
     };
   } catch (error) {
     if (!(error instanceof CouncilError) || error.events.length === 0) throw error;
@@ -105,7 +116,7 @@ async function runRaw(input: RunInput): Promise<SessionRecord> {
       winnerSeat: null,
       config,
       events: error.events,
-      lazy: {},
+      lazy,
     };
   }
 }

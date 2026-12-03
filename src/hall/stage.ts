@@ -466,6 +466,25 @@ function applyEvent(state: StageState, event: LiveEvent): StageState {
     }
     case "session.completed":
       return { ...state, status: "completed", phase: "done", banner: null };
+    case "session.resumed": {
+      // The run picks up where it stopped: seats that gave up are asked again, finished ones stay finished.
+      const phase = event.phase;
+      const waiting: SeatState["status"] = phase === "critique" ? "reading" : "writing";
+      const next: StageState = {
+        ...state,
+        status: "running",
+        phase: phase ?? "idle",
+        banner: null,
+        failure: null,
+      };
+      // Not `mapSeats`: that one leaves failed seats alone, and these are the ones to wake.
+      const seats = next.seats.map((seat) =>
+        seat.failed
+          ? { ...seat, status: waiting, failed: false, failure: null, retry: null, retryOf: null, typed: null, ms: null, stream: NO_STREAM, thought: "" }
+          : seat,
+      );
+      return { ...next, seats };
+    }
     case "session.failed": {
       let next: StageState = {
         ...state,

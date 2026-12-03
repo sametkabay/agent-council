@@ -25,11 +25,15 @@ export function createCheckpointWriter(input: {
   secrets: () => readonly string[];
   intervalMs?: number;
   now?: () => number;
+  /** A session that is being resumed: the events it already has, so the checkpoint holds the whole log. */
+  initial?: readonly CouncilEvent[];
+  /** When the session was first created (a resumed session keeps its own). */
+  createdAt?: number;
 }): CheckpointWriter {
   const intervalMs = input.intervalMs ?? 1000;
   const now = input.now ?? Date.now;
-  const createdAt = now();
-  const events: CouncilEvent[] = [];
+  const createdAt = input.createdAt ?? now();
+  const events: CouncilEvent[] = (input.initial ?? []).filter((event) => event.cls === "core");
   let timer: ReturnType<typeof setTimeout> | null = null;
   let dirty = false;
   let closed = false;
