@@ -425,7 +425,11 @@ export function ModelForm({
                 checked={values.remember}
                 onChange={(event) => patch({ remember: event.target.checked })}
               />
-              {values.remember ? <Banner tone="warning">{t("keyRememberWarning")}</Banner> : null}
+              {values.remember ? (
+                <Banner tone="warning">{t("keyRememberWarning")}</Banner>
+              ) : (
+                <Banner tone="info">{t("keySessionOnlyHint")}</Banner>
+              )}
             </>
           )}
         </Section>

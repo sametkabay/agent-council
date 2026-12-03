@@ -11,6 +11,7 @@ import { beatWhileRunning, canResume, missingKeys, recoverCheckpoints, runIsLive
 import { DEMO_NAMES, DEMO_REFEREE } from "@/hall/demo";
 import { useStage } from "@/hall/useStage";
 import { HistoryDrawer } from "@/history/HistoryDrawer";
+import { LazyScreenBoundary } from "@/hall/LazyScreenBoundary";
 import { LazyReplayView, LazyResultScreen } from "@/hall/lazyScreens";
 import { preloadResultScreen } from "@/hall/preloadResult";
 import { buildResultView } from "@/hall/resultView";
@@ -51,6 +52,7 @@ import {
   type SessionStore,
 } from "@/storage/db";
 import { createBrowserVault } from "@/vault/keyVault";
+import { PwaNotices } from "@/pwa/PwaNotices";
 import { Banner } from "@/ui/Banner";
 import { ToastProvider } from "@/ui/Toast";
 import { TopBar } from "@/ui/TopBar";
@@ -114,6 +116,8 @@ export default function App() {
   const storeRef = useRef<SessionStore | null>(null);
   /** The running session's stop switch; `null` when none runs. */
   const runAbort = useRef<AbortController | null>(null);
+  /** True while `runAbort` holds a controller — PWA Reload would cut in-flight calls. */
+  const [liveRun, setLiveRun] = useState(false);
   // The model library lives in IndexedDB; where that is not there it lives in memory, with a notice.
   const [store, setStore] = useState<SessionStore | null>(null);
   const [storageFailed, setStorageFailed] = useState(false);
@@ -358,6 +362,7 @@ export default function App() {
   const execute = async (job: { config: CouncilProfileConfig; question: string; resume?: SessionRecord }) => {
     const abort = new AbortController();
     runAbort.current = abort;
+    setLiveRun(true);
     // A hidden tab can freeze and drop its connections. Progress goes to IndexedDB as the run goes, the
     // screen is kept awake where the browser allows, and a return from a long absence ends dead streams.
     const watch = createTabWatch();
@@ -390,8 +395,9 @@ export default function App() {
           })
         : null;
       // The engine and the provider clients load when a run starts, not with the first screen.
-      const { runSession } = await import("@/hall/runSession");
-      const run = await runSession({
+      const sessionMod = await import("@/hall/runSession");
+      if (!sessionMod.runSession) throw new Error("Failed to load the session runner");
+      const run = await sessionMod.runSession({
         config,
         question: job.question,
         vault,
@@ -432,6 +438,7 @@ export default function App() {
       void wake.release();
       setAway(null);
       if (runAbort.current === abort) runAbort.current = null;
+      setLiveRun(false);
     }
   };
 
@@ -455,7 +462,9 @@ export default function App() {
 
   const openDemoReplay = async () => {
     try {
-      const sample = (await import("@/demo/sample-session.json")).default;
+      const sampleMod = await import("@/demo/sample-session.json");
+      const sample = sampleMod.default;
+      if (!sample) throw new Error("Failed to load the sample session");
       const playback = loadDemoRecording(sample);
       const created = playback.events.find((event) => event.type === "session.created");
       const count = Number(((created?.data.config ?? {}) as Record<string, unknown>).agentCount) || DEMO_NAMES.length;
@@ -552,8 +561,14 @@ export default function App() {
 
   const summarize = async (seat: number, text: string): Promise<LazySummary> => {
     if (!record) return { ok: false, reason: "no_session" };
-    const { summarizeAnswer } = await import("@/hall/runSession");
-    const outcome = await summarizeAnswer({ config: record.config, question: record.question, text, vault });
+    const sessionMod = await import("@/hall/runSession");
+    if (!sessionMod.summarizeAnswer) throw new Error("Failed to load the session runner");
+    const outcome = await sessionMod.summarizeAnswer({
+      config: record.config,
+      question: record.question,
+      text,
+      vault,
+    });
     const lazy: LazySummary =
       outcome.ok && outcome.profileId !== null
         ? { ok: true, text: outcome.text, profileId: outcome.profileId }
@@ -642,6 +657,11 @@ export default function App() {
             </Banner>
           </div>
         ) : null}
+        <PwaNotices
+          t={t}
+          liveSession={liveRun}
+          overlay={screen === "running" || screen === "replay"}
+        />
         <main {...(screen === "setup" ? { "data-home": homeMode } : {})}>
           {error ? (
             <p className="panel notice" role="alert">
@@ -661,6 +681,7 @@ export default function App() {
           {screen === "setup" && homeMode === "loading" ? <div className="home-loading" aria-busy="true" /> : null}
           {screen === "setup" && homeMode === "ready" ? (
             <HomeReady
+              t={t}
               stage={stage}
               entering={exit.leaving}
               seatNames={seatNames}
@@ -695,52 +716,56 @@ export default function App() {
             </Banner>
           ) : null}
           {screen === "running" || screen === "replay" ? (
-            <Suspense fallback={loading}>
-              <LazyReplayView
-                controller={controller}
-                snapshot={snapshot}
-                stage={stage}
-                locale={locale}
-                seatNames={screen === "replay" ? replayNames.seats : seatNames}
-                refereeName={screen === "replay" ? replayNames.referee : refereeName}
-                source={screen === "replay" ? source : null}
-                {...(screen === "replay" ? { onExit: () => setView("setup") } : { question: runQuestion })}
-                inspectorPref={prefs.inspectorOpen}
-                onInspectorPref={(open) => updatePrefs({ inspectorOpen: open })}
-                onImportFile={importFile}
-                importError={null}
-                secrets={() => vault.secrets()}
-                {...(screen === "replay" && replayConfig !== undefined ? { config: replayConfig } : {})}
-                onDemoReplay={openDemoReplay}
-                onTestModel={() => openSettings("models")}
-                {...(screen === "running" ? { onStop: stopRun } : {})}
-                {...(screen === "replay" && replayTarget ? { onResume: () => resumeSession(replayTarget) } : {})}
-              />
-            </Suspense>
+            <LazyScreenBoundary t={t}>
+              <Suspense fallback={loading}>
+                <LazyReplayView
+                  controller={controller}
+                  snapshot={snapshot}
+                  stage={stage}
+                  locale={locale}
+                  seatNames={screen === "replay" ? replayNames.seats : seatNames}
+                  refereeName={screen === "replay" ? replayNames.referee : refereeName}
+                  source={screen === "replay" ? source : null}
+                  {...(screen === "replay" ? { onExit: () => setView("setup") } : { question: runQuestion })}
+                  inspectorPref={prefs.inspectorOpen}
+                  onInspectorPref={(open) => updatePrefs({ inspectorOpen: open })}
+                  onImportFile={importFile}
+                  importError={null}
+                  secrets={() => vault.secrets()}
+                  {...(screen === "replay" && replayConfig !== undefined ? { config: replayConfig } : {})}
+                  onDemoReplay={openDemoReplay}
+                  onTestModel={() => openSettings("models")}
+                  {...(screen === "running" ? { onStop: stopRun } : {})}
+                  {...(screen === "replay" && replayTarget ? { onResume: () => resumeSession(replayTarget) } : {})}
+                />
+              </Suspense>
+            </LazyScreenBoundary>
           ) : null}
           {screen === "result" && record && view_ ? (
-            <Suspense fallback={loading}>
-              <LazyResultScreen
-                locale={locale}
-                view={view_}
-                record={record}
-                onSummarize={summarize}
-                seatNames={namesFromConfig(record.config).seats}
-                onNew={() => setView("setup")}
-                {...(canResume(record) ? { onResume: () => resumeSession(record) } : {})}
-                onInspect={() => openReplay(record.events, { kind: "history" }, namesFromConfig(record.config), record.config, record)}
-                onExport={() => exportRecord(record)}
-                secrets={() => vault.secrets()}
-                {...(failedTarget?.show
-                  ? {
-                      onTestModel: () => {
-                        setFocusModelId(failedTarget.modelId);
-                        openSettings("models");
-                      },
-                    }
-                  : {})}
-              />
-            </Suspense>
+            <LazyScreenBoundary t={t}>
+              <Suspense fallback={loading}>
+                <LazyResultScreen
+                  locale={locale}
+                  view={view_}
+                  record={record}
+                  onSummarize={summarize}
+                  seatNames={namesFromConfig(record.config).seats}
+                  onNew={() => setView("setup")}
+                  {...(canResume(record) ? { onResume: () => resumeSession(record) } : {})}
+                  onInspect={() => openReplay(record.events, { kind: "history" }, namesFromConfig(record.config), record.config, record)}
+                  onExport={() => exportRecord(record)}
+                  secrets={() => vault.secrets()}
+                  {...(failedTarget?.show
+                    ? {
+                        onTestModel: () => {
+                          setFocusModelId(failedTarget.modelId);
+                          openSettings("models");
+                        },
+                      }
+                    : {})}
+                />
+              </Suspense>
+            </LazyScreenBoundary>
           ) : null}
         </main>
         <HistoryDrawer

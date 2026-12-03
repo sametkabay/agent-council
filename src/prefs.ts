@@ -1,4 +1,5 @@
 import type { Locale } from "./i18n";
+import { applyThemeColorMeta } from "./pwa/themeColor";
 
 /** What the user picked. `system` follows the OS and is the default. */
 export type Theme = "light" | "dark" | "system";
@@ -81,5 +82,6 @@ export function applyPrefs(root: PrefsRoot, prefs: Prefs, prefersDark: boolean):
   root.dataset.themePref = prefs.theme;
   root.dataset.motion = prefs.motion;
   root.lang = prefs.locale;
+  if (typeof document !== "undefined") applyThemeColorMeta(document, resolved);
   return resolved;
 }

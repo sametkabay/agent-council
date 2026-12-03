@@ -113,6 +113,76 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .storage-notice { padding: var(--sp-3) var(--sp-4) 0; }
 @media (min-width: 640px) { .storage-notice { padding-inline: var(--sp-6); } }
 
+/* PWA offline + update prompts: compact stack on setup; overlay on running/replay so the hall keeps its height. */
+.pwa-notices {
+  display: grid;
+  gap: var(--sp-2);
+}
+.pwa-notices--inline {
+  padding: var(--sp-2) var(--sp-4) 0;
+}
+@media (min-width: 640px) {
+  .pwa-notices--inline { padding-inline: var(--sp-6); }
+}
+.pwa-notices--inline .banner {
+  padding: var(--sp-2) var(--sp-3);
+}
+/* Running/replay: float like toasts so the hall keeps its flex height. Stay off the table and
+   sticky phone chrome (tabs stay clear; sit above the bottom transport / status bar). */
+.pwa-notices--overlay {
+  position: fixed;
+  z-index: 45;
+  display: grid;
+  gap: var(--sp-2);
+  padding: 0;
+  pointer-events: none;
+  width: min(20rem, calc(100% - 2 * var(--sp-4)));
+  right: var(--sp-4);
+  bottom: var(--sp-4);
+}
+@media (max-width: 1279px) {
+  .pwa-notices--overlay {
+    right: var(--sp-3);
+    left: var(--sp-3);
+    width: auto;
+    bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+.pwa-notices--overlay .pwa-notice {
+  pointer-events: auto;
+  /* The banner tints are translucent; a floating notice needs an opaque base under them. */
+  background: var(--c-surface);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-2);
+  overflow: hidden;
+}
+.pwa-notices--overlay .banner {
+  padding: var(--sp-2) var(--sp-3);
+  align-items: center;
+}
+.pwa-notices--overlay .banner__text {
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+}
+.pwa-notices--overlay .banner__action {
+  margin-top: var(--sp-1);
+}
+.pwa-update-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  align-items: center;
+}
+
+.chunk-load-error {
+  padding: var(--sp-4);
+  max-width: 36rem;
+  margin-inline: auto;
+}
+@media (min-width: 640px) {
+  .chunk-load-error { padding: var(--sp-6); }
+}
+
 .notice {
   border-left: 0.3rem solid var(--c-danger);
   padding: 0.5rem 0.8rem;

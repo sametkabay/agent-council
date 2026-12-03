@@ -35,6 +35,13 @@ describe("plain-text key warning", () => {
     expect(messages.tr.keyRememberWarning).toMatch(/düz metin/);
     for (const locale of ["en", "tr"] as const) expect(messages[locale].keyRememberWarning).toMatch(/localStorage/);
   });
+
+  it("says unremembered keys die with a standalone window", () => {
+    expect(messages.en.keySessionOnlyHint).toMatch(/standalone/i);
+    expect(messages.tr.keySessionOnlyHint).toMatch(/tek başına/i);
+    expect(messages.en.aboutKeys).toMatch(/standalone/i);
+    expect(messages.tr.aboutKeys).toMatch(/tek başına/i);
+  });
 });
 
 describe("Turkish glossary (ui-ux-v3 §9 WP1, B27)", () => {

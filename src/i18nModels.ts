@@ -154,7 +154,8 @@ export const modelsEn = {
   dataSessionsClearBody: "Every saved session in this browser is deleted. This cannot be undone.",
   dataSessionsCleared: "History deleted.",
   dataKeys: "Keys",
-  dataKeysHelp: "Keys stay in this tab. Only the ones you chose to remember are also kept on this device.",
+  dataKeysHelp:
+    "Keys stay in this tab (sessionStorage). Closing a standalone app window clears them, like closing a tab. Only the ones you chose to remember are also kept on this device.",
   dataKeysRemembered: "Keys remembered on this device: {n}",
   dataKeysForget: "Forget all keys",
   dataKeysForgetTitle: "Forget all keys?",
@@ -172,7 +173,8 @@ export const modelsEn = {
   aboutIntro: "Agent Council lets several models answer a question in parallel, score each other without knowing who wrote what, and revise.",
   aboutOpen: "Open source, MIT licence.",
   aboutNoBackend: "No backend and no analytics. Nothing is sent anywhere except the model calls you start.",
-  aboutKeys: "Keys live in this tab only. If you choose to remember one, it is kept as plain text in this browser. Models and history are stored in this browser.",
+  aboutKeys:
+    "Keys live in this tab (sessionStorage) only. Closing a standalone app window clears keys that were not remembered, the same as closing a tab. If you choose to remember one, it is kept as plain text in this browser. Models and history are stored in this browser.",
   aboutTwoAccounts: "Models of one provider share its key. If you need two accounts of the same provider, add the second as a custom endpoint with that provider's URL: it keeps its own key.",
   aboutDemo: "Watch the demo",
   aboutVersion: "Version {version}",
@@ -332,7 +334,8 @@ export const modelsTr: Record<keyof typeof modelsEn, string> = {
   dataSessionsClearBody: "Bu tarayıcıdaki her kayıtlı oturum silinir. Geri alınamaz.",
   dataSessionsCleared: "Geçmiş silindi.",
   dataKeys: "Anahtarlar",
-  dataKeysHelp: "Anahtarlar bu sekmede durur. Yalnız hatırlamayı seçtiklerin ayrıca bu cihazda tutulur.",
+  dataKeysHelp:
+    "Anahtarlar bu sekmede (sessionStorage) durur. Tek başına uygulama penceresini kapatmak, sekmeyi kapatmak gibi onları siler. Yalnız hatırlamayı seçtiklerin ayrıca bu cihazda tutulur.",
   dataKeysRemembered: "Bu cihazda hatırlanan anahtar: {n}",
   dataKeysForget: "Tüm anahtarları unut",
   dataKeysForgetTitle: "Tüm anahtarlar unutulsun mu?",
@@ -349,7 +352,8 @@ export const modelsTr: Record<keyof typeof modelsEn, string> = {
   aboutIntro: "Ajan Kurulu, birkaç modelin bir soruyu paralel yanıtlamasını, kimin ne yazdığını bilmeden birbirini puanlamasını ve cevabını düzeltmesini sağlar.",
   aboutOpen: "Açık kaynak, MIT lisansı.",
   aboutNoBackend: "Backend yok, analitik yok. Başlattığın model çağrıları dışında hiçbir yere veri gitmez.",
-  aboutKeys: "Anahtarlar yalnız bu sekmede durur. Birini hatırlamayı seçersen bu tarayıcıda düz metin olarak saklanır. Modeller ve geçmiş bu tarayıcıda tutulur.",
+  aboutKeys:
+    "Anahtarlar yalnız bu sekmede (sessionStorage) durur. Hatırlanmayan anahtarlar, tek başına uygulama penceresi kapanınca sekme gibi silinir. Birini hatırlamayı seçersen bu tarayıcıda düz metin olarak saklanır. Modeller ve geçmiş bu tarayıcıda tutulur.",
   aboutTwoAccounts: "Bir sağlayıcının modelleri onun anahtarını paylaşır. Aynı sağlayıcının iki hesabı gerekiyorsa ikincisini o sağlayıcının URL'siyle özel uç nokta olarak ekle: kendi anahtarını tutar.",
   aboutDemo: "Demoyu izle",
   aboutVersion: "Sürüm {version}",

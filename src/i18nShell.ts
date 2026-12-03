@@ -30,6 +30,20 @@ export const shellEn = {
   genShortcutsHelp: "Single-key shortcuts. Shortcuts with Ctrl or ⌘ always work.",
 
   storageUnavailable: "This browser does not allow local storage. Models and history are lost when this tab closes.",
+
+  pwaOfflineTitle: "You are offline",
+  pwaOfflineBody:
+    "The app shell still works. History and saved settings stay available. A model call needs the network, unless the provider is on this device (for example Ollama on localhost).",
+  pwaUpdateTitle: "A new version is ready",
+  pwaUpdateBody: "Reload to use the new build. Old caches are cleared when you reload.",
+  pwaUpdateBodyLive:
+    "Reload to use the new build. Reloading will end the council session running in this window.",
+  pwaUpdateReload: "Reload",
+  pwaUpdateLater: "Later",
+
+  chunkLoadTitle: "This screen failed to load",
+  chunkLoadBody: "A part of the app is missing, often after an update. Reload to fetch the new build.",
+  chunkLoadReload: "Reload",
 } as const;
 
 export const shellTr: Record<keyof typeof shellEn, string> = {
@@ -60,4 +74,18 @@ export const shellTr: Record<keyof typeof shellEn, string> = {
   genShortcutsHelp: "Tek tuşlu kısayollar. Ctrl veya ⌘ ile olanlar her zaman çalışır.",
 
   storageUnavailable: "Bu tarayıcı yerel kayda izin vermiyor. Modeller ve geçmiş bu sekme kapanınca kaybolur.",
+
+  pwaOfflineTitle: "Çevrimdışısın",
+  pwaOfflineBody:
+    "Kabuk hâlâ açılır. Geçmiş ve kayıtlı ayarlar durur. Model çağrısı ağ ister; sağlayıcı bu cihazdaysa (örneğin localhost’taki Ollama) çalışabilir.",
+  pwaUpdateTitle: "Yeni sürüm hazır",
+  pwaUpdateBody: "Yeni derlemeyi kullanmak için yenile. Yenileyince eski önbellekler temizlenir.",
+  pwaUpdateBodyLive:
+    "Yeni derlemeyi kullanmak için yenile. Yenilemek bu penceredeki kurul oturumunu keser.",
+  pwaUpdateReload: "Yenile",
+  pwaUpdateLater: "Sonra",
+
+  chunkLoadTitle: "Bu ekran yüklenemedi",
+  chunkLoadBody: "Uygulamanın bir parçası eksik; çoğu zaman bir güncellemeden sonra olur. Yeni derlemeyi almak için yenile.",
+  chunkLoadReload: "Yeniden yükle",
 };

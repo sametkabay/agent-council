@@ -60,6 +60,7 @@ Open the URL the command prints (`npm run preview` normally uses <http://localho
 - **History.** Saved sessions with search, grouped by date. Export a record as JSON and import it again.
 - **Inspector and replay.** Every call with its timing, prompt and reply. Replay never calls a provider.
 - **Privacy.** Keys are never written to logs, saved sessions or exports. Stored records are scrubbed before they are saved.
+- **Installable (PWA).** Add to your home screen or install as a standalone window. The app shell works offline; model calls still need the network (or a loopback provider such as Ollama). A prompt appears when a new build is ready — reload runs only in the tab where you choose Reload; other open tabs keep their prompt until you reload them too. During a live council run the prompt warns that Reload will end that session.
 - **Language and theme.** English and Turkish. Light, dark or system theme, set in **Settings → General**. Reduced motion follows the system setting.
 
 ## Gallery
@@ -137,6 +138,10 @@ Known limitations today:
 
 - Calls run in the browser, so each provider must allow browser requests (CORS). Some providers are marked experimental.
 - Keys live in browser storage. Anyone with access to this origin or this browser profile can read them. See [SECURITY.md](SECURITY.md).
+- Installing as a PWA does **not** fix background or hidden-tab suspension. A standalone window can be frozen the same way (often more aggressively on iOS).
+- iOS has no install prompt; use Share → Add to Home Screen. Browser storage for an unused installed app may be cleared after about seven days on iOS.
+- Keys that you did not choose to remember live in `sessionStorage` and are cleared when a standalone app window closes, just like closing a tab.
+- The service worker precaches only this origin's build output. It never caches provider requests or API keys.
 - If a referee summary fails, the full winning answer is shown instead.
 - History is per browser. There is no sync between devices.
 
