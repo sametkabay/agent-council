@@ -33,6 +33,8 @@ export interface HttpModelOptions {
   onResume?: (listener: (away: { hiddenAt: number }) => void) => () => void;
   /** Silence on an open stream, in ms, after which a return from a hidden tab ends it. Default 30 s. */
   deadAfterMs?: number;
+  /** Called when a return from a hidden tab ends a silent open stream, so the UI can say it is being retried. */
+  onDeadStream?: () => void;
 }
 
 export const DEFAULT_TIMEOUT_MS = 240_000;
@@ -222,6 +224,7 @@ export function createHttpModel(options: HttpModelOptions): ModelClient {
     const unwatch = options.onResume?.((away) => {
       if (!streamOpen || revived || lastActivity > away.hiddenAt || Date.now() - lastActivity < deadAfterMs) return;
       revived = true;
+      options.onDeadStream?.();
       revive.abort();
     });
     const listener = hooks?.onDelta;

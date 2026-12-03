@@ -24,18 +24,20 @@ function silentStream(): typeof fetch {
 function setup(deadAfterMs = 30_000) {
   let resume: ((away: { hiddenAt: number }) => void) | null = null;
   const unsubscribed = vi.fn();
+  const onDeadStream = vi.fn();
   const client = createHttpModel({
     profiles: [profile],
     seats: ["seat-1"],
     getKey: () => "sk-test-FAKEKEY",
     fetch: silentStream(),
     deadAfterMs,
+    onDeadStream,
     onResume: (listener) => {
       resume = listener;
       return unsubscribed;
     },
   });
-  return { client, resume: (away: { hiddenAt: number }) => resume?.(away), unsubscribed };
+  return { client, resume: (away: { hiddenAt: number }) => resume?.(away), unsubscribed, onDeadStream };
 }
 
 afterEach(() => vi.useRealTimers());
@@ -43,7 +45,7 @@ afterEach(() => vi.useRealTimers());
 describe("a stream that went silent while the tab was hidden", () => {
   it("ends as a retryable failure when the tab comes back", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    const { client, resume, unsubscribed } = setup();
+    const { client, resume, unsubscribed, onDeadStream } = setup();
     const pending = client.complete(answer, { onDelta: () => undefined });
     const caught = pending.catch((error: unknown) => error as ProviderError);
     await new Promise((r) => setTimeout(r, 20));
@@ -53,12 +55,13 @@ describe("a stream that went silent while the tab was hidden", () => {
     const error = (await caught) as ProviderError;
     expect(error.message).toMatch(/tab was hidden/);
     expect(error.retryable).toBe(true);
+    expect(onDeadStream).toHaveBeenCalledTimes(1);
     expect(unsubscribed).toHaveBeenCalled();
   });
 
   it("leaves a stream alone that spoke after the tab was hidden or is still fresh", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    const { client, resume } = setup();
+    const { client, resume, onDeadStream } = setup();
     let settled = false;
     const pending = client.complete(answer, { onDelta: () => undefined }).catch(() => undefined).finally(() => (settled = true));
     await new Promise((r) => setTimeout(r, 20));
@@ -70,6 +73,7 @@ describe("a stream that went silent while the tab was hidden", () => {
     resume({ hiddenAt: Date.now() - 200_000 });
     await new Promise((r) => setTimeout(r, 20));
     expect(settled).toBe(false);
+    expect(onDeadStream).not.toHaveBeenCalled();
     void pending;
   });
 

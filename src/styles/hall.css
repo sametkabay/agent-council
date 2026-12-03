@@ -304,6 +304,15 @@ html[data-motion="reduce"] .live-think__dot { animation: none; }
 .runbar__actions { display: flex; flex: none; align-items: center; gap: var(--sp-2); }
 .runbar__slot:empty { display: none; }
 
+/* Short notice after a hidden tab comes back and a silent call is retried. Sits above the run bar. */
+.run-away-notice {
+  flex: none;
+  min-width: 0;
+  width: 100%;
+  margin: 0 0 var(--sp-3);
+}
+.run-away-notice .banner { overflow-wrap: anywhere; }
+
 .statusbar {
   display: flex;
   flex-wrap: wrap;
