@@ -83,7 +83,8 @@ test.describe("continue a failed session", () => {
     await page.getByRole("button", { name: "History", exact: true }).click();
     const rows = page.locator("dialog.hd[open] li.hd__row");
     await expect(rows).toHaveCount(1);
-    await rows.first().getByRole("button", { name: /Open|Result/ }).first().click();
+    // On a narrow screen the labelled Open button is hidden; the row's main control is the question.
+    await rows.first().getByRole("button", { name: /Close the main street on weekends/ }).click();
     await page.locator(".result").getByRole("button", { name: "Continue" }).click();
 
     const dialog = page.locator("dialog[open]").filter({ hasText: "Enter the API key" });

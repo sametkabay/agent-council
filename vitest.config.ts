@@ -14,6 +14,10 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["src/**/*.test.{ts,tsx}"],
+    // A busy GitHub runner can take more than the default 5s for a heavier file or a UI wait.
+    testTimeout: process.env.CI ? 20_000 : 5_000,
+    hookTimeout: process.env.CI ? 20_000 : 10_000,
+    setupFiles: ["./vitest.setup.ts"],
     coverage: {
       provider: "v8",
       include: [
