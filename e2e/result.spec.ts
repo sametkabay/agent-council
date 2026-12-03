@@ -34,6 +34,10 @@ test.describe("AGE-159 · result screen", () => {
     await expect(podium).toContainText("Birch");
     await expect(podium).toContainText("Cedar");
     await expect(page.locator(".result-winner")).toContainText("Why it won:");
+    // The winner's agreement badge and the collapsible agent statistics (one row per agent).
+    await expect(page.locator(".result-winner .result-consensus")).toContainText(/Agreement: (high|medium|low)/);
+    await page.locator(".result-stats > summary").click();
+    await expect(page.locator(".result-stats tbody tr")).toHaveCount(3);
     const why = await page.locator(".result-winner .why").innerText();
     expect(why).not.toMatch(/median|borda|seat/i);
 
