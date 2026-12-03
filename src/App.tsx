@@ -3,6 +3,9 @@ import { HomeAmbient } from "@/demo/ambient/HomeAmbient";
 import { resolveHomeMode, useAmbientExit } from "@/demo/ambient/homeMode";
 import { testModelTarget } from "@/hall/failedModel";
 import { createFrameBatch } from "@/hall/frameBatch";
+import { createCheckpointWriter } from "@/hall/checkpoint";
+import { createTabWatch } from "@/hall/tabWatch";
+import { holdWakeLock } from "@/hall/wakeLock";
 import { wasStopped } from "@/hall/stopped";
 import { DEMO_NAMES, DEMO_REFEREE } from "@/hall/demo";
 import { useStage } from "@/hall/useStage";
@@ -91,6 +94,8 @@ export default function App() {
   /** Sessions in the list that the user stopped. The record is not told apart in storage; its events say it. */
   const [stoppedSids, setStoppedSids] = useState<ReadonlySet<string>>(new Set());
   const [engineDone, setEngineDone] = useState(false);
+  /** The tab left view while a session ran ("hidden"), or came back ("back"); `null` otherwise. */
+  const [away, setAway] = useState<{ state: "hidden" | "back"; minutes: number } | null>(null);
   const stage = useStage(draft.agentCount, draft.rounds);
   const { reset: resetStage, settled, skip: skipStage } = stage;
   const { controller, snapshot } = useReplay(stage, draft.agentCount, draft.rounds);
@@ -314,12 +319,48 @@ export default function App() {
   const start = async () => {
     const abort = new AbortController();
     runAbort.current = abort;
+    // A hidden tab can freeze and drop its connections. Progress goes to IndexedDB as the run goes, the
+    // screen is kept awake where the browser allows, and a return from a long absence ends dead streams.
+    const watch = createTabWatch();
+    const wake = holdWakeLock();
+    let writer: ReturnType<typeof createCheckpointWriter> | null = null;
+    const stopHide = watch.onHide(() => {
+      setAway({ state: "hidden", minutes: 0 });
+      void writer?.flush();
+    });
+    const stopResume = watch.onResume((gone) => {
+      setAway({ state: "back", minutes: Math.max(1, Math.round(gone.awayMs / 60_000)) });
+    });
+    const stopVisible = () => {
+      if (document.visibilityState === "visible") wake.reacquire();
+    };
+    document.addEventListener("visibilitychange", stopVisible);
     try {
       const config = draftToConfig(draft, library.models, { lang: locale, theme });
       beginRun(namesFromConfig(config));
+      setAway(null);
+      writer = storeRef.current
+        ? createCheckpointWriter({
+            store: storeRef.current,
+            config,
+            question: question.trim(),
+            secrets: () => vault.secrets(),
+          })
+        : null;
       // The engine and the provider clients load when a run starts, not with the first screen.
       const { runSession } = await import("@/hall/runSession");
-      const run = await runSession({ config, question: question.trim(), vault, onEvent, onProgress, signal: abort.signal });
+      const run = await runSession({
+        config,
+        question: question.trim(),
+        vault,
+        onEvent: (event) => {
+          onEvent(event);
+          writer?.push(event);
+        },
+        onProgress,
+        signal: abort.signal,
+        onResume: watch.onResume,
+      });
       progressBatch.flush();
       // A stopped session does not replay what it never got to: the table settles at once.
       if (abort.signal.aborted) skipStage();
@@ -328,6 +369,8 @@ export default function App() {
       setEngineDone(true);
       try {
         await storeRef.current?.saveSession(run, secrets);
+        // Saved: the checkpoint has done its work. A failed save keeps it.
+        await writer?.finish();
       } catch {
         setError(t("storageError"));
       }
@@ -336,6 +379,13 @@ export default function App() {
       if (!abort.signal.aborted) setError(scrub(failure instanceof Error ? failure.message : String(failure)));
       setView("setup");
     } finally {
+      writer?.dispose();
+      stopHide();
+      stopResume();
+      watch.dispose();
+      document.removeEventListener("visibilitychange", stopVisible);
+      void wake.release();
+      setAway(null);
       if (runAbort.current === abort) runAbort.current = null;
     }
   };
@@ -591,6 +641,11 @@ export default function App() {
                 },
               }}
             />
+          ) : null}
+          {screen === "running" && away ? (
+            <Banner tone="warning" role="status">
+              {away.state === "hidden" ? t("awayHidden") : t("awayBack", { minutes: away.minutes })}
+            </Banner>
           ) : null}
           {screen === "running" || screen === "replay" ? (
             <Suspense fallback={loading}>

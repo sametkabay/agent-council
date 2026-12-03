@@ -28,13 +28,20 @@ export interface RunInput {
   signal?: AbortSignal;
   /** Base of the retry backoff in ms (1, 2, 4 s by default). Tests pass 0 so a failing fake does not wait. */
   retryDelayMs?: number;
+  /** Tells the model clients the tab came back after being hidden; see `HttpModelOptions.onResume`. */
+  onResume?: (listener: (away: { hiddenAt: number }) => void) => () => void;
 }
 
 function randomSeed(): number {
   return globalThis.crypto.getRandomValues(new Uint32Array(1))[0]! >>> 1;
 }
 
-function modelFor(config: CouncilProfileConfig, vault: KeyVault, fetchImpl?: typeof fetch): ModelClient {
+function modelFor(
+  config: CouncilProfileConfig,
+  vault: KeyVault,
+  fetchImpl?: typeof fetch,
+  onResume?: RunInput["onResume"],
+): ModelClient {
   return createHttpModel({
     profiles: config.profiles,
     seats: config.defaults.seats,
@@ -44,6 +51,7 @@ function modelFor(config: CouncilProfileConfig, vault: KeyVault, fetchImpl?: typ
     timeoutMs: (config.limits?.callTimeoutSec ?? 240) * 1000,
     concurrency: config.limits?.concurrency.http ?? 4,
     ...(fetchImpl === undefined ? {} : { fetch: fetchImpl }),
+    ...(onResume === undefined ? {} : { onResume }),
   });
 }
 
@@ -62,7 +70,7 @@ export const MODEL_CALL_RETRIES = 3;
 
 async function runRaw(input: RunInput): Promise<SessionRecord> {
   const { config, question, vault } = input;
-  const model = modelFor(config, vault, input.fetch);
+  const model = modelFor(config, vault, input.fetch, input.onResume);
   const councilConfig = toCouncilConfig(config, question, input.seed ?? randomSeed());
   const createdAt = Date.now();
   const onEvent = input.onEvent;

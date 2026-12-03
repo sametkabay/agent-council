@@ -122,7 +122,7 @@ const draft = (extra: Partial<ModelDraft> = {}): ModelDraft => ({ label: "GPT", 
 
 describe("model library store (db v2)", () => {
   it("opens at version 2; a v1 database upgrades in place and keeps its sessions and config", async () => {
-    expect(DB_VERSION).toBe(2);
+    expect(DB_VERSION).toBe(3);
     const name = `db-upgrade-${(counter += 1)}`;
     const old = await openDB(name, 1, {
       upgrade(upgrade) {
