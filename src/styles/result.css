@@ -7,7 +7,8 @@
  * always sits beside it.
  */
 
-.result { position: relative; isolation: isolate; max-width: 56rem; }
+.result { position: relative; isolation: isolate; max-width: 56rem; grid-template-columns: minmax(0, 1fr); }
+.result > *, .result-winner, .answer-row__body { min-width: 0; max-width: 100%; }
 
 /* ---- The aurora behind the result: the home screen's light, held still or drifting slowly ------ */
 

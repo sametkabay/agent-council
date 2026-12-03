@@ -31,4 +31,24 @@ describe("Markdown renders model output safely", () => {
     expect(html).not.toMatch(/<iframe/i);
     expect(html).not.toMatch(/<style/i);
   });
+
+  it("renders GFM tables inside a scroll wrapper, plus strikethrough and task lists", () => {
+    const html = render("| a | b |\n|---|---|\n| 1 | 2 |\n\n~~gone~~\n\n- [x] done\n- [ ] todo");
+    expect(html).toContain('<div class="markdown__table"><table>');
+    expect(html).toContain("<th>a</th>");
+    expect(html).toContain("<del>gone</del>");
+    expect(html).toMatch(/<input[^>]*type="checkbox"[^>]*disabled/);
+  });
+
+  it("opens links safely and autolinks bare URLs", () => {
+    const html = render("see https://example.com/a/very/long/path and [x](https://example.org)");
+    expect(html).toContain('href="https://example.com/a/very/long/path"');
+    expect(html).toMatch(/<a [^>]*target="_blank"[^>]*rel="noopener noreferrer"/);
+  });
+
+  it("does not let GFM bring back raw HTML or script URLs", () => {
+    const html = render("| a |\n|---|\n| <script>alert(1)</script> |\n\n<https://ok.example> [t](javascript:alert(1))");
+    expect(html).not.toMatch(/<script/i);
+    expect(html).not.toMatch(/javascript:/i);
+  });
 });
