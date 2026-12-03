@@ -11,6 +11,7 @@ import { beatWhileRunning, canResume, missingKeys, recoverCheckpoints, runIsLive
 import { DEMO_NAMES, DEMO_REFEREE } from "@/hall/demo";
 import { useStage } from "@/hall/useStage";
 import { HistoryDrawer } from "@/history/HistoryDrawer";
+import { AwayNotice } from "@/hall/AwayNotice";
 import { LazyScreenBoundary } from "@/hall/LazyScreenBoundary";
 import { LazyReplayView, LazyResultScreen } from "@/hall/lazyScreens";
 import { preloadResultScreen } from "@/hall/preloadResult";
@@ -103,8 +104,8 @@ export default function App() {
   /** Sessions in the list that the user stopped. The record is not told apart in storage; its events say it. */
   const [stoppedSids, setStoppedSids] = useState<ReadonlySet<string>>(new Set());
   const [engineDone, setEngineDone] = useState(false);
-  /** The tab left view while a session ran ("hidden"), or came back ("back"); `null` otherwise. */
-  const [away, setAway] = useState<{ state: "hidden" | "back"; minutes: number } | null>(null);
+  /** A silent call was ended after the tab came back, and is being retried. */
+  const [awayNotice, setAwayNotice] = useState(false);
   const stage = useStage(draft.agentCount, draft.rounds);
   const { reset: resetStage, settled, skip: skipStage } = stage;
   const { controller, snapshot } = useReplay(stage, draft.agentCount, draft.rounds);
@@ -342,6 +343,7 @@ export default function App() {
   const stopRun = useCallback(() => {
     runAbort.current?.abort();
   }, []);
+  const dismissAwayNotice = useCallback(() => setAwayNotice(false), []);
 
   const start = async () => {
     let config: CouncilProfileConfig;
@@ -376,11 +378,7 @@ export default function App() {
     const wake = holdWakeLock();
     let writer: ReturnType<typeof createCheckpointWriter> | null = null;
     const stopHide = watch.onHide(() => {
-      setAway({ state: "hidden", minutes: 0 });
       void writer?.flush();
-    });
-    const stopResume = watch.onResume((gone) => {
-      setAway({ state: "back", minutes: Math.max(1, Math.round(gone.awayMs / 60_000)) });
     });
     const stopBeat = beatWhileRunning();
     const stopVisible = () => {
@@ -391,7 +389,7 @@ export default function App() {
       const { config, resume } = job;
       beginRun(namesFromConfig(config), resume);
       setRunQuestion(job.question);
-      setAway(null);
+      setAwayNotice(false);
       writer = storeRef.current
         ? createCheckpointWriter({
             store: storeRef.current,
@@ -416,6 +414,7 @@ export default function App() {
         onProgress,
         signal: abort.signal,
         onResume: watch.onResume,
+        onDeadStream: () => setAwayNotice(true),
       });
       progressBatch.flush();
       // A stopped session does not replay what it never got to: the table settles at once.
@@ -439,11 +438,10 @@ export default function App() {
       writer?.dispose();
       stopBeat();
       stopHide();
-      stopResume();
       watch.dispose();
       document.removeEventListener("visibilitychange", stopVisible);
       void wake.release();
-      setAway(null);
+      setAwayNotice(false);
       if (runAbort.current === abort) runAbort.current = null;
       setLiveRun(false);
     }
@@ -734,11 +732,7 @@ export default function App() {
               }}
             />
           ) : null}
-          {screen === "running" && away ? (
-            <Banner tone="warning" role="status">
-              {away.state === "hidden" ? t("awayHidden") : t("awayBack", { minutes: away.minutes })}
-            </Banner>
-          ) : null}
+          {screen === "running" && awayNotice ? <AwayNotice t={t} onDismiss={dismissAwayNotice} /> : null}
           {screen === "running" || screen === "replay" ? (
             <LazyScreenBoundary t={t}>
               <Suspense fallback={loading}>

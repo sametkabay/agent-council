@@ -36,6 +36,8 @@ export interface RunInput {
   retryDelayMs?: number;
   /** Tells the model clients the tab came back after being hidden; see `HttpModelOptions.onResume`. */
   onResume?: (listener: (away: { hiddenAt: number }) => void) => () => void;
+  /** See `HttpModelOptions.onDeadStream`. */
+  onDeadStream?: () => void;
 }
 
 function randomSeed(): number {
@@ -47,6 +49,7 @@ function modelFor(
   vault: KeyVault,
   fetchImpl?: typeof fetch,
   onResume?: RunInput["onResume"],
+  onDeadStream?: RunInput["onDeadStream"],
 ): ModelClient {
   return createHttpModel({
     profiles: config.profiles,
@@ -58,6 +61,7 @@ function modelFor(
     concurrency: config.limits?.concurrency.http ?? 4,
     ...(fetchImpl === undefined ? {} : { fetch: fetchImpl }),
     ...(onResume === undefined ? {} : { onResume }),
+    ...(onDeadStream === undefined ? {} : { onDeadStream }),
   });
 }
 
@@ -76,7 +80,7 @@ export const MODEL_CALL_RETRIES = 3;
 
 async function runRaw(input: RunInput): Promise<SessionRecord> {
   const { config, question, vault } = input;
-  const model = modelFor(config, vault, input.fetch, input.onResume);
+  const model = modelFor(config, vault, input.fetch, input.onResume, input.onDeadStream);
   const resume = input.resume;
   const created = resume?.events.find((event) => event.type === "session.created");
   const seed = resume ? Number(created?.data.seed) : (input.seed ?? randomSeed());
