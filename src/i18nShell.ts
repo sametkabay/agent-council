@@ -31,6 +31,12 @@ export const shellEn = {
 
   storageUnavailable: "This browser does not allow local storage. Models and history are lost when this tab closes.",
 
+  storageBlocked:
+    "Another Agent Council tab is open on an older version and is holding up the update of your saved data. Close that tab and this one finishes loading.",
+  storageSuperseded:
+    "A newer version of Agent Council opened in another tab. This tab can no longer save. Reload it to continue.",
+  storageSupersededReload: "Reload",
+
   pwaOfflineTitle: "You are offline",
   pwaOfflineBody:
     "The app shell still works. History and saved settings stay available. A model call needs the network, unless the provider is on this device (for example Ollama on localhost).",
@@ -74,6 +80,12 @@ export const shellTr: Record<keyof typeof shellEn, string> = {
   genShortcutsHelp: "Tek tuşlu kısayollar. Ctrl veya ⌘ ile olanlar her zaman çalışır.",
 
   storageUnavailable: "Bu tarayıcı yerel kayda izin vermiyor. Modeller ve geçmiş bu sekme kapanınca kaybolur.",
+
+  storageBlocked:
+    "Başka bir Ajan Kurulu sekmesi eski sürümde açık ve kayıtlı verilerin güncellenmesini engelliyor. O sekmeyi kapat, bu sekme yüklenmeyi bitirir.",
+  storageSuperseded:
+    "Ajan Kurulu’nun yeni sürümü başka bir sekmede açıldı. Bu sekme artık kaydedemez. Devam etmek için yenile.",
+  storageSupersededReload: "Yenile",
 
   pwaOfflineTitle: "Çevrimdışısın",
   pwaOfflineBody:

@@ -135,8 +135,22 @@ export interface SessionStore {
   close(): void;
 }
 
-export async function openSessionStore(name = "agent-council"): Promise<SessionStore> {
+/** What the caller hears about a schema upgrade that involves another tab. */
+export interface StoreOpenHooks {
+  /** An open connection in another tab (an older build) holds up this tab's upgrade. The open stays pending and finishes when that tab lets go. */
+  onBlocked?: () => void;
+  /** This tab's connection was closed because a newer build in another tab needs to upgrade the database. */
+  onSuperseded?: () => void;
+}
+
+export async function openSessionStore(name = "agent-council", hooks: StoreOpenHooks = {}): Promise<SessionStore> {
   const db: IDBPDatabase<CouncilDb> = await openDB<CouncilDb>(name, DB_VERSION, {
+    blocked: () => hooks.onBlocked?.(),
+    blocking: () => {
+      // Let the newer tab upgrade instead of holding it up; this tab keeps running but can no longer save.
+      db.close();
+      hooks.onSuperseded?.();
+    },
     upgrade(upgrade, oldVersion) {
       if (oldVersion < 1) {
         const sessions = upgrade.createObjectStore("sessions", { keyPath: "sid" });
