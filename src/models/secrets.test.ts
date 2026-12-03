@@ -91,7 +91,7 @@ describe("secrets never leave the vault (WP2 acceptance 2)", () => {
     expect(first?.headers["x-tenant"]).toBe(TENANT);
 
     const failing = createFakeFetch(() => ({ status: 500, text: `upstream ${KEY} ${TENANT} ${OTHER}` }));
-    const failed = await runSession({ config, question: "Q?", vault, fetch: failing.fetch, seed: 1 });
+    const failed = await runSession({ config, question: "Q?", vault, fetch: failing.fetch, seed: 1, retryDelayMs: 0 });
     expect(failed.status).toBe("failed");
     expect(leaks(JSON.stringify(failed))).toEqual([]);
   });

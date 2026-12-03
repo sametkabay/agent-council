@@ -86,6 +86,10 @@ export function eventSummary(event: CouncilEvent, t: Translate, locale: Locale):
     case "call.failed":
       return firstLine(`${text(data.class)} ${text(data.message)}`, 120);
     case "call.retry":
+      if (typeof data.next === "number" && typeof data.of === "number") {
+        const wait = typeof data.delayMs === "number" ? ` · ${(data.delayMs / 1000).toFixed(1)} s` : "";
+        return `${t("log_attempt_of", { n: data.next, total: data.of })}${wait}`;
+      }
       return t("log_attempt", { n: typeof data.next === "number" ? data.next : (event.att ?? 0) + 1 });
     case "parse.failed": {
       const issues = Array.isArray(data.issues) ? (data.issues as unknown[]).map(String) : [];

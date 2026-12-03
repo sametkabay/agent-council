@@ -26,6 +26,8 @@ export interface RunInput {
    * cancelled call; the hall tells it from a real failure with `wasStopped`.
    */
   signal?: AbortSignal;
+  /** Base of the retry backoff in ms (1, 2, 4 s by default). Tests pass 0 so a failing fake does not wait. */
+  retryDelayMs?: number;
 }
 
 function randomSeed(): number {
@@ -55,6 +57,9 @@ export async function runSession(input: RunInput): Promise<SessionRecord> {
   return redactRecord(record, input.vault.secrets());
 }
 
+/** Extra attempts after a transient model-call failure (so up to 4 tries in all). */
+export const MODEL_CALL_RETRIES = 3;
+
 async function runRaw(input: RunInput): Promise<SessionRecord> {
   const { config, question, vault } = input;
   const model = modelFor(config, vault, input.fetch);
@@ -64,7 +69,8 @@ async function runRaw(input: RunInput): Promise<SessionRecord> {
   const onProgress = input.onProgress;
   try {
     const result = await runCouncil(councilConfig, model, {
-      maxRetries: 1,
+      maxRetries: MODEL_CALL_RETRIES,
+      retryDelayMs: input.retryDelayMs ?? 1000,
       ...(input.signal === undefined ? {} : { signal: input.signal }),
       ...(onEvent === undefined ? {} : { onEvent: (event: CouncilEvent) => onEvent(redactEvent(event, vault.secrets())) }),
       ...(onProgress === undefined

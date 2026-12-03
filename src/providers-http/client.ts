@@ -55,11 +55,37 @@ class Gate {
 /** An error that already went through `redactText` with the key in hand. */
 export class ProviderError extends Error {
   readonly status: number | null;
-  constructor(message: string, status: number | null) {
+  /** False for a failure a new attempt cannot fix (bad key or request, missing key). The engine skips the retry. */
+  readonly retryable: boolean;
+  /** What the provider's `Retry-After` asked for, in ms. */
+  readonly retryAfterMs: number | null;
+  constructor(
+    message: string,
+    status: number | null,
+    options: { retryable?: boolean; retryAfterMs?: number | null } = {},
+  ) {
     super(message);
     this.name = "ProviderError";
     this.status = status;
+    this.retryable = options.retryable ?? isRetryableStatus(status);
+    this.retryAfterMs = options.retryAfterMs ?? null;
   }
+}
+
+/** Transient HTTP statuses. No status means network, timeout or a broken stream: all worth another try. */
+export function isRetryableStatus(status: number | null): boolean {
+  if (status === null) return true;
+  return status === 408 || status === 425 || status === 429 || status >= 500;
+}
+
+/** `Retry-After` is whole seconds or an HTTP date. Returns ms, or null when absent or unreadable. */
+export function parseRetryAfter(value: string | null, now: number = Date.now()): number | null {
+  if (value === null) return null;
+  const text = value.trim();
+  if (text === "") return null;
+  if (/^\d+$/.test(text)) return Number(text) * 1000;
+  const at = Date.parse(text);
+  return Number.isNaN(at) ? null : Math.max(0, at - now);
 }
 
 function describeHttp(status: number, body: string, secrets: readonly string[]): string {
@@ -137,7 +163,7 @@ export function createHttpModel(options: HttpModelOptions): ModelClient {
   const profileFor = (request: ModelRequest): CouncilProfile => {
     const id = request.seat === "hakem" ? request.hakemProfileId : options.seats[request.seat];
     const profile = id === undefined ? undefined : byId.get(id);
-    if (!profile) throw new ProviderError("No model profile for this call", null);
+    if (!profile) throw new ProviderError("No model profile for this call", null, { retryable: false });
     return profile;
   };
 
@@ -147,12 +173,12 @@ export function createHttpModel(options: HttpModelOptions): ModelClient {
     const noKey = effectiveAuth(profile.provider, profile.auth) === "none";
     const apiKey = noKey ? "" : options.getKey(keyRef);
     if (apiKey === null || (apiKey === "" && !noKey)) {
-      throw new ProviderError(`No API key for ${keyRef}`, null);
+      throw new ProviderError(`No API key for ${keyRef}`, null, { retryable: false });
     }
     const names = profile.headerNames ?? [];
     const headers = names.length > 0 ? (options.getHeaders?.(keyRef, names) ?? {}) : {};
     const missing = names.find((name) => headers[name] === undefined);
-    if (missing !== undefined) throw new ProviderError(`No value for the ${missing} header`, null);
+    if (missing !== undefined) throw new ProviderError(`No value for the ${missing} header`, null, { retryable: false });
     const secrets = [apiKey, ...Object.values(headers), ...(options.secrets?.() ?? [])];
     const prompt = buildPrompt(request);
     const build = (stream: boolean) => {
@@ -169,7 +195,7 @@ export function createHttpModel(options: HttpModelOptions): ModelClient {
           stream,
         });
       } catch (error) {
-        throw new ProviderError(error instanceof Error ? error.message : "Bad model profile", null);
+        throw new ProviderError(error instanceof Error ? error.message : "Bad model profile", null, { retryable: false });
       }
     };
     const limit = profile.timeoutSec === undefined ? timeoutMs : profile.timeoutSec * 1000;
@@ -198,7 +224,9 @@ export function createHttpModel(options: HttpModelOptions): ModelClient {
       }
       if (!res.ok) {
         const body = await res.text().catch(() => "");
-        throw new ProviderError(describeHttp(res.status, body, secrets), res.status);
+        throw new ProviderError(describeHttp(res.status, body, secrets), res.status, {
+          retryAfterMs: parseRetryAfter(res.headers.get("retry-after")),
+        });
       }
       const isStream = streaming && res.body !== null && /text\/event-stream/i.test(res.headers.get("content-type") ?? "");
       if (isStream && onDelta !== undefined && res.body !== null) {
@@ -216,7 +244,7 @@ export function createHttpModel(options: HttpModelOptions): ModelClient {
       if (error instanceof Error && error.name === "TimeoutError") {
         throw new ProviderError(`Timed out after ${Math.round(limit / 1000)}s`, null);
       }
-      if (hooks?.signal?.aborted) throw new ProviderError("Cancelled", null);
+      if (hooks?.signal?.aborted) throw new ProviderError("Cancelled", null, { retryable: false });
       const message = error instanceof Error ? error.message : String(error);
       const network = error instanceof TypeError ? "Network or CORS error" : message;
       throw new ProviderError(redactText(network, secrets), null);
