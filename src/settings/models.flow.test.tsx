@@ -581,7 +581,7 @@ describe("unsaved changes", () => {
     expect(await inSettings().findByRole("heading", { name: "Choose a provider" })).toBeTruthy();
 
     // Leaving a clean provider picker is free, and so is the next tab.
-    click(inSettings().getByRole("tab", { name: "About" }));
+    click(await inSettings().findByRole("tab", { name: "About" }));
     await waitFor(() => expect(inSettings().getByRole("tab", { name: "About", selected: true })).toBeTruthy());
   });
 });
