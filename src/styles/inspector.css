@@ -566,3 +566,32 @@ html[data-motion="reduce"] .ins-switch-knob { transition: none; }
 .ins-thought > summary:focus-visible { outline: 3px solid var(--c-focus); outline-offset: 2px; }
 .ins-thought .ins-pre { color: var(--c-text-muted); font-style: italic; max-height: 14rem; }
 .ins-thought .ins-pre--flat { max-height: none; }
+
+/*
+ * Forced colors drop tints, shadows and most backgrounds, so a picked item would look like the rest. It gets a solid bar
+ * (a shape, drawn over the box, so nothing moves). The switch knob and the meters are backgrounds and are drawn again.
+ */
+@media (forced-colors: active) {
+  .ins-call, .ins-chip, .rv-tabs button, .ins-call-tabs.ins-tabs button { position: relative; }
+  .ins-call[aria-selected="true"]::before,
+  .ins-chip[aria-checked="true"]::after, .ins-chip[aria-pressed="true"]::after,
+  .rv-tabs button[aria-selected="true"]::after, .ins-call-tabs.ins-tabs button[aria-selected="true"]::after {
+    content: ""; position: absolute; forced-color-adjust: none; background: CanvasText; border-radius: var(--r-full);
+  }
+  .ins-call[aria-selected="true"]::before { left: 2px; top: 6px; bottom: 6px; width: 6px; }
+  .ins-chip[aria-checked="true"]::after, .ins-chip[aria-pressed="true"]::after,
+  .rv-tabs button[aria-selected="true"]::after, .ins-call-tabs.ins-tabs button[aria-selected="true"]::after {
+    left: 25%; right: 25%; bottom: 2px; height: 4px;
+  }
+  /* A transparent edge is painted in forced colors: only the current step keeps one. */
+  .ins-row { border-left-color: Canvas; }
+  .ins-row[data-now="true"] { border-left-color: CanvasText; }
+  .ins-row[aria-selected="true"] { outline: 3px solid Highlight; outline-offset: -3px; }
+  .ins-switch-track, .ins-switch-knob, .ins-bar, .ins-bar > span { forced-color-adjust: none; }
+  .ins-switch-track { border-color: CanvasText; background: Canvas; }
+  .ins-switch-knob { background: CanvasText; }
+  .ins-switch-track[data-on="true"] { border-color: CanvasText; background: CanvasText; }
+  .ins-switch-track[data-on="true"] .ins-switch-knob { background: Canvas; }
+  .ins-bar { background: Canvas; box-shadow: inset 0 0 0 1px CanvasText; }
+  .ins-bar > span { background: CanvasText; }
+}
