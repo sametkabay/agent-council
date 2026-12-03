@@ -11,6 +11,7 @@ import { beatWhileRunning, canResume, missingKeys, recoverCheckpoints, runIsLive
 import { DEMO_NAMES, DEMO_REFEREE } from "@/hall/demo";
 import { useStage } from "@/hall/useStage";
 import { HistoryDrawer } from "@/history/HistoryDrawer";
+import { AwayNotice } from "@/hall/AwayNotice";
 import { LazyScreenBoundary } from "@/hall/LazyScreenBoundary";
 import { LazyReplayView, LazyResultScreen } from "@/hall/lazyScreens";
 import { preloadResultScreen } from "@/hall/preloadResult";
@@ -54,6 +55,7 @@ import {
 import { createBrowserVault } from "@/vault/keyVault";
 import { PwaNotices } from "@/pwa/PwaNotices";
 import { Banner } from "@/ui/Banner";
+import { Button } from "@/ui/Button";
 import { ToastProvider } from "@/ui/Toast";
 import { TopBar } from "@/ui/TopBar";
 import { useHashRoute } from "@/ui/useHashRoute";
@@ -102,8 +104,8 @@ export default function App() {
   /** Sessions in the list that the user stopped. The record is not told apart in storage; its events say it. */
   const [stoppedSids, setStoppedSids] = useState<ReadonlySet<string>>(new Set());
   const [engineDone, setEngineDone] = useState(false);
-  /** The tab left view while a session ran ("hidden"), or came back ("back"); `null` otherwise. */
-  const [away, setAway] = useState<{ state: "hidden" | "back"; minutes: number } | null>(null);
+  /** A silent call was ended after the tab came back, and is being retried. */
+  const [awayNotice, setAwayNotice] = useState(false);
   const stage = useStage(draft.agentCount, draft.rounds);
   const { reset: resetStage, settled, skip: skipStage } = stage;
   const { controller, snapshot } = useReplay(stage, draft.agentCount, draft.rounds);
@@ -121,6 +123,8 @@ export default function App() {
   // The model library lives in IndexedDB; where that is not there it lives in memory, with a notice.
   const [store, setStore] = useState<SessionStore | null>(null);
   const [storageFailed, setStorageFailed] = useState(false);
+  /** An older tab holds up the database upgrade ("blocked"), or a newer tab took this tab's connection ("superseded"). */
+  const [storageHold, setStorageHold] = useState<"blocked" | "superseded" | null>(null);
   const memoryPort = useMemo(() => createMemoryModelsPort(), []);
   const library = useModelLibrary(store ?? (storageFailed ? memoryPort : null), store !== null, vault);
   // The home screen follows one fact: is there a model in the library (ui-ux-v2 §3.1)?
@@ -188,9 +192,13 @@ export default function App() {
 
   useEffect(() => {
     let live = true;
-    openSessionStore()
+    openSessionStore("agent-council", {
+      onBlocked: () => live && setStorageHold("blocked"),
+      onSuperseded: () => live && setStorageHold("superseded"),
+    })
       .then(async (store) => {
         if (!live) return store.close();
+        setStorageHold((hold) => (hold === "blocked" ? null : hold));
         storeRef.current = store;
         // Once per database; a failure leaves it unmarked, so the next load tries again.
         await store.migrateLegacyConfig().catch(() => []);
@@ -335,6 +343,7 @@ export default function App() {
   const stopRun = useCallback(() => {
     runAbort.current?.abort();
   }, []);
+  const dismissAwayNotice = useCallback(() => setAwayNotice(false), []);
 
   const start = async () => {
     let config: CouncilProfileConfig;
@@ -369,11 +378,7 @@ export default function App() {
     const wake = holdWakeLock();
     let writer: ReturnType<typeof createCheckpointWriter> | null = null;
     const stopHide = watch.onHide(() => {
-      setAway({ state: "hidden", minutes: 0 });
       void writer?.flush();
-    });
-    const stopResume = watch.onResume((gone) => {
-      setAway({ state: "back", minutes: Math.max(1, Math.round(gone.awayMs / 60_000)) });
     });
     const stopBeat = beatWhileRunning();
     const stopVisible = () => {
@@ -384,7 +389,7 @@ export default function App() {
       const { config, resume } = job;
       beginRun(namesFromConfig(config), resume);
       setRunQuestion(job.question);
-      setAway(null);
+      setAwayNotice(false);
       writer = storeRef.current
         ? createCheckpointWriter({
             store: storeRef.current,
@@ -409,6 +414,7 @@ export default function App() {
         onProgress,
         signal: abort.signal,
         onResume: watch.onResume,
+        onDeadStream: () => setAwayNotice(true),
       });
       progressBatch.flush();
       // A stopped session does not replay what it never got to: the table settles at once.
@@ -432,11 +438,10 @@ export default function App() {
       writer?.dispose();
       stopBeat();
       stopHide();
-      stopResume();
       watch.dispose();
       document.removeEventListener("visibilitychange", stopVisible);
       void wake.release();
-      setAway(null);
+      setAwayNotice(false);
       if (runAbort.current === abort) runAbort.current = null;
       setLiveRun(false);
     }
@@ -657,6 +662,23 @@ export default function App() {
             </Banner>
           </div>
         ) : null}
+        {storageHold ? (
+          <div className="storage-notice">
+            <Banner
+              tone="warning"
+              role="status"
+              action={
+                storageHold === "superseded" ? (
+                  <Button type="button" size="sm" variant="primary" onClick={() => window.location.reload()}>
+                    {t("storageSupersededReload")}
+                  </Button>
+                ) : undefined
+              }
+            >
+              {t(storageHold === "blocked" ? "storageBlocked" : "storageSuperseded")}
+            </Banner>
+          </div>
+        ) : null}
         <PwaNotices
           t={t}
           liveSession={liveRun}
@@ -710,11 +732,7 @@ export default function App() {
               }}
             />
           ) : null}
-          {screen === "running" && away ? (
-            <Banner tone="warning" role="status">
-              {away.state === "hidden" ? t("awayHidden") : t("awayBack", { minutes: away.minutes })}
-            </Banner>
-          ) : null}
+          {screen === "running" && awayNotice ? <AwayNotice t={t} onDismiss={dismissAwayNotice} /> : null}
           {screen === "running" || screen === "replay" ? (
             <LazyScreenBoundary t={t}>
               <Suspense fallback={loading}>
