@@ -55,6 +55,7 @@ import {
 import { createBrowserVault } from "@/vault/keyVault";
 import { PwaNotices } from "@/pwa/PwaNotices";
 import { Banner } from "@/ui/Banner";
+import { Button } from "@/ui/Button";
 import { ToastProvider } from "@/ui/Toast";
 import { TopBar } from "@/ui/TopBar";
 import { useHashRoute } from "@/ui/useHashRoute";
@@ -122,6 +123,8 @@ export default function App() {
   // The model library lives in IndexedDB; where that is not there it lives in memory, with a notice.
   const [store, setStore] = useState<SessionStore | null>(null);
   const [storageFailed, setStorageFailed] = useState(false);
+  /** An older tab holds up the database upgrade ("blocked"), or a newer tab took this tab's connection ("superseded"). */
+  const [storageHold, setStorageHold] = useState<"blocked" | "superseded" | null>(null);
   const memoryPort = useMemo(() => createMemoryModelsPort(), []);
   const library = useModelLibrary(store ?? (storageFailed ? memoryPort : null), store !== null, vault);
   // The home screen follows one fact: is there a model in the library (ui-ux-v2 §3.1)?
@@ -189,9 +192,13 @@ export default function App() {
 
   useEffect(() => {
     let live = true;
-    openSessionStore()
+    openSessionStore("agent-council", {
+      onBlocked: () => live && setStorageHold("blocked"),
+      onSuperseded: () => live && setStorageHold("superseded"),
+    })
       .then(async (store) => {
         if (!live) return store.close();
+        setStorageHold((hold) => (hold === "blocked" ? null : hold));
         storeRef.current = store;
         // Once per database; a failure leaves it unmarked, so the next load tries again.
         await store.migrateLegacyConfig().catch(() => []);
@@ -652,6 +659,23 @@ export default function App() {
           <div className="storage-notice">
             <Banner tone="warning" role="status">
               {t("storageUnavailable")}
+            </Banner>
+          </div>
+        ) : null}
+        {storageHold ? (
+          <div className="storage-notice">
+            <Banner
+              tone="warning"
+              role="status"
+              action={
+                storageHold === "superseded" ? (
+                  <Button type="button" size="sm" variant="primary" onClick={() => window.location.reload()}>
+                    {t("storageSupersededReload")}
+                  </Button>
+                ) : undefined
+              }
+            >
+              {t(storageHold === "blocked" ? "storageBlocked" : "storageSuperseded")}
             </Banner>
           </div>
         ) : null}

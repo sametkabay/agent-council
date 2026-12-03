@@ -286,3 +286,39 @@ describe("model library store (db v2)", () => {
   });
 });
 
+describe("a database upgrade that involves another tab", () => {
+  async function openOldVersion(name: string) {
+    return openDB(name, 2, {
+      upgrade(db) {
+        const sessions = db.createObjectStore("sessions", { keyPath: "sid" });
+        sessions.createIndex("createdAt", "createdAt");
+        db.createObjectStore("settings");
+        const models = db.createObjectStore("models", { keyPath: "id" });
+        models.createIndex("createdAt", "createdAt");
+      },
+    });
+  }
+
+  it("reports a blocked upgrade and finishes once the older tab lets go", async () => {
+    const name = `db-blocked-${(counter += 1)}`;
+    const older = await openOldVersion(name);
+    let blocked = 0;
+    const opening = openSessionStore(name, { onBlocked: () => (blocked += 1) });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(blocked).toBe(1);
+    older.close();
+    const store = await opening;
+    expect(await store.listCheckpoints()).toEqual([]);
+    store.close();
+  });
+
+  it("closes this tab's connection when a newer build asks to upgrade", async () => {
+    const name = `db-superseded-${(counter += 1)}`;
+    let superseded = 0;
+    const mine = await openSessionStore(name, { onSuperseded: () => (superseded += 1) });
+    const newer = await openDB(name, DB_VERSION + 1, { upgrade() {} });
+    expect(superseded).toBe(1);
+    await expect(mine.listSessions()).rejects.toBeDefined();
+    newer.close();
+  });
+});
