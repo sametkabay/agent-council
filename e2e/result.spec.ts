@@ -64,8 +64,8 @@ test.describe("AGE-159 · result screen", () => {
     await page.goto("/");
     await expect(form(page)).toBeVisible();
     await question(page).fill("Close the main street on weekends?");
-    await chooseSeat(page, 0, /Claude Haiku|GPT-5/);
-    await chooseSeat(page, 1, /Claude Haiku|GPT-5/);
+    await chooseSeat(page, 0, /Claude Haiku/);
+    await chooseSeat(page, 1, /Claude Sonnet/);
     await chooseSeat(page, 2, /GPT-5/);
     await chooseReferee(page, /No referee/);
     await startButton(page).click();
@@ -91,8 +91,8 @@ test.describe("AGE-159 · result screen", () => {
     await page.goto("/");
     await expect(form(page)).toBeVisible();
     await question(page).fill("Close the main street on weekends?");
-    await chooseSeat(page, 0, /Claude Haiku|GPT-5/);
-    await chooseSeat(page, 1, /Claude Haiku|GPT-5/);
+    await chooseSeat(page, 0, /Claude Haiku/);
+    await chooseSeat(page, 1, /Claude Sonnet/);
     await chooseSeat(page, 2, /GPT-5/);
     await chooseReferee(page, /No referee/);
     await startButton(page).click();
@@ -151,12 +151,13 @@ test.describe("result screen: wide answers never widen the page", () => {
       "const x = " + "'a-very-long-string-literal-' + ".repeat(14) + "'end';",
       "```",
     ].join("\n");
-    // Later routes win: answer prompts get the wide text, every other phase falls through to mockCouncil.
-    await page.route("https://api.openai.com/**", async (route) => {
-      const body = route.request().postData() ?? "";
-      if (/Score every other answer|Critiques:/.test(body)) return route.fallback();
-      return route.fulfill({ json: { choices: [{ message: { role: "assistant", content: wide } }] } });
-    });
+    // Kit mock: first-round answers use the wide body; critique/revise keep the default canned path.
+    await page.addInitScript((body) => {
+      (window as unknown as { __zibbyCannedAnswer?: (req: { action?: string }) => string | undefined }).__zibbyCannedAnswer = (req) => {
+        if (req.action === "council_answer" || req.action === undefined) return body;
+        return undefined;
+      };
+    }, wide);
     for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
       await page.setViewportSize(size);
       await runCouncil(page, "Wide answers?");

@@ -11,14 +11,42 @@ function userText(request: ZibbyRequest): string {
 }
 
 type BreakState = { broken: boolean; answers: number };
+type DelayMap = Record<string, number>;
+
+type MockHooks = {
+  __zibbyCouncilBreak?: BreakState;
+  /** Per catalog model id → ms to wait before the canned stream (seat-timing / long-thinking). */
+  __zibbySeatDelays?: DelayMap;
+  /** Optional override for the canned answer body; return undefined to use the default. */
+  __zibbyCannedAnswer?: (request: ZibbyRequest) => string | undefined;
+};
+
+function hooks(): MockHooks {
+  return window as unknown as MockHooks;
+}
 
 function breakState(): BreakState | undefined {
-  const win = window as unknown as { __zibbyCouncilBreak?: BreakState };
-  return win.__zibbyCouncilBreak;
+  return hooks().__zibbyCouncilBreak;
+}
+
+function modelId(request: ZibbyRequest): string {
+  if (typeof request.model === "string" && request.model !== "") return request.model;
+  const payload = request.payload;
+  if (payload && typeof payload === "object" && typeof (payload as { model?: unknown }).model === "string") {
+    return (payload as { model: string }).model;
+  }
+  return "";
+}
+
+async function applySeatDelay(request: ZibbyRequest): Promise<void> {
+  const ms = hooks().__zibbySeatDelays?.[modelId(request)] ?? 0;
+  if (ms > 0) await new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 const base = createMockStream({
   cannedAnswer: (req) => {
+    const override = hooks().__zibbyCannedAnswer?.(req);
+    if (override !== undefined) return override;
     const action = req.action ?? "";
     const user = userText(req);
     if (action === "council_critique" || user.includes("Score every other answer")) {
@@ -48,11 +76,13 @@ const base = createMockStream({
  * Canned `/api/ai` answers for local preview and e2e. Optional
  * `window.__zibbyCouncilBreak = { broken, answers }` fails the third first-round
  * answer with HTTP 400 so resume/failure specs stay offline.
+ * `window.__zibbySeatDelays` and `window.__zibbyCannedAnswer` tune timing and bodies.
  */
 export const mockStreamZibbyAi = async (
   request: ZibbyRequest,
   options?: Parameters<typeof base>[1],
 ): Promise<Awaited<ReturnType<typeof base>>> => {
+  await applySeatDelay(request);
   const user = userText(request);
   const state = breakState();
   if (state && (request.action === "council_answer" || user.includes("Write your own answer"))) {

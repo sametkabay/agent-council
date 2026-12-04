@@ -29,19 +29,19 @@ test.describe("Models on Zibby", () => {
     await dialog.getByLabel("Display name").fill("My Sonnet");
     await dialog.locator("select").selectOption("claude-sonnet-5");
     await dialog.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(dialog.getByText("My Sonnet")).toBeVisible();
+    await expect(rows(page).filter({ hasText: "My Sonnet" })).toHaveCount(1);
     await expect(rows(page)).toHaveCount(before + 1);
 
     await page.reload();
     await settingsOpen(page);
-    await expect(dialog.getByText("My Sonnet")).toBeVisible();
+    await expect(rows(page).filter({ hasText: "My Sonnet" })).toHaveCount(1);
 
     const row = rows(page).filter({ hasText: "My Sonnet" }).first();
     await row.getByRole("button", { name: /More actions/ }).click();
-    await page.getByRole("menuitem", { name: /Delete/ }).click();
+    await page.getByRole("button", { name: /Delete/ }).click();
     await expect(rows(page)).toHaveCount(before);
     await page.getByRole("button", { name: "Undo" }).click();
-    await expect(dialog.getByText("My Sonnet")).toBeVisible();
+    await expect(rows(page).filter({ hasText: "My Sonnet" })).toHaveCount(1);
   });
 
   test("closing a form with unsaved changes asks first", async ({ page }) => {

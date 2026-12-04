@@ -8,6 +8,9 @@ export const question = (page: Page) => page.locator("#setup-question");
 export const startButton = (page: Page) => page.getByRole("button", { name: /Start the council/ });
 export const seat = (page: Page, n: number) => page.locator(`#seat-chip-${n}`);
 
+/** Distinct catalog labels for three seats — never `|` across two visible options (strict mode). */
+export const SEAT_MODELS = [/Claude Haiku/, /Claude Sonnet/, /GPT-5/] as const;
+
 /** A floating list closes when the page scrolls behind it, so the trigger is brought into view before it is pressed. */
 export async function open(trigger: Locator) {
   await trigger.evaluate(
@@ -26,14 +29,37 @@ export async function open(trigger: Locator) {
 /**
  * Picks an option of the list that is open. The click is dispatched on the option: Playwright's own
  * scroll-into-view moves the page behind a fixed panel in WebKit, which closes the panel.
+ * Long library labels are shortened in the option text; the full string stays in `title`.
  */
 export async function pickOption(page: Page, name: string | RegExp) {
-  await page.getByRole("option", { name }).dispatchEvent("click");
+  const byRole = page.getByRole("option", { name });
+  const count = await byRole.count();
+  if (count === 1) {
+    await byRole.dispatchEvent("click");
+    return;
+  }
+  if (count > 1) {
+    throw new Error(`pickOption: ${count} options match ${String(name)}`);
+  }
+  const titles = page.locator("li[role='option'] .seat-option__name[title]");
+  const n = await titles.count();
+  for (let i = 0; i < n; i++) {
+    const title = (await titles.nth(i).getAttribute("title")) ?? "";
+    const hit = typeof name === "string" ? title === name : name.test(title);
+    if (!hit) continue;
+    await titles.nth(i).locator("xpath=ancestor::li[@role='option']").dispatchEvent("click");
+    return;
+  }
+  await byRole.dispatchEvent("click");
 }
 
 export async function chooseSeat(page: Page, n: number, label: string | RegExp) {
   await open(seat(page, n));
   await pickOption(page, label);
+}
+
+export async function chooseThreeSeats(page: Page) {
+  for (const [n, label] of SEAT_MODELS.entries()) await chooseSeat(page, n, label);
 }
 
 export async function chooseReferee(page: Page, name: string | RegExp) {
@@ -58,7 +84,7 @@ export async function runCouncil(page: Page, ask: string): Promise<void> {
   await page.goto("/");
   await expect(form(page)).toBeVisible();
   await question(page).fill(ask);
-  for (const n of [0, 1, 2]) await chooseSeat(page, n, /Claude Haiku|GPT-5/);
+  await chooseThreeSeats(page);
   await chooseReferee(page, /No referee/);
   await startButton(page).click();
   await expect(page.getByRole("list", { name: "Progress of the council" })).toBeVisible();

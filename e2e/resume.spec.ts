@@ -2,7 +2,7 @@
 // `window.__zibbyCouncilBreak` in the kit mock (see src/zibbyMock.ts).
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
-import { chooseReferee, chooseSeat, form, question, startButton, twoModels } from "./session.ts";
+import { chooseReferee, chooseThreeSeats, form, question, startButton, twoModels } from "./session.ts";
 
 type BreakHandle = {
   setBroken: (value: boolean) => Promise<void>;
@@ -33,7 +33,7 @@ async function startFailedSession(page: Page) {
   await page.goto("/");
   await expect(form(page)).toBeVisible();
   await question(page).fill("Close the main street on weekends?");
-  for (const n of [0, 1, 2]) await chooseSeat(page, n, /Claude Haiku|GPT-5/);
+  await chooseThreeSeats(page);
   await chooseReferee(page, /No referee/);
   await startButton(page).click();
   await page.getByRole("button", { name: "Skip animation" }).click({ timeout: 5_000 }).catch(() => undefined);

@@ -1,51 +1,34 @@
 // AGE-71: call times and the state of each seat while a session runs. A slow seat must not hold the fast ones in "writing", and the inspector shows how long each call really took.
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
-import { addModel, mockProvider } from "./helpers.ts";
 import { chooseReferee, chooseSeat, form, pressReplay, showInspectorTab, question, startButton } from "./session.ts";
 
 const FAST_MS = 300;
 const SLOW_MS = 2500;
 
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-/** Same replies as `mockCouncil`, but `gpt-slow` takes SLOW_MS for every call and `gpt-fast` FAST_MS. */
+/** Fast seats on GPT-5; slow seat on Claude Haiku — delays via `window.__zibbySeatDelays`. */
 async function mockUnevenCouncil(page: Page): Promise<void> {
-  let answers = 0;
-  const reply = (text: string) => ({ json: { choices: [{ message: { role: "assistant", content: text } }] } });
-  await mockProvider(page, "https://api.openai.com/**", async ({ body }) => {
-    const parsed = JSON.parse(body ?? "{}") as { model?: string; messages?: Array<{ role: string; content: string }> };
-    await wait(parsed.model === "gpt-slow" ? SLOW_MS : FAST_MS);
-    const user = parsed.messages?.find((message) => message.role === "user")?.content ?? "";
-    if (user.includes("Score every other answer")) {
-      const labels = [...user.matchAll(/^Label (\w+):/gm)].map((match) => match[1]);
-      return reply("```json\n" + JSON.stringify(labels.map((label) => ({ targetLabel: label, score: 8, issue: "fine" }))) + "\n```");
-    }
-    if (user.includes("Critiques:")) {
-      const labels = [...user.matchAll(/^- (\w+) score \d+:/gm)].map((match) => match[1]);
-      const decisions = labels.map((label) => ({ targetLabel: label, verdict: "accept", reason: "ok" }));
-      const previous = user.split("Your previous answer:\n")[1]?.split("\nCritiques:")[0] ?? "";
-      return reply(`DECISIONS\n${JSON.stringify(decisions)}\nANSWER\n${previous}`);
-    }
-    answers += 1;
-    return reply(`Answer ${answers}: close the street on weekends, and review it after a season.`);
-  });
+  await page.addInitScript(
+    ({ fast, slow }) => {
+      (window as unknown as { __zibbySeatDelays?: Record<string, number> }).__zibbySeatDelays = {
+        "gpt-5": fast,
+        "claude-haiku-4-5-20251001": slow,
+      };
+    },
+    { fast: FAST_MS, slow: SLOW_MS },
+  );
 }
 
 test.describe("AGE-71 · per-seat timing and status", () => {
   test("a fast seat is done before the slow one, and the inspector times are real", async ({ page }) => {
     test.setTimeout(120_000);
     await mockUnevenCouncil(page);
-    await addModel(page, "OpenAI", "gpt-fast");
-    await addModel(page, "OpenAI", "gpt-slow");
-    await page.evaluate(() => sessionStorage.clear());
-
     await page.goto("/");
     await expect(form(page)).toBeVisible();
     await question(page).fill("Should the main street close at weekends?");
-    await chooseSeat(page, 0, /gpt-fast/);
-    await chooseSeat(page, 1, /gpt-fast/);
-    await chooseSeat(page, 2, /gpt-slow/);
+    await chooseSeat(page, 0, /GPT-5/);
+    await chooseSeat(page, 1, /GPT-5/);
+    await chooseSeat(page, 2, /Claude Haiku/);
     await chooseReferee(page, /No referee/);
     await startButton(page).click();
 
@@ -54,7 +37,7 @@ test.describe("AGE-71 · per-seat timing and status", () => {
     await expect(stageSeat(0)).toHaveAttribute("data-status", "done", { timeout: 20_000 });
     await expect(stageSeat(1)).toHaveAttribute("data-status", "done");
     await expect(stageSeat(2)).toHaveAttribute("data-status", "writing");
-    await expect(stageSeat(0).locator(".live-text")).toContainText("Answer");
+    await expect(stageSeat(0).locator(".live-text")).toContainText("Mock reply");
     await expect(stageSeat(2).locator(".live-text")).toHaveCount(0);
     // And it gets there too.
     await expect(stageSeat(2)).toHaveAttribute("data-status", "done", { timeout: 20_000 });
@@ -72,8 +55,9 @@ test.describe("AGE-71 · per-seat timing and status", () => {
     expect(texts.length).toBeGreaterThanOrEqual(12);
     // No call shows 0 ms; the slow seat's calls show seconds, the fast ones hundreds of milliseconds.
     for (const text of texts) expect(text).not.toMatch(/\b0 ms\b/);
-    // Four calls of the slow seat (answer, critique, revision, critique) take about 2.5 s each.
-    expect(texts.filter((text) => /\b\d[.,]\d+ s\b/.test(text)).length).toBeGreaterThanOrEqual(4);
+    // Four calls of the slow seat (answer, critique, revision, critique) take about 2.5 s each
+    // (inspector may show "2.5 s" or "3 s").
+    expect(texts.filter((text) => /\b\d+[.,]?\d*\s*s\b/.test(text)).length).toBeGreaterThanOrEqual(4);
     expect(texts.some((text) => /\b\d{3} ms\b/.test(text))).toBe(true);
   });
 });

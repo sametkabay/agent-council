@@ -1,7 +1,7 @@
 // AGE-70: on a desktop screen the page does not scroll; only the log panel does. The header spans the full width.
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
-import { chooseReferee, chooseSeat, form, mockCouncil, pressReplay, question, startButton, twoModels } from "./session.ts";
+import { chooseReferee, chooseThreeSeats, form, mockCouncil, pressReplay, question, startButton, twoModels } from "./session.ts";
 
 test.use({ viewport: { width: 1440, height: 900 }, locale: "en-US" });
 
@@ -77,7 +77,7 @@ test.describe("AGE-70 · desktop layout at 1440×900", () => {
     await expect(form(page)).toBeVisible();
     await expectHeaderFlush(page);
     await question(page).fill("Should the main street close at weekends?");
-    for (const n of [0, 1, 2]) await chooseSeat(page, n, /Claude Haiku|GPT-5/);
+    await chooseThreeSeats(page);
     await chooseReferee(page, /No referee/);
     await startButton(page).click();
     await expect(page.getByRole("list", { name: "Progress of the council" })).toBeVisible();
