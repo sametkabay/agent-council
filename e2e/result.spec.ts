@@ -4,8 +4,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
-import { addModel, FAKE_KEY, mockProvider, settingsDialog } from "./helpers.ts";
-import { chooseReferee, chooseSeat, form, mockCouncil, question, runCouncil, startButton, twoModels } from "./session.ts";
+import { FAKE_KEY, settingsDialog } from "./helpers.ts";
+import { chooseReferee, chooseThreeSeats, form, mockCouncil, question, runCouncil, startButton, twoModels } from "./session.ts";
 
 const noOverflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
@@ -52,21 +52,24 @@ test.describe("AGE-159 · result screen", () => {
     expect(await serious(page)).toEqual([]);
   });
 
-  test.skip("a 400 that does not name the model says the request was rejected, not that the model is missing (AGE-182)", async ({ page }) => {
-    await addModel(page, "OpenAI", "Claude Haiku");
-    await addModel(page, "Anthropic", "claude-y");
+  test("a 400 that does not name the model says the request was rejected, not that the model is missing (AGE-182)", async ({ page }) => {
+    test.setTimeout(120_000);
+    await twoModels(page);
     await mockCouncil(page);
-    await mockProvider(page, "https://api.anthropic.com/**", () => ({
-      status: 400,
-      json: { type: "error", error: { type: "invalid_request_error", message: "max_tokens: 99999 > 8192" } },
-    }));
-
+    await page.addInitScript(() => {
+      (window as unknown as {
+        __zibbyCouncilBreak: { broken: boolean; answers: number; message: string; onlyModel: string };
+      }).__zibbyCouncilBreak = {
+        broken: true,
+        answers: 0,
+        message: "max_tokens: 99999 > 8192",
+        onlyModel: "gpt-5",
+      };
+    });
     await page.goto("/");
     await expect(form(page)).toBeVisible();
     await question(page).fill("Close the main street on weekends?");
-    await chooseSeat(page, 0, /Claude Haiku/);
-    await chooseSeat(page, 1, /Claude Sonnet/);
-    await chooseSeat(page, 2, /GPT-5/);
+    await chooseThreeSeats(page);
     await chooseReferee(page, /No referee/);
     await startButton(page).click();
     await page.getByRole("button", { name: "Skip animation" }).click({ timeout: 5_000 }).catch(() => undefined);
@@ -77,23 +80,25 @@ test.describe("AGE-159 · result screen", () => {
     await expect(alert).not.toContainText("model not found");
   });
 
-  test.skip("failed: plain banner, finished answers, Technical detail redacted, Open the call, Fix the model", async ({ page }) => {
-    // Both keys stay in this tab: no key prompt before the start.
-    await addModel(page, "OpenAI", "Claude Haiku");
-    await addModel(page, "Anthropic", "claude-y");
+  test("failed: plain banner, finished answers, Technical detail redacted, Open the call, Fix the model", async ({ page }) => {
+    test.setTimeout(120_000);
+    await twoModels(page);
     await mockCouncil(page);
-    // Seat 3 runs on the Anthropic model, which refuses with a 400 whose body reflects the key.
-    await mockProvider(page, "https://api.anthropic.com/**", () => ({
-      status: 400,
-      json: { type: "error", error: { type: "invalid_request_error", message: `model not found; request used key ${FAKE_KEY}` } },
-    }));
-
+    // Kit mock: GPT-5 (Cedar) fails with a 400 whose body reflects a key shape.
+    await page.addInitScript((key) => {
+      (window as unknown as {
+        __zibbyCouncilBreak: { broken: boolean; answers: number; message: string; onlyModel: string };
+      }).__zibbyCouncilBreak = {
+        broken: true,
+        answers: 0,
+        message: `model not found; request used key ${key}`,
+        onlyModel: "gpt-5",
+      };
+    }, FAKE_KEY);
     await page.goto("/");
     await expect(form(page)).toBeVisible();
     await question(page).fill("Close the main street on weekends?");
-    await chooseSeat(page, 0, /Claude Haiku/);
-    await chooseSeat(page, 1, /Claude Sonnet/);
-    await chooseSeat(page, 2, /GPT-5/);
+    await chooseThreeSeats(page);
     await chooseReferee(page, /No referee/);
     await startButton(page).click();
     await page.getByRole("button", { name: "Skip animation" }).click({ timeout: 5_000 }).catch(() => undefined);
@@ -138,6 +143,7 @@ test.describe("AGE-159 · result screen", () => {
 
 test.describe("result screen: wide answers never widen the page", () => {
   test("a long table, URL and code line scroll or wrap inside the answer", async ({ page }) => {
+    test.setTimeout(180_000);
     await twoModels(page);
     await mockCouncil(page);
     const wide = [

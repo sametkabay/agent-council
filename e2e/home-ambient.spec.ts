@@ -18,6 +18,7 @@ const stage = (page: Page) => page.getByTestId("ambient-stage");
 const phase = (page: Page) => stage(page).getAttribute("data-phase");
 const question = (page: Page) => page.getByTestId("ambient-question").textContent();
 
+// Kept skipped: App.sanitizeZibbyModels([]) re-seeds the catalog on every open, so an empty-library ambient home is unreachable in e2e.
 test.describe.skip("E1 · first open, empty store (Zibby seeds the catalog)", () => {
   test("the demo plays by itself for three loops, with no score, rank, log or counter", async ({ page }) => {
     await openWithClock(page);

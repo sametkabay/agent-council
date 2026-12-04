@@ -32,13 +32,20 @@ export function ZibbyModelForm({ t, locale, entry, seed, onSave, onCancel, onDir
   const [modelId, setModelId] = useState(initial.id);
   const [saving, setSaving] = useState(false);
   const catalog = resolveZibbyTextModel(modelId);
-  const dirty =
-    label.trim() !== (entry?.label ?? initial.label) || modelId !== (entry?.model ?? initial.id);
+  // Prefill from duplicate seed counts as clean until the visitor edits further.
+  const baselineLabel = entry?.label ?? seed?.label ?? initial.label;
+  const baselineModel = entry?.model ?? seed?.model ?? initial.id;
+  const dirty = label.trim() !== baselineLabel || modelId !== baselineModel;
 
   useEffect(() => {
     onDirty(dirty);
     return () => onDirty(false);
   }, [dirty, onDirty]);
+
+  // Match ModelForm: land focus in the form so Edit / Duplicate return from the row's ⋯.
+  useEffect(() => {
+    document.getElementById(`${formId}-model`)?.focus({ preventScroll: true });
+  }, [formId]);
 
   const save = async () => {
     const name = label.trim() || catalog.label;

@@ -58,7 +58,7 @@ test("the seat menu opens by keyboard and takes the focus", async ({ page, isMob
 });
 
 test("the welcome card's help opens by keyboard and takes the focus", async ({ page, isMobile }) => {
-  test.skip(true, "Zibby seeds the catalog; ambient welcome is not reachable");
+  test.skip(true, "Zibby seeds the catalog on open; ambient welcome (empty library) is unreachable");
   test.skip(isMobile, "a keyboard flow");
   await page.goto("/");
   const how = page.getByRole("button", { name: "How does it work?" });
