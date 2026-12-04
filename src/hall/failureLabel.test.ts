@@ -19,6 +19,12 @@ describe("failure words on a seat (ui-ux-v4 §4.1)", () => {
     expect(failureLabel(rejected, en)).toBe("Error · request rejected");
     expect(failureLabel(rejected, tr)).toBe("Hata · istek reddedildi");
     expect(failureLabel({ kind: "network", status: null }, en)).toBe("Error · connection lost");
+    expect(failureLabel({ kind: "insufficient_credits", status: 402 }, en)).toBe(
+      "Error · not enough credits — open Credits (/credits)",
+    );
+    expect(failureLabel({ kind: "insufficient_credits", status: 402 }, tr)).toBe(
+      "Hata · yetersiz kredi — Krediler (/credits) sayfasını aç",
+    );
   });
 
   it("invents no cause: an unknown error is plain 'Error'", () => {

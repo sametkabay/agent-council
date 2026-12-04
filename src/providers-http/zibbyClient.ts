@@ -126,9 +126,14 @@ function numberDetail(details: Record<string, unknown> | undefined, key: string)
 }
 
 function assertComplete(result: ZibbyResult & { chargeKnown?: boolean }): void {
-  // Kit resolves truncated / provider-error SSE streams without a terminal charge frame.
-  // Match main: never treat that as a shorter answer.
-  if (!result.terminal || result.chargeKnown === false) {
+  // Kit may resolve truncated / provider-error SSE streams with a terminal frame still missing a
+  // stop reason or any text. Match main: never treat that as a shorter answer — retryable.
+  if (
+    !result.terminal ||
+    result.chargeKnown === false ||
+    result.stopReason === null ||
+    !(result.text || "").trim()
+  ) {
     throw new ProviderError("The stream ended before the reply was complete", null);
   }
 }

@@ -85,6 +85,14 @@ describe("Models tab on the Zibby line", () => {
     expect(sessionStorage.length).toBe(0);
   });
 
+  it("an address that names no model shows the list", async () => {
+    history.replaceState(null, "", "/#settings/models/m-nothing");
+    await openApp();
+    await waitFor(() => expect(location.hash).toBe("#settings/models"));
+    expect(inSettings().getByRole("list", { name: "Saved models" })).toBeTruthy();
+    expect(rows().length).toBeGreaterThanOrEqual(ZIBBY_TEXT_MODELS.length);
+  });
+
   it("About explains Zibby credits", async () => {
     await openApp();
     click(inSettings().getByRole("tab", { name: "About" }));
@@ -275,6 +283,15 @@ describe("Data tab", () => {
       models,
       ...extra,
     });
+
+  it("Data help describes catalog export and reset without visitor keys", async () => {
+    await openApp();
+    click(inSettings().getByRole("tab", { name: "Data" }));
+    expect(inSettings().getByText(/catalog picks|Zibby holds those/i)).toBeTruthy();
+    expect(inSettings().getByText(/Zibby credits and account keys are untouched/i)).toBeTruthy();
+    expect(inSettings().queryByText(/you enter them again after importing/i)).toBeNull();
+    expect(inSettings().queryByText(/preferences and keys/i)).toBeNull();
+  });
 
   it("exports the models without any key, and imports with a summary that counts duplicates", async () => {
     await openApp();

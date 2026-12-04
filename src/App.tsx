@@ -56,6 +56,7 @@ import { Banner } from "@/ui/Banner";
 import { Button } from "@/ui/Button";
 import { ToastProvider } from "@/ui/Toast";
 import { TopBar } from "@/ui/TopBar";
+import { useConfirm } from "@/ui/useConfirm";
 import { useHashRoute } from "@/ui/useHashRoute";
 import { usePrefs } from "@/ui/usePrefs";
 import { useSettingsShortcut } from "@/ui/useSettingsShortcut";
@@ -142,6 +143,10 @@ export default function App() {
   }
   const focusAfterSettings = useRef(false);
   const t = (key: MessageKey, vars?: Record<string, string | number>) => translate(locale, key, vars);
+  const { ask: askConfirm, element: confirmElement } = useConfirm({
+    cancel: t("confirmCancel"),
+    close: t("confirmClose"),
+  });
 
   /**
    * Moves to the question field and shows where it is for 400 ms (§3.3). False when it is not on screen.
@@ -204,10 +209,11 @@ export default function App() {
           catalog.some((row, i) => row.id !== listed[i]?.id || row.model !== listed[i]?.model || row.provider !== listed[i]?.provider)
         ) {
           try {
-            await store.clearModels();
+            // putModels overwrites by id in one transaction; no clearModels first (a failed put
+            // would otherwise leave an empty library).
             await store.putModels(catalog);
           } catch {
-            // Keep the previous list rather than leaving an empty library after a failed rewrite.
+            // Keep the previous list rather than wiping rows after a failed rewrite.
             if (live) setError(t("storageError"));
           }
         }
@@ -424,7 +430,16 @@ export default function App() {
             spentCr !== null && capCr !== null
               ? t("zibbyCapDetail", { spent: spentCr, cap: capCr })
               : "";
-          return window.confirm(`${t("zibbyCapTitle")}${detail ? `\n${detail}` : ""}\n\n${t("zibbyCapBody")}`);
+          return askConfirm({
+            title: t("zibbyCapTitle"),
+            body: (
+              <>
+                {detail ? <p>{detail}</p> : null}
+                <p>{t("zibbyCapBody")}</p>
+              </>
+            ),
+            confirmLabel: t("zibbyCapConfirm"),
+          });
         },
       });
       progressBatch.flush();
@@ -860,6 +875,7 @@ export default function App() {
             if (library.models.length > 0) setWatching(true);
           }}
         />
+        {confirmElement}
       </div>
     </ToastProvider>
   );

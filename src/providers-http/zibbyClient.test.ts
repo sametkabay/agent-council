@@ -2,6 +2,9 @@ import { ZibbyAiError } from "@zibby-run/app-kit";
 import { createMockStream } from "@zibby-run/app-kit/mock";
 import { describe, expect, it, vi } from "vitest";
 import type { CouncilProfile } from "@/core/config";
+import { runCouncil } from "@/core/engine.ts";
+import { createMockModel } from "@/core/mockModel.ts";
+import type { ModelClient } from "@/core/types.ts";
 import { createZibbyModel } from "./zibbyClient.ts";
 
 const profile: CouncilProfile = {
@@ -67,6 +70,69 @@ describe("createZibbyModel", () => {
     });
   });
 
+  it("rejects a mid-stream error that still ends with a zibby terminal (stopReason null)", async () => {
+    const client = createZibbyModel({
+      profiles: [profile],
+      seats: ["seat-0"],
+      stream: async (_req, opts) => {
+        opts?.onDelta?.("Half");
+        return {
+          text: "Half",
+          model: "claude-haiku-4-5-20251001",
+          stopReason: null,
+          images: [],
+          terminal: { charged_cr: 0, balance_cr: 10 },
+          chargeKnown: true,
+          requestId: "r-half-err",
+        };
+      },
+    });
+    await expect(client.complete(answer)).rejects.toMatchObject({
+      message: "The stream ended before the reply was complete",
+      retryable: true,
+    });
+  });
+
+  it("rejects a terminal-only result with empty text", async () => {
+    const client = createZibbyModel({
+      profiles: [profile],
+      seats: ["seat-0"],
+      stream: async () => ({
+        text: "",
+        model: "claude-haiku-4-5-20251001",
+        stopReason: "end_turn",
+        images: [],
+        terminal: { charged_cr: 1, balance_cr: 9 },
+        chargeKnown: true,
+        requestId: "r-empty",
+      }),
+    });
+    await expect(client.complete(answer)).rejects.toMatchObject({
+      message: "The stream ended before the reply was complete",
+      retryable: true,
+    });
+  });
+
+  it("rejects a terminal result with text but no stop reason", async () => {
+    const client = createZibbyModel({
+      profiles: [profile],
+      seats: ["seat-0"],
+      stream: async () => ({
+        text: "Half",
+        model: "claude-haiku-4-5-20251001",
+        stopReason: null,
+        images: [],
+        terminal: { charged_cr: 1, balance_cr: 9 },
+        chargeKnown: true,
+        requestId: "r-nostop",
+      }),
+    });
+    await expect(client.complete(answer)).rejects.toMatchObject({
+      message: "The stream ended before the reply was complete",
+      retryable: true,
+    });
+  });
+
   it("rejects a provider error stream that resolves empty without a terminal", async () => {
     const client = createZibbyModel({
       profiles: [profile],
@@ -85,6 +151,53 @@ describe("createZibbyModel", () => {
       message: "The stream ended before the reply was complete",
       retryable: true,
     });
+  });
+
+  it("engine retries when assertComplete rejects an incomplete kit result", async () => {
+    let attempts = 0;
+    const profiles: CouncilProfile[] = [0, 1, 2].map((i) => ({
+      ...profile,
+      id: `seat-${i}`,
+      label: String.fromCharCode(65 + i),
+    }));
+    const incomplete = createZibbyModel({
+      profiles,
+      seats: profiles.map((p) => p.id),
+      stream: async () => ({
+        text: "Half",
+        model: "claude-haiku-4-5-20251001",
+        stopReason: null,
+        images: [],
+        terminal: { charged_cr: 0, balance_cr: 10 },
+        chargeKnown: true,
+        requestId: "retry-half",
+      }),
+    });
+    const mock = createMockModel(1);
+    const client: ModelClient = {
+      async complete(request, hooks) {
+        attempts += 1;
+        // First attempt goes through the Zibby adapter (retryable incomplete stream); later
+        // attempts use the deterministic mock so critique/revise parse cleanly.
+        if (attempts === 1) return incomplete.complete(request, hooks);
+        return mock.complete(request, hooks);
+      },
+    };
+    const result = await runCouncil(
+      { question: "Why is the sky blue?", agentCount: 3, rounds: 2, seed: 1, hakemProfileId: null },
+      client,
+      {
+        sid: "01JD0000000000000000000ZIB",
+        maxRetries: 1,
+        retryDelayMs: 0,
+        sleep: async () => undefined,
+        now: () => 1_700_000_000_000,
+        monotonic: () => 1,
+      },
+    );
+    expect(result.events.filter((event) => event.type === "call.retry")).toHaveLength(1);
+    expect(attempts).toBeGreaterThan(1);
+    expect(result.winnerSeat).toBeGreaterThanOrEqual(0);
   });
 
   it("maps credit errors into a non-retryable failure that names HTTP status and /credits", async () => {

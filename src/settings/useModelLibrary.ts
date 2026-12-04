@@ -126,7 +126,7 @@ export function useModelLibrary(port: ModelsPort | null, persistent: boolean, va
       async importText(text) {
         const summary = await importModelsText(need(), text, models);
         const remapped = sanitizeZibbyModels(await need().listModels());
-        await need().clearModels();
+        // putModels overwrites by id; skipping clearModels keeps the prior list if the put fails.
         await need().putModels(remapped);
         await refresh();
         return summary;

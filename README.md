@@ -69,8 +69,8 @@ Open the URL the command prints (`npm run preview` normally uses <http://localho
 | --- | --- |
 | ![Sample record replay opened from History, with the inspector beside the hall](docs/screenshot-history-replay.png) | ![Call inspector showing one critique call, its votes and the judge × answer matrix](docs/screenshot-inspector.png) |
 | History → **Sample record**: a recorded three-seat session replays step by step, with no provider calls. | Inspector: one critique call with its votes, and the judge × answer matrix with median, Borda count and rank. |
-| ![Result screen with the podium, the winning answer and why it won](docs/screenshot-result.png) | ![Settings, adding an OpenAI model with an empty API key field](docs/screenshot-settings.png) |
-| Result: the podium, the winning answer with why it won, and the other answers. | Settings → Models: adding a model. The API key field is empty until you paste your own. |
+| ![Result screen with the podium, the winning answer and why it won](docs/screenshot-result.png) | ![Settings, picking a Zibby catalog model](docs/screenshot-settings.png) |
+| Result: the podium, the winning answer with why it won, and the other answers. | Settings → Models: pick a model from the Zibby catalog. No visitor API key field. |
 | ![The home screen on a 390 px wide phone](docs/screenshot-mobile.png) | ![Short animation of the home screen demo: seats write, read each other and revise](docs/readme/demo.webp) |
 | A phone, 390 px wide: the seats stack in one column. | The home screen demo: seats write, read each other and revise. |
 
@@ -120,15 +120,15 @@ Inter and JetBrains Mono (SIL Open Font License) ship in the build, each with a 
 
 ## FAQ
 
-**Where do my keys go?** Only to the provider you picked, straight from your browser. They stay in this tab unless you tick **Remember on this device**, and they are never saved in a session, a record or an export.
+**Where do my keys go?** You do not enter provider API keys in this Zibby build. Zibby holds the model keys and bills credits per call. This app never stores a visitor key.
 
-**Is there a backend?** No. The app is static. History lives in IndexedDB in your browser.
+**Is there a backend of ours?** No app backend of our own. Model calls go through Zibby’s `/api/ai` proxy. History and the model library live in IndexedDB in your browser.
 
-**Why is the model not preselected?** You choose the models. Nothing is chosen for you, so you always see which model answered.
+**Why is the model not preselected?** You choose the models from the Zibby catalog. Nothing is chosen for you, so you always see which model answered.
 
-**Does it cost anything?** Calls to a provider are billed by that provider, to your account. The sample record costs nothing.
+**Does it cost anything?** Each model call spends Zibby credits on the host. Open **Credits** (`/credits`) to top up. The sample record costs nothing.
 
-**Can I use a local model?** Use the Ollama preset or a custom OpenAI-compatible endpoint. The endpoint must allow browser requests from the app's origin (CORS).
+**Can I use a local model or a custom endpoint?** Not on this line. Only models from the Zibby catalog are available. There is no Ollama preset and no visitor custom endpoint.
 
 ## Roadmap and known limitations
 
@@ -136,12 +136,10 @@ Planned for v0.2, not built yet: a command-line tool (`init`, `ask`, `config`), 
 
 Known limitations today:
 
-- Calls run in the browser, so each provider must allow browser requests (CORS). Some providers are marked experimental.
-- Keys live in browser storage. Anyone with access to this origin or this browser profile can read them. See [SECURITY.md](SECURITY.md).
+- Model calls need the network to reach Zibby’s AI proxy. There is no offline or localhost provider path on this line.
+- There are no visitor provider keys in this app. Credits and account access stay with Zibby. See [SECURITY.md](SECURITY.md).
 - A hidden tab can still freeze an open stream; the client ends a silent stream when the tab returns so the engine can retry.
-- iOS has no install prompt; use Share → Add to Home Screen. Browser storage for an unused installed app may be cleared after about seven days on iOS.
-- Keys that you did not choose to remember live in `sessionStorage` and are cleared when a standalone app window closes, just like closing a tab.
-- The service worker precaches only this origin's build output. It never caches provider requests or API keys.
+- Browser storage for unused sites may be cleared after about seven days on iOS.
 - If a referee summary fails, the full winning answer is shown instead.
 - History is per browser. There is no sync between devices.
 

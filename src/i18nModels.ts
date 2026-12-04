@@ -142,7 +142,7 @@ export const modelsEn = {
 
   // Data
   dataModels: "Models",
-  dataModelsHelp: "Export your models as a file to move or back them up. Keys and header values are never in the file; you enter them again after importing.",
+  dataModelsHelp: "Export your catalog picks as a file to move or back them up. The file holds model choices only — no provider keys (Zibby holds those).",
   dataImportChecking: "Checking the file…",
   dataSessions: "Sessions",
   dataSessionsHelp: "Open a recorded session from a file, or clear the history kept in this browser.",
@@ -162,10 +162,10 @@ export const modelsEn = {
   dataKeysForgetBody: "Every key and header value is removed from this tab and this device. Models stay; they will ask for their keys again.",
   dataKeysForgotten: "All keys forgotten.",
   dataResetSection: "Reset",
-  dataResetHelp: "Removes everything this app keeps in this browser: models, history, preferences and keys.",
+  dataResetHelp: "Removes everything this app keeps in this browser: models, history and preferences. Zibby credits and account keys are untouched.",
   dataReset: "Reset all local data",
   dataResetTitle: "Reset all local data?",
-  dataResetBody: "Models, history, preferences and keys are deleted. This cannot be undone.",
+  dataResetBody: "Models, history and preferences in this browser are deleted. This cannot be undone. Zibby credits stay with your account.",
   dataResetType: "Type {word} to confirm",
   dataResetWord: "RESET",
 
@@ -323,7 +323,7 @@ export const modelsTr: Record<keyof typeof modelsEn, string> = {
   mdlImpLimit: "{max} model sınırı aşılırdı.",
 
   dataModels: "Modeller",
-  dataModelsHelp: "Modellerini taşımak ya da yedeklemek için dosyaya aktar. Dosyada anahtar ve başlık değeri hiç olmaz; içe aktardıktan sonra yeniden girersin.",
+  dataModelsHelp: "Katalog seçimlerini taşımak ya da yedeklemek için dosyaya aktar. Dosyada yalnız model seçimleri vardır — sağlayıcı anahtarı yok (onları Zibby tutar).",
   dataImportChecking: "Dosya denetleniyor…",
   dataSessions: "Oturumlar",
   dataSessionsHelp: "Kaydedilmiş bir oturumu dosyadan aç ya da bu tarayıcıdaki geçmişi temizle.",
@@ -343,10 +343,10 @@ export const modelsTr: Record<keyof typeof modelsEn, string> = {
   dataKeysForgetBody: "Her anahtar ve başlık değeri bu sekmeden ve bu cihazdan silinir. Modeller kalır; anahtarlarını yeniden ister.",
   dataKeysForgotten: "Tüm anahtarlar unutuldu.",
   dataResetSection: "Sıfırla",
-  dataResetHelp: "Bu uygulamanın bu tarayıcıda tuttuğu her şeyi siler: modeller, geçmiş, tercihler ve anahtarlar.",
+  dataResetHelp: "Bu uygulamanın bu tarayıcıda tuttuğu her şeyi siler: modeller, geçmiş ve tercihler. Zibby kredileri ve hesap anahtarlarına dokunulmaz.",
   dataReset: "Tüm yerel verileri sıfırla",
   dataResetTitle: "Tüm yerel veriler sıfırlansın mı?",
-  dataResetBody: "Modeller, geçmiş, tercihler ve anahtarlar silinir. Geri alınamaz.",
+  dataResetBody: "Bu tarayıcıdaki modeller, geçmiş ve tercihler silinir. Geri alınamaz. Zibby kredileri hesabında kalır.",
   dataResetType: "Onaylamak için {word} yaz",
   dataResetWord: "SIFIRLA",
 

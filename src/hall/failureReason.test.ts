@@ -39,4 +39,21 @@ describe("classifyFailure", () => {
     expect(classifyFailure("quota exceeded")).toEqual({ kind: "other", status: null });
     expect(classifyFailure("")).toEqual({ kind: "other", status: null });
   });
+
+  it("reads Zibby insufficient_credits (HTTP 402) with the /credits cue", () => {
+    expect(
+      classifyFailure("HTTP 402: Not enough Zibby credits for this call. Open Credits (/credits) to top up."),
+    ).toEqual({ kind: "insufficient_credits", status: 402 });
+    expect(classifyFailure("answer.1.0 failed: HTTP 402: insufficient_credits")).toEqual({
+      kind: "insufficient_credits",
+      status: 402,
+    });
+  });
+
+  it("leaves a session spending cap 402 as other (not insufficient_credits)", () => {
+    expect(classifyFailure("HTTP 402: This session hit the Zibby spending cap. Spent 10 of 10 credits this session.")).toEqual({
+      kind: "other",
+      status: 402,
+    });
+  });
 });
