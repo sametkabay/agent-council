@@ -11,7 +11,6 @@ import App from "./App";
 
 vi.mock("@/hall/CouncilHall", () => ({ CouncilHall: () => <div data-testid="hall" /> }));
 
-const KEY = "sk-test-0000";
 let calls: FakeCall[] = [];
 
 beforeEach(() => {
@@ -95,7 +94,7 @@ describe("the composer inside the app", () => {
     expect(JSON.stringify(await saved())).not.toContain("Remember me not");
   });
 
-  it("a model without a key: the summary offers the key, and saving it starts the council", async () => {
+  it("starts a council with catalog models and no visitor API key", async () => {
     await seed();
     render(<App />);
     fireEvent.change(await question(), { target: { value: "Which one?" } });
@@ -105,20 +104,14 @@ describe("the composer inside the app", () => {
     fireEvent.click(referee());
     fireEvent.click(screen.getByRole("option", { name: /No referee/ }));
     fireEvent.click(start());
-    const summary = document.querySelector(".error-summary") as HTMLElement;
-    expect(summary).toBeTruthy();
-    expect(calls).toHaveLength(0);
-    fireEvent.click(within(summary).getByRole("button", { name: "Enter the key" }));
-    const dialog = document.querySelector("dialog.key-prompt, dialog[open]:not(.settings)") as HTMLDialogElement;
-    expect(within(dialog).getByText(/GPT x/)).toBeTruthy();
-    fireEvent.change(within(dialog).getByLabelText("API key"), { target: { value: KEY } });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Save and start" }));
+    expect(document.querySelector(".error-summary")).toBeNull();
     expect(await screen.findByRole("list", { name: "Progress of the council" })).toBeTruthy();
-    await waitFor(() => expect(calls.length).toBeGreaterThan(0));
-    expect(calls[0]!.url).toContain("openai");
+    expect(sessionStorage.length).toBe(0);
+    // Production Zibby path — no direct provider fetch.
+    expect(calls).toHaveLength(0);
   });
 
-  it("'Add a new model…' opens Settings at the new-model form; the saved model fills that seat", async () => {
+  it("'Add a new model…' opens the Zibby catalog form; the saved model fills that seat", async () => {
     await seed();
     render(<App />);
     await question();
@@ -127,14 +120,15 @@ describe("the composer inside the app", () => {
     await waitFor(() => expect(settings().open).toBe(true));
     expect(location.hash).toBe("#settings/models/new");
     const inSettings = within(settings());
-    fireEvent.click(await inSettings.findByRole("button", { name: /^Ollama/ }));
-    fireEvent.change(inSettings.getByLabelText("Model"), { target: { value: "llama3" } });
+    expect(inSettings.queryByLabelText("API key")).toBeNull();
+    fireEvent.change(inSettings.getByLabelText("Display name"), { target: { value: "Seat Haiku" } });
+    fireEvent.change(inSettings.getByLabelText("Model"), { target: { value: "claude-haiku-4-5-20251001" } });
     fireEvent.click(inSettings.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(inSettings.getByRole("list", { name: "Saved models" })).toBeTruthy());
     fireEvent.click(inSettings.getByRole("button", { name: /^Close/ }));
     await waitFor(() => expect(settings().open).toBe(false));
     await waitFor(() => expect(chip(1).getAttribute("data-state")).not.toBe("empty"));
-    expect(chip(1).textContent).toContain("llama3");
+    expect(chip(1).textContent).toContain("Seat Haiku");
     expect(chip(0).getAttribute("data-state")).toBe("empty");
   });
 });

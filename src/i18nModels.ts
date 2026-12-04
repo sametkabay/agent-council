@@ -155,7 +155,7 @@ export const modelsEn = {
   dataSessionsCleared: "History deleted.",
   dataKeys: "Keys",
   dataKeysHelp:
-    "Keys stay in this tab (sessionStorage). Closing a standalone app window clears them, like closing a tab. Only the ones you chose to remember are also kept on this device.",
+    "This Zibby build does not store visitor API keys. Model calls are billed in Zibby credits. The count below stays at zero.",
   dataKeysRemembered: "Keys remembered on this device: {n}",
   dataKeysForget: "Forget all keys",
   dataKeysForgetTitle: "Forget all keys?",
@@ -172,10 +172,11 @@ export const modelsEn = {
   // About
   aboutIntro: "Agent Council lets several models answer a question in parallel, score each other without knowing who wrote what, and revise.",
   aboutOpen: "Open source, MIT licence.",
-  aboutNoBackend: "No backend and no analytics. Apart from the model calls you start, the app only asks GitHub for this repository's star count.",
+  aboutNoBackend: "No backend of our own and no analytics. Model calls go through Zibby; the app only asks GitHub for this repository's star count.",
   aboutKeys:
-    "Keys live in this tab (sessionStorage) only. Closing a standalone app window clears keys that were not remembered, the same as closing a tab. If you choose to remember one, it is kept as plain text in this browser. Models and history are stored in this browser.",
-  aboutTwoAccounts: "Models of one provider share its key. If you need two accounts of the same provider, add the second as a custom endpoint with that provider's URL: it keeps its own key.",
+    "You do not enter provider API keys here. Zibby holds the model keys and bills credits per call. Session history stays in this browser.",
+  aboutTwoAccounts: "Pick models from the Zibby catalog. Credits are shared across every seat in a council session.",
+  mdlZibbyHint: "Pick a Zibby catalog model. Visitors pay with credits — no API keys.",
   aboutDemo: "Watch the demo",
   aboutVersion: "Version {version}",
 
@@ -335,7 +336,7 @@ export const modelsTr: Record<keyof typeof modelsEn, string> = {
   dataSessionsCleared: "Geçmiş silindi.",
   dataKeys: "Anahtarlar",
   dataKeysHelp:
-    "Anahtarlar bu sekmede (sessionStorage) durur. Tek başına uygulama penceresini kapatmak, sekmeyi kapatmak gibi onları siler. Yalnız hatırlamayı seçtiklerin ayrıca bu cihazda tutulur.",
+    "Bu Zibby derlemesi ziyaretçi API anahtarı saklamaz. Model çağrıları Zibby kredisiyle faturalanır. Aşağıdaki sayaç sıfırda kalır.",
   dataKeysRemembered: "Bu cihazda hatırlanan anahtar: {n}",
   dataKeysForget: "Tüm anahtarları unut",
   dataKeysForgetTitle: "Tüm anahtarlar unutulsun mu?",
@@ -351,10 +352,11 @@ export const modelsTr: Record<keyof typeof modelsEn, string> = {
 
   aboutIntro: "Ajan Kurulu, birkaç modelin bir soruyu paralel yanıtlamasını, kimin ne yazdığını bilmeden birbirini puanlamasını ve cevabını düzeltmesini sağlar.",
   aboutOpen: "Açık kaynak, MIT lisansı.",
-  aboutNoBackend: "Backend yok, analitik yok. Başlattığın model çağrıları dışında uygulama yalnızca GitHub'dan bu reponun yıldız sayısını ister.",
+  aboutNoBackend: "Kendi backend'imiz ve analitik yok. Model çağrıları Zibby üzerinden gider; uygulama yalnızca GitHub'dan bu reponun yıldız sayısını ister.",
   aboutKeys:
-    "Anahtarlar yalnız bu sekmede (sessionStorage) durur. Hatırlanmayan anahtarlar, tek başına uygulama penceresi kapanınca sekme gibi silinir. Birini hatırlamayı seçersen bu tarayıcıda düz metin olarak saklanır. Modeller ve geçmiş bu tarayıcıda tutulur.",
-  aboutTwoAccounts: "Bir sağlayıcının modelleri onun anahtarını paylaşır. Aynı sağlayıcının iki hesabı gerekiyorsa ikincisini o sağlayıcının URL'siyle özel uç nokta olarak ekle: kendi anahtarını tutar.",
+    "Burada sağlayıcı API anahtarı girilmez. Anahtarları Zibby tutar ve her çağrı için kredi keser. Oturum geçmişi bu tarayıcıda kalır.",
+  aboutTwoAccounts: "Zibby kataloğundan model seç. Krediler kurul oturumundaki her koltukta ortaktır.",
+  mdlZibbyHint: "Zibby kataloğundan bir model seç. Ziyaretçiler krediyle öder — API anahtarı yok.",
   aboutDemo: "Demoyu izle",
   aboutVersion: "Sürüm {version}",
 

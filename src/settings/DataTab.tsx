@@ -67,13 +67,6 @@ export function DataTab({
     toast({ tone: "success", message: t("dataSessionsCleared") });
   };
 
-  const forgetKeys = async () => {
-    if (!(await ask({ title: t("dataKeysForgetTitle"), body: t("dataKeysForgetBody"), confirmLabel: t("dataKeysForget"), danger: true }))) return;
-    library.vault.clearAll();
-    await library.refresh();
-    toast({ tone: "success", message: t("dataKeysForgotten") });
-  };
-
   const resetAll = async () => {
     const word = t("dataResetWord");
     const confirmed = await ask({
@@ -141,9 +134,6 @@ export function DataTab({
         <p className="data-block__count" data-testid="remembered-count">
           {t("dataKeysRemembered", { n: remembered })}
         </p>
-        <Button variant="danger" icon={<Trash2 size={18} strokeWidth={1.75} />} onClick={() => void forgetKeys()}>
-          {t("dataKeysForget")}
-        </Button>
       </Block>
 
       <Block icon={<RotateCcw size={18} strokeWidth={1.75} />} title={t("dataResetSection")} help={t("dataResetHelp")}>

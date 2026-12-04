@@ -60,18 +60,14 @@ describe("memory models port", () => {
 });
 
 describe("key state and sharing", () => {
-  it("tells a row's key apart: none, missing, this tab, this device", () => {
+  it("on the Zibby line every row reports no visitor key", () => {
     const { vault } = setup();
     const gpt = createModelEntry(draft(), { now: 1 });
     const local = createModelEntry({ label: "L", provider: "ollama", model: "llama" }, { now: 2 });
     expect(keyState(local, vault)).toBe("none");
-    expect(keyState(gpt, vault)).toBe("missing");
-    vault.set("openai", KEY, false);
-    expect(keyState(gpt, vault)).toBe("session");
+    expect(keyState(gpt, vault)).toBe("none");
     vault.set("openai", KEY, true);
-    expect(keyState(gpt, vault)).toBe("device");
-    expect(rememberedKeyCount(vault)).toBe(1);
-    vault.set("anthropic", KEY, false);
+    expect(keyState(gpt, vault)).toBe("none");
     expect(rememberedKeyCount(vault)).toBe(1);
   });
 
@@ -109,7 +105,7 @@ describe("saveModel", () => {
     // A typed key replaces the shared one for every model of the provider, and can be remembered.
     await saveModel(port, vault, { draft: draft({ model: "gpt-y" }), existing: second, apiKey: "opaque-new-key-aa11bb22", remember: true, now: 52 });
     expect(vault.get("openai")).toBe("opaque-new-key-aa11bb22");
-    expect(keyState(entry, vault)).toBe("device");
+    expect(keyState(entry, vault)).toBe("none");
   });
 
   it("edits in place: id, key slot and creation time stay, the rest follows the draft", async () => {

@@ -23,15 +23,12 @@
     "e2e": "playwright test",
     "lint": "oxlint . --deny-warnings",
     "test": "vitest run --coverage",
-    "prepare": "simple-git-hooks"
-  },
-  "simple-git-hooks": {
-    "pre-commit": "npm run lint && npm test",
-    "commit-msg": "node scripts/commit-msg-check.mjs"
+    "zip": "zibby-zip"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.0",
     "@fontsource-variable/jetbrains-mono": "^5.3.0",
+    "@zibby-run/app-kit": "^0.6.1",
     "idb": "^8.0.4",
     "lucide-react": "^1.84.0",
     "motion": "^14.14.0",
@@ -55,11 +52,9 @@
     "fake-indexeddb": "^6.2.8",
     "jsdom": "^31.0.1",
     "oxlint": "^1.78.0",
-    "simple-git-hooks": "^2.13.1",
     "subset-font": "^2.9.0",
     "typescript": "~7.0.2",
     "vite": "^8.2.2",
-    "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.1.2"
   }
 }

@@ -1,5 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { installHostBridge, setMockLoader } from "@zibby-run/app-kit";
 import App from "@/App";
 import "@/styles/tokens.css";
 import "@/styles/fonts.css";
@@ -13,6 +14,20 @@ import "@/styles/stage.css";
 import "@/styles/ambient.css";
 import "@/styles/inspector.css";
 import "@/styles/history.css";
+
+if (import.meta.env.DEV) {
+  setMockLoader(() => import("./zibbyMock").then((m) => m.mockStreamZibbyAi));
+  if ((window as unknown as { __zibbyAiMock?: unknown }).__zibbyAiMock === undefined) {
+    (window as unknown as { __zibbyAiMock: boolean }).__zibbyAiMock = true;
+  }
+  if (window.parent === window) {
+    void import("@zibby-run/app-kit/mock").then((m) => m.installMockHostBridge());
+  } else {
+    installHostBridge();
+  }
+} else {
+  installHostBridge();
+}
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing #root");

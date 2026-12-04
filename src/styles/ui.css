@@ -81,6 +81,14 @@ html[data-motion="reduce"] .spin { animation-duration: 2.4s; }
 }
 
 .topbar__new { margin-left: var(--sp-2); }
+.btn.topbar__credits {
+  margin-right: var(--sp-2);
+  padding: 0 var(--sp-3);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--c-text-muted);
+}
+.btn.topbar__credits:hover { background: var(--c-surface-2); color: var(--c-text); }
 
 /* GitHub star: a ghost link like the other bar controls. Two classes, so it wins over the `.btn` rules below. */
 .btn.topbar__star { position: relative; margin-right: var(--sp-2); padding: 0 var(--sp-3); font-size: var(--fs-sm); text-decoration: none; }
