@@ -9,6 +9,9 @@ import App from "./App";
 
 vi.mock("@/hall/CouncilHall", () => ({ CouncilHall: () => <div data-testid="hall" /> }));
 
+// The top-bar star count is the one public request of the shell; it is covered in StarButton.test.tsx.
+vi.mock("@/ui/starCount", async (original) => ({ ...(await original<typeof import("@/ui/starCount")>()), useStarCount: () => null }));
+
 const fetchSpy = vi.fn(() => Promise.reject(new Error("the demo replay must not call a provider")));
 
 beforeEach(async () => {

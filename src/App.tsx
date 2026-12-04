@@ -645,6 +645,7 @@ export default function App() {
       <div className="app" data-screen={screen}>
         <TopBar
           t={t}
+          locale={locale}
           busy={screen === "running"}
           onHome={() => {
             if (screen !== "running") setView("setup");
