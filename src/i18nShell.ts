@@ -5,7 +5,6 @@
 export const shellEn = {
   navHome: "Agent Council, home",
   toastClose: "Dismiss",
-  starLabel: "Star on GitHub",
   starCount: "stars",
   starHint: "Opens the repository in a new tab",
   settings: "Settings",
@@ -58,7 +57,6 @@ export const shellEn = {
 export const shellTr: Record<keyof typeof shellEn, string> = {
   navHome: "Ajan Kurulu, ana ekran",
   toastClose: "Kapat",
-  starLabel: "GitHub’da yıldızla",
   starCount: "yıldız",
   starHint: "Depoyu yeni sekmede açar",
   settings: "Ayarlar",

@@ -41,12 +41,19 @@ describe("StarButton", () => {
     expect(init.headers).toBeUndefined();
   });
 
+  it("keeps the English label in Turkish", async () => {
+    vi.stubGlobal("fetch", reply({ stargazers_count: 4 }));
+    show("tr");
+    const link = await screen.findByRole("link", { name: "Star on GitHub 4 yıldız" });
+    expect(link.querySelector(".btn__label")?.getAttribute("lang")).toBe("en");
+  });
+
   it("keeps the invitation and the link when the request fails", async () => {
     const fetchSpy = vi.fn(() => Promise.reject(new Error("offline")));
     vi.stubGlobal("fetch", fetchSpy);
     show("tr");
     await waitFor(() => expect(fetchSpy).toHaveBeenCalled());
-    const link = screen.getByRole("link", { name: "GitHub’da yıldızla" });
+    const link = screen.getByRole("link", { name: "Star on GitHub" });
     expect(link.getAttribute("href")).toBe(REPO_URL);
     expect(link.querySelector(".topbar__star-count")).toBeNull();
   });

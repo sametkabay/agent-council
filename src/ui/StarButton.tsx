@@ -3,6 +3,9 @@ import { REPO_URL, useStarCount } from "./starCount.ts";
 import { Tooltip } from "./Tooltip.tsx";
 import type { Locale, MessageKey } from "@/i18n";
 
+/** The same words in every interface language, so it is not in the message catalogue. */
+const STAR_LABEL = "Star on GitHub";
+
 /** Top-bar link that invites a star on the public repository. */
 export function StarButton({ t, locale }: { t: (key: MessageKey) => string; locale: Locale }) {
   const count = useStarCount();
@@ -14,7 +17,9 @@ export function StarButton({ t, locale }: { t: (key: MessageKey) => string; loca
           <Star size={18} strokeWidth={1.75} />
         </span>
         {/* The link is named by its text, so what is read matches what is seen. */}
-        <span className="btn__label">{t("starLabel")}</span>
+        <span className="btn__label" lang="en">
+          {STAR_LABEL}
+        </span>
         {shown === null ? null : (
           <>
             {" "}
