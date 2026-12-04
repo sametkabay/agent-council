@@ -23,7 +23,7 @@ export interface ZibbyModelFormProps {
 
 /**
  * Settings → Models form on the Zibby line: name + catalog model only. No API key,
- * custom endpoint, or header fields.
+ * custom endpoint, or header fields. Layout matches `ModelForm`'s sticky footer.
  */
 export function ZibbyModelForm({ t, locale, entry, seed, onSave, onCancel, onDirty }: ZibbyModelFormProps) {
   const formId = useId();
@@ -56,12 +56,19 @@ export function ZibbyModelForm({ t, locale, entry, seed, onSave, onCancel, onDir
 
   return (
     <div className="model-form" lang={locale}>
-      <div className="model-form__bar">
-        <IconButton label={t("mdlBackToList")} icon={<ArrowLeft size={18} strokeWidth={1.75} />} onClick={onCancel} />
-        <h3 className="model-form__title">
-          {entry ? t("mdlEditTitle", { name: entry.label }) : t("mdlAddTitle", { provider: "Zibby" })}
-        </h3>
-      </div>
+      <header className="model-form__head">
+        <IconButton
+          className="model-form__back"
+          label={t("mdlBackToList")}
+          icon={<ArrowLeft size={18} strokeWidth={1.75} />}
+          onClick={onCancel}
+        />
+        <div className="model-form__head-text">
+          <h3 className="model-form__title">
+            {entry ? t("mdlEditTitle", { name: entry.label }) : t("mdlAddTitle", { provider: "Zibby" })}
+          </h3>
+        </div>
+      </header>
       <p className="note">{t("mdlZibbyHint")}</p>
       <TextField
         id={`${formId}-label`}
@@ -71,33 +78,40 @@ export function ZibbyModelForm({ t, locale, entry, seed, onSave, onCancel, onDir
       />
       <label className="field" htmlFor={`${formId}-model`}>
         <span className="field__label">{t("mdlModel")}</span>
-        <select
-          id={`${formId}-model`}
-          className="field__control"
-          value={catalog.id}
-          onChange={(event) => {
-            const next = resolveZibbyTextModel(event.target.value);
-            setModelId(next.id);
-            if (!label.trim() || ZIBBY_TEXT_MODELS.some((m) => m.label === label)) {
-              setLabel(next.label);
-            }
-          }}
-        >
-          {ZIBBY_TEXT_MODELS.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.label} ({m.id})
-            </option>
-          ))}
-        </select>
+        <span className="field__control">
+          <select
+            id={`${formId}-model`}
+            className="input"
+            value={catalog.id}
+            onChange={(event) => {
+              const next = resolveZibbyTextModel(event.target.value);
+              setModelId(next.id);
+              if (!label.trim() || ZIBBY_TEXT_MODELS.some((m) => m.label === label)) {
+                setLabel(next.label);
+              }
+            }}
+          >
+            {ZIBBY_TEXT_MODELS.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.label} ({m.id})
+              </option>
+            ))}
+          </select>
+        </span>
       </label>
-      <div className="model-form__actions">
-        <Button type="button" variant="secondary" onClick={onCancel}>
-          {t("confirmCancel")}
-        </Button>
-        <Button type="button" variant="primary" disabled={saving || label.trim() === ""} onClick={() => void save()}>
-          {t("mdlSave")}
-        </Button>
-      </div>
+      <footer className="model-form__actions">
+        <div className="model-form__bar">
+          <span />
+          <div className="model-form__buttons">
+            <Button type="button" variant="ghost" onClick={onCancel}>
+              {t("confirmCancel")}
+            </Button>
+            <Button type="button" variant="primary" disabled={saving || label.trim() === ""} onClick={() => void save()}>
+              {t("mdlSave")}
+            </Button>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }

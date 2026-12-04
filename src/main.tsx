@@ -15,11 +15,14 @@ import "@/styles/ambient.css";
 import "@/styles/inspector.css";
 import "@/styles/history.css";
 
-if (import.meta.env.DEV) {
+const runtime = window as unknown as { __zibbyAiMock?: unknown };
+const mockRequested =
+  import.meta.env.DEV || runtime.__zibbyAiMock === true || (runtime.__zibbyAiMock !== undefined && typeof runtime.__zibbyAiMock === "object");
+
+if (mockRequested) {
+  // Dev preview and e2e (via `window.__zibbyAiMock`) use the kit mock; production on Zibby does not.
   setMockLoader(() => import("./zibbyMock").then((m) => m.mockStreamZibbyAi));
-  if ((window as unknown as { __zibbyAiMock?: unknown }).__zibbyAiMock === undefined) {
-    (window as unknown as { __zibbyAiMock: boolean }).__zibbyAiMock = true;
-  }
+  if (runtime.__zibbyAiMock === undefined) runtime.__zibbyAiMock = true;
   if (window.parent === window) {
     void import("@zibby-run/app-kit/mock").then((m) => m.installMockHostBridge());
   } else {

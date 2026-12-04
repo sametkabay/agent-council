@@ -16,7 +16,7 @@ interface State {
 
 /**
  * Catches a failed lazy chunk (for example a precache that dropped an old asset).
- * Keeps the shell (and PWA notices) mounted and offers a full reload.
+ * Keeps the shell mounted and offers a full reload.
  */
 export class LazyScreenBoundary extends Component<Props, State> {
   state: State = { failed: false };

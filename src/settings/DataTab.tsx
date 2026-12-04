@@ -1,7 +1,6 @@
-import { Check, Database, Download, History, KeyRound, RotateCcw, Trash2, Upload } from "lucide-react";
+import { Check, Database, Download, History, RotateCcw, Trash2, Upload } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import type { MessageKey } from "@/i18n";
-import { rememberedKeyCount } from "@/models/library";
 import { LARGE_FILE_BYTES } from "@/replay/io";
 import { Banner } from "@/ui/Banner.tsx";
 import { Button } from "@/ui/Button.tsx";
@@ -53,7 +52,6 @@ export function DataTab({
   const [imported, setImported] = useState<ImportState>({ state: "idle" });
   /** The export button shows a check for 1.2 s after a successful download (ui-ux-v2 §8.3). */
   const [exportedFlash, flashExport] = useFlash();
-  const remembered = rememberedKeyCount(library.vault);
 
   const importModels = async (file: File) => {
     setImported({ state: "checking" });
@@ -128,12 +126,6 @@ export function DataTab({
         <Button variant="danger" icon={<Trash2 size={18} strokeWidth={1.75} />} onClick={() => void clearSessions()}>
           {t("dataSessionsClear")}
         </Button>
-      </Block>
-
-      <Block icon={<KeyRound size={18} strokeWidth={1.75} />} title={t("dataKeys")} help={t("dataKeysHelp")}>
-        <p className="data-block__count" data-testid="remembered-count">
-          {t("dataKeysRemembered", { n: remembered })}
-        </p>
       </Block>
 
       <Block icon={<RotateCcw size={18} strokeWidth={1.75} />} title={t("dataResetSection")} help={t("dataResetHelp")}>

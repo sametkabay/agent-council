@@ -41,6 +41,8 @@ export interface RunInput {
   onResume?: (listener: (away: { hiddenAt: number }) => void) => () => void;
   /** See `HttpModelOptions.onDeadStream`. */
   onDeadStream?: () => void;
+  /** Zibby contract §5: ask before retrying a `session_cap_reached` call with `capAck`. */
+  confirmSessionCap?: (details: { spentCr: number | null; capCr: number | null }) => Promise<boolean>;
 }
 
 function randomSeed(): number {
@@ -53,6 +55,7 @@ function modelFor(
   fetchImpl?: typeof fetch,
   onResume?: RunInput["onResume"],
   onDeadStream?: RunInput["onDeadStream"],
+  confirmSessionCap?: RunInput["confirmSessionCap"],
 ): ModelClient {
   const timeoutMs = (config.limits?.callTimeoutSec ?? 240) * 1000;
   const concurrency = config.limits?.concurrency.http ?? 4;
@@ -76,6 +79,10 @@ function modelFor(
     seats: config.defaults.seats,
     timeoutMs,
     concurrency,
+    secrets: () => vault.secrets(),
+    ...(onResume === undefined ? {} : { onResume }),
+    ...(onDeadStream === undefined ? {} : { onDeadStream }),
+    ...(confirmSessionCap === undefined ? {} : { confirmSessionCap }),
   });
 }
 
@@ -94,7 +101,7 @@ export const MODEL_CALL_RETRIES = 3;
 
 async function runRaw(input: RunInput): Promise<SessionRecord> {
   const { config, question, vault } = input;
-  const model = modelFor(config, vault, input.fetch, input.onResume, input.onDeadStream);
+  const model = modelFor(config, vault, input.fetch, input.onResume, input.onDeadStream, input.confirmSessionCap);
   const resume = input.resume;
   const created = resume?.events.find((event) => event.type === "session.created");
   const seed = resume ? Number(created?.data.seed) : (input.seed ?? randomSeed());

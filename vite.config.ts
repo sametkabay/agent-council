@@ -61,8 +61,6 @@ export default defineConfig(({ command }) => {
     resolve: {
       alias: {
         "@": path.resolve(rootDir, "src"),
-        // Unit tests never load the real virtual SW module (PWA is off on this line).
-        "virtual:pwa-register": path.resolve(rootDir, "src/pwa/virtual-pwa-register-stub.ts"),
       },
     },
     build: {

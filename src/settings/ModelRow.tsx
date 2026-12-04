@@ -111,7 +111,8 @@ export function ModelRow({
   locale: Locale;
   t: T;
   now: number;
-  onTest: () => void;
+  /** Absent on the Zibby line: there is no visitor-key connection test to run. */
+  onTest?: () => void;
   onEdit: () => void;
   onDuplicate: () => void;
   onDelete: () => void;
@@ -141,21 +142,23 @@ export function ModelRow({
         </p>
         <div className="model-row__chips">
           <KeyChip state={keyState} t={t} onFix={onFixKey} />
-          <TestStatus entry={entry} testing={testing} locale={locale} t={t} now={now} />
+          {onTest ? <TestStatus entry={entry} testing={testing} locale={locale} t={t} now={now} /> : null}
         </div>
       </div>
       <div className="model-row__actions">
-        <Button
-          size="sm"
-          variant="secondary"
-          data-test-button=""
-          icon={<Zap size={16} strokeWidth={1.75} />}
-          loading={testing}
-          aria-label={t("mdlActionTest", { name: entry.label })}
-          onClick={onTest}
-        >
-          {t("mdlTestShort")}
-        </Button>
+        {onTest ? (
+          <Button
+            size="sm"
+            variant="secondary"
+            data-test-button=""
+            icon={<Zap size={16} strokeWidth={1.75} />}
+            loading={testing}
+            aria-label={t("mdlActionTest", { name: entry.label })}
+            onClick={onTest}
+          >
+            {t("mdlTestShort")}
+          </Button>
+        ) : null}
         <ActionMenu
           label={t("mdlMore", { name: entry.label })}
           items={[

@@ -77,16 +77,9 @@ test.describe("AGE-70 · desktop layout at 1440×900", () => {
     await expect(form(page)).toBeVisible();
     await expectHeaderFlush(page);
     await question(page).fill("Should the main street close at weekends?");
-    for (const n of [0, 1, 2]) await chooseSeat(page, n, /gpt-x/);
+    for (const n of [0, 1, 2]) await chooseSeat(page, n, /Claude Haiku|GPT-5/);
     await chooseReferee(page, /No referee/);
     await startButton(page).click();
-    const needsKey = page.locator(".error-summary").getByRole("button", { name: "Enter the key" });
-    if (await needsKey.isVisible().catch(() => false)) {
-      await needsKey.click();
-      const dialog = page.locator("dialog[open]").filter({ hasText: "Enter the API key" });
-      await dialog.getByLabel("API key", { exact: true }).fill("sk-test-0000");
-      await dialog.getByRole("button", { name: "Save and start" }).click();
-    }
     await expect(page.getByRole("list", { name: "Progress of the council" })).toBeVisible();
     await expect(page.locator(".app")).toHaveAttribute("data-screen", "running");
     await expectHeaderFlush(page);

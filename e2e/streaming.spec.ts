@@ -3,7 +3,7 @@
 // nothing here waits on a timer to prove growth. No request leaves the preview.
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
-import { addModel, FAKE_KEY } from "./helpers.ts";
+import { addModel } from "./helpers.ts";
 import { chooseReferee, chooseSeat, form, mockCouncil, pressReplay, showInspectorTab, question, startButton } from "./session.ts";
 
 declare global {
@@ -63,22 +63,15 @@ test.describe("AGE-72 · streaming reply and thought", () => {
     test.setTimeout(120_000);
     await mockCouncil(page);
     await streamFirstAnswers(page);
-    await addModel(page, "OpenAI", "gpt-x");
+    await addModel(page, "OpenAI", "Claude Haiku");
     await page.evaluate(() => sessionStorage.clear());
 
     await page.goto("/");
     await expect(form(page)).toBeVisible();
     await question(page).fill("Should the main street close at weekends?");
-    for (const n of [0, 1, 2]) await chooseSeat(page, n, /gpt-x/);
+    for (const n of [0, 1, 2]) await chooseSeat(page, n, /Claude Haiku|GPT-5/);
     await chooseReferee(page, /No referee/);
     await startButton(page).click();
-    const needsKey = page.locator(".error-summary").getByRole("button", { name: "Enter the key" });
-    if (await needsKey.isVisible().catch(() => false)) {
-      await needsKey.click();
-      const dialog = page.locator("dialog[open]").filter({ hasText: "Enter the API key" });
-      await dialog.getByLabel("API key", { exact: true }).fill(FAKE_KEY);
-      await dialog.getByRole("button", { name: "Save and start" }).click();
-    }
 
     const seatCard = (n: number) => page.locator(`.cs-seat[data-seat="${n}"] .idea-card`);
     const seatChip = (n: number) => page.locator(`.cs-seat[data-seat="${n}"] .status-chip`);

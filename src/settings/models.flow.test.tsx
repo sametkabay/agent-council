@@ -64,12 +64,48 @@ describe("Models tab on the Zibby line", () => {
     expect(inSettings().getByTestId("app-version").textContent).toMatch(/^Version \d+\.\d+\.\d+/);
   });
 
-  it("Data tab has no Forget-all-keys control", async () => {
+  it("Data tab has no Keys block on the Zibby line", async () => {
     await openApp();
     click(inSettings().getByRole("tab", { name: "Data" }));
     expect(inSettings().queryByRole("button", { name: "Forget all keys" })).toBeNull();
-    expect(inSettings().getByTestId("remembered-count").textContent).toMatch(/0/);
+    expect(inSettings().queryByTestId("remembered-count")).toBeNull();
+    expect(inSettings().queryByText(/^Keys$/)).toBeNull();
   });
+
+  it("edits and duplicates a catalog row without an API key field", async () => {
+    await openApp();
+    const row = inSettings().getByText("Claude Haiku").closest("li")!;
+    click(within(row).getByRole("button", { name: /^More actions for / }));
+    click(inSettings().getByRole("button", { name: /Edit Claude Haiku/i }));
+    expect(inSettings().queryByLabelText("API key")).toBeNull();
+    change(inSettings().getByLabelText("Display name"), "Haiku seat");
+    click(inSettings().getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(inSettings().getByText("Haiku seat")).toBeTruthy());
+
+    const edited = inSettings().getByText("Haiku seat").closest("li")!;
+    click(within(edited).getByRole("button", { name: /^More actions for / }));
+    click(inSettings().getByRole("button", { name: /Duplicate Haiku seat/i }));
+    expect(location.hash).toMatch(/\/new$/);
+    change(inSettings().getByLabelText("Display name"), "Haiku copy");
+    click(inSettings().getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(inSettings().getByText("Haiku copy")).toBeTruthy());
+  });
+
+  it("deletes a row and restores it with Undo", async () => {
+    await openApp();
+    const before = inSettings().getAllByRole("listitem").filter((li) => li.classList.contains("model-row")).length;
+    const row = inSettings().getByText("Claude Haiku").closest("li")!;
+    click(within(row).getByRole("button", { name: /^More actions for / }));
+    click(inSettings().getByRole("button", { name: /Delete Claude Haiku/i }));
+    await waitFor(() =>
+      expect(inSettings().getAllByRole("listitem").filter((li) => li.classList.contains("model-row")).length).toBe(before - 1),
+    );
+    click(screen.getByRole("button", { name: /Undo/i }));
+    await waitFor(() =>
+      expect(inSettings().getAllByRole("listitem").filter((li) => li.classList.contains("model-row")).length).toBe(before),
+    );
+  });
+
 });
 
 describe("top bar", () => {

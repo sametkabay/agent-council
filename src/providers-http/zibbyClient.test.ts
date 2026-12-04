@@ -1,5 +1,6 @@
+import { ZibbyAiError } from "@zibby-run/app-kit";
 import { createMockStream } from "@zibby-run/app-kit/mock";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { CouncilProfile } from "@/core/config";
 import { createZibbyModel } from "./zibbyClient.ts";
 
@@ -10,6 +11,14 @@ const profile: CouncilProfile = {
   provider: "anthropic",
   model: "claude-haiku-4-5-20251001",
   keyRef: "anthropic",
+};
+
+const answer = {
+  phase: "answer" as const,
+  round: 1,
+  seat: 0,
+  question: "Hi?",
+  prompt: "Say hello.",
 };
 
 describe("createZibbyModel", () => {
@@ -24,40 +33,250 @@ describe("createZibbyModel", () => {
       stream: stream as typeof import("@zibby-run/app-kit").streamZibbyAi,
     });
     const deltas: string[] = [];
-    const reply = await client.complete(
-      {
-        phase: "answer",
-        round: 1,
-        seat: 0,
-        question: "Hi?",
-        prompt: "Say hello.",
+    const reply = await client.complete(answer, {
+      onDelta: (d) => {
+        if (d.text) deltas.push(d.text);
       },
-      { onDelta: (d) => { if (d.text) deltas.push(d.text); } },
-    );
+    });
     expect(reply.text).toContain("Hello from the mock");
     expect(deltas.join("")).toContain("Hello");
+    expect(reply.usage).toBeUndefined();
+    expect(reply.reasoning).toBeUndefined();
   });
 
-  it("maps credit errors into a non-retryable provider failure", async () => {
+  it("rejects a truncated stream without a terminal charge frame", async () => {
+    const client = createZibbyModel({
+      profiles: [profile],
+      seats: ["seat-0"],
+      stream: async (_req, opts) => {
+        opts?.onDelta?.("Half an ans");
+        return {
+          text: "Half an ans",
+          model: null,
+          stopReason: null,
+          images: [],
+          terminal: null,
+          chargeKnown: false,
+          requestId: "r1",
+        };
+      },
+    });
+    await expect(client.complete(answer)).rejects.toMatchObject({
+      message: "The stream ended before the reply was complete",
+      retryable: true,
+    });
+  });
+
+  it("rejects a provider error stream that resolves empty without a terminal", async () => {
+    const client = createZibbyModel({
+      profiles: [profile],
+      seats: ["seat-0"],
+      stream: async () => ({
+        text: "",
+        model: null,
+        stopReason: null,
+        images: [],
+        terminal: null,
+        chargeKnown: false,
+        requestId: "r2",
+      }),
+    });
+    await expect(client.complete(answer)).rejects.toMatchObject({
+      message: "The stream ended before the reply was complete",
+      retryable: true,
+    });
+  });
+
+  it("maps credit errors into a non-retryable failure that names HTTP status and /credits", async () => {
     const client = createZibbyModel({
       profiles: [profile],
       seats: ["seat-0"],
       stream: async () => {
-        const { ZibbyAiError } = await import("@zibby-run/app-kit");
-        throw new ZibbyAiError("insufficient_credits", "no credits");
+        throw new ZibbyAiError("insufficient_credits", "no credits", { status: 402 });
       },
     });
-    await expect(
-      client.complete({
-        phase: "answer",
-        round: 1,
-        seat: 0,
-        question: "Hi?",
-        prompt: "Say hello.",
-      }),
-    ).rejects.toMatchObject({
-      message: "Not enough Zibby credits for this call.",
+    await expect(client.complete(answer)).rejects.toMatchObject({
+      message: expect.stringMatching(/HTTP 402:.*credits.*\/credits/i),
+      status: 402,
       retryable: false,
     });
+  });
+
+  it("asks and retries session_cap_reached with capAck when confirmed", async () => {
+    const stream = vi
+      .fn()
+      .mockRejectedValueOnce(new ZibbyAiError("session_cap_reached", "cap", { status: 402, details: { spent_cr: 10, cap_cr: 10 } }))
+      .mockResolvedValueOnce({
+        text: "After the cap.",
+        model: "claude-haiku-4-5-20251001",
+        stopReason: "end_turn",
+        images: [],
+        terminal: { charged_cr: 1, balance_cr: 9 },
+        chargeKnown: true,
+        requestId: "r3",
+      });
+    const confirm = vi.fn().mockResolvedValue(true);
+    const client = createZibbyModel({
+      profiles: [profile],
+      seats: ["seat-0"],
+      stream: stream as typeof import("@zibby-run/app-kit").streamZibbyAi,
+      confirmSessionCap: confirm,
+    });
+    const reply = await client.complete(answer);
+    expect(reply.text).toContain("After the cap");
+    expect(confirm).toHaveBeenCalledWith({ spentCr: 10, capCr: 10 });
+    expect(stream.mock.calls[1]?.[1]).toMatchObject({ capAck: true });
+  });
+
+  it("does not retry session_cap_reached when the person declines", async () => {
+    const client = createZibbyModel({
+      profiles: [profile],
+      seats: ["seat-0"],
+      stream: async () => {
+        throw new ZibbyAiError("session_cap_reached", "cap", { status: 402 });
+      },
+      confirmSessionCap: async () => false,
+    });
+    await expect(client.complete(answer)).rejects.toMatchObject({
+      message: expect.stringMatching(/spending cap/i),
+      retryable: false,
+    });
+  });
+
+  it("maps a cancelled signal to a non-retryable Cancelled error", async () => {
+    const abort = new AbortController();
+    abort.abort();
+    const client = createZibbyModel({
+      profiles: [profile],
+      seats: ["seat-0"],
+      stream: async () => {
+        throw Object.assign(new Error("aborted"), { name: "AbortError" });
+      },
+    });
+    await expect(client.complete(answer, { signal: abort.signal })).rejects.toMatchObject({
+      message: "Cancelled",
+      retryable: false,
+    });
+  });
+
+  it("maps a TimeoutError to Timed out after Ns", async () => {
+    const client = createZibbyModel({
+      profiles: [profile],
+      seats: ["seat-0"],
+      timeoutMs: 5_000,
+      stream: async () => {
+        throw Object.assign(new Error("timed out"), { name: "TimeoutError" });
+      },
+    });
+    await expect(client.complete(answer)).rejects.toMatchObject({
+      message: "Timed out after 5s",
+      retryable: true,
+    });
+  });
+
+  it("maps a kit network error after the timeout signal aborts to Timed out", async () => {
+    const client = createZibbyModel({
+      profiles: [profile],
+      seats: ["seat-0"],
+      timeoutMs: 30,
+      stream: async (_req, opts) => {
+        await new Promise<void>((_, reject) => {
+          opts?.signal?.addEventListener("abort", () => {
+            reject(new ZibbyAiError("network", "Could not reach the AI service."));
+          });
+        });
+        return {
+          text: "",
+          model: null,
+          stopReason: null,
+          images: [],
+          terminal: null,
+          chargeKnown: false,
+          requestId: null,
+        };
+      },
+    });
+    await expect(client.complete(answer)).rejects.toMatchObject({
+      message: expect.stringMatching(/^Timed out after /),
+    });
+  });
+
+  it("redacts key-shaped fragments in streamed deltas", async () => {
+    const client = createZibbyModel({
+      profiles: [profile],
+      seats: ["seat-0"],
+      stream: async (_req, opts) => {
+        opts?.onDelta?.("prefix sk-ant-secretvalue123456 suffix");
+        return {
+          text: "prefix sk-ant-secretvalue123456 suffix",
+          model: "claude-haiku-4-5-20251001",
+          stopReason: "end_turn",
+          images: [],
+          terminal: { charged_cr: 1, balance_cr: 99 },
+          chargeKnown: true,
+          requestId: "r4",
+        };
+      },
+    });
+    const deltas: string[] = [];
+    const reply = await client.complete(answer, {
+      onDelta: (d) => {
+        if (d.text) deltas.push(d.text);
+      },
+    });
+    expect(deltas.join("")).toContain("[REDACTED]");
+    expect(deltas.join("")).not.toContain("sk-ant-secretvalue123456");
+    expect(reply.text).toContain("[REDACTED]");
+  });
+
+  it("ends a silent open stream when the tab returns (onResume / onDeadStream)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      let resume: ((away: { hiddenAt: number }) => void) | undefined;
+      const onDeadStream = vi.fn();
+      const client = createZibbyModel({
+        profiles: [profile],
+        seats: ["seat-0"],
+        deadAfterMs: 30_000,
+        onDeadStream,
+        onResume: (listener) => {
+          resume = listener;
+          return () => {
+            resume = undefined;
+          };
+        },
+        stream: async (_req, opts) => {
+          opts?.onDelta?.("start");
+          await new Promise<void>((_, reject) => {
+            opts?.signal?.addEventListener(
+              "abort",
+              () => reject(Object.assign(new Error("aborted"), { name: "AbortError" })),
+              { once: true },
+            );
+          });
+          return {
+            text: "start",
+            model: null,
+            stopReason: null,
+            images: [],
+            terminal: null,
+            chargeKnown: false,
+            requestId: null,
+          };
+        },
+      });
+      const pending = client.complete(answer, { onDelta: () => undefined });
+      const caught = pending.catch((error: unknown) => error);
+      await Promise.resolve();
+      const hiddenAt = Date.now() + 1;
+      vi.setSystemTime(Date.now() + 120_000);
+      resume?.({ hiddenAt });
+      await expect(caught).resolves.toMatchObject({
+        message: "Connection lost while the tab was hidden",
+      });
+      expect(onDeadStream).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

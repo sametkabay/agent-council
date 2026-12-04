@@ -4,7 +4,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
-import { addModel, FAKE_KEY, seedPrefs, storedPrefs } from "./helpers.ts";
+import { addModel, seedPrefs, storedPrefs } from "./helpers.ts";
 import { chooseReferee, chooseSeat, mockCouncil, question } from "./session.ts";
 
 declare global {
@@ -197,7 +197,7 @@ for (const locale of ["en", "tr"] as const) {
         await page.emulateMedia({ colorScheme: theme });
         await mockCouncil(page);
         await streamUntilStopped(page);
-        await addModel(page, "OpenAI", "gpt-x");
+        await addModel(page, "OpenAI", "Claude Haiku");
         await page.evaluate(() => sessionStorage.clear());
         // The setup above runs in English; the session itself runs in the locale under test.
         if (locale === "tr") await seedPrefs(page, { ...(await storedPrefs(page)), locale: "tr" });
@@ -206,20 +206,9 @@ for (const locale of ["en", "tr"] as const) {
         const composer = page.getByRole("form", { name: copy.composer });
         await expect(composer).toBeVisible();
         await question(page).fill("Should the main street close at weekends?");
-        for (const n of [0, 1, 2]) await chooseSeat(page, n, /gpt-x/);
+        for (const n of [0, 1, 2]) await chooseSeat(page, n, /Claude Haiku|GPT-5/);
         await chooseReferee(page, copy.referee);
         await page.getByRole("button", { name: copy.start }).click();
-        const needsKey = page
-          .locator(".error-summary")
-          .getByRole("button", { name: copy.enterKey });
-        if (await needsKey.isVisible().catch(() => false)) {
-          await needsKey.click();
-          const dialog = page
-            .locator("dialog[open]")
-            .filter({ hasText: copy.keyTitle });
-          await dialog.getByLabel(copy.keyField, { exact: true }).fill(FAKE_KEY);
-          await dialog.getByRole("button", { name: copy.saveStart }).click();
-        }
 
         const readButton = (n: number) =>
           page.locator(`.cs-seat[data-seat="${n}"] .idea-card__read`);

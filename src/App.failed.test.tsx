@@ -8,7 +8,8 @@ import { createMockModel } from "@/core/mockModel";
 import type { CouncilEvent, ModelClient } from "@/core/types";
 import { openSessionStore, type SessionRecord } from "@/storage/db";
 import { installDialogPolyfill } from "@/testing/domHelpers";
-import { seedModels } from "@/testing/seedModel";
+import { resolveZibbyTextModel } from "@/providers-http/zibbyModels";
+import { seedModelIds, seedModels } from "@/testing/seedModel";
 import { testConfig } from "@/testing/testConfig";
 import App from "./App";
 
@@ -25,7 +26,14 @@ async function failed(sid: string, question: string, models: string[]): Promise<
   const error = await runCouncil({ question, agentCount: 3, rounds: 2, seed: 3, hakemProfileId: null }, broken, { sid }).catch(
     (failure: unknown) => failure as { events: CouncilEvent[] },
   );
-  const config = testConfig({ seats: models.map((model) => ({ provider: "openai" as const, model })) });
+  const config = testConfig({
+    seats: models.map((model) => {
+      // A deliberately unknown id stays unknown so history can hide "Fix the model".
+      if (model === "retired") return { provider: "openai" as const, model: "retired" };
+      const catalog = resolveZibbyTextModel(model);
+      return { provider: catalog.kind, model: catalog.id };
+    }),
+  });
   return { sid, createdAt: Date.now(), question, status: "failed", winnerSeat: null, config, events: error.events, lazy: {} };
 }
 
@@ -39,10 +47,11 @@ beforeEach(async () => {
   Element.prototype.scrollIntoView = vi.fn();
   globalThis.indexedDB = new IDBFactory();
   history.replaceState(null, "", "/");
-  await seedModels(3); // "Seed 0".."Seed 2", openai models seed-0..seed-2
+  await seedModels(3); // "Seed 0".."Seed 2" on distinct Zibby catalog ids
+  const ids = seedModelIds(3);
   const store = await openSessionStore();
-  await store.saveSession(await failed("F1", "Whose quota ran out?", ["seed-0", "seed-1", "seed-2"]), []);
-  await store.saveSession(await failed("F2", "Which model was retired?", ["seed-0", "retired", "seed-2"]), []);
+  await store.saveSession(await failed("F1", "Whose quota ran out?", ids), []);
+  await store.saveSession(await failed("F2", "Which model was retired?", [ids[0]!, "retired", ids[2]!]), []);
   store.close();
   fetchSpy.mockClear();
   vi.stubGlobal("fetch", fetchSpy);
@@ -77,7 +86,7 @@ async function openFailed(question: string) {
 }
 
 describe("failed session in the app", () => {
-  it("Fix the model opens Settings → Models on the row of the model that failed, and tests nothing", async () => {
+  it("Fix the model opens Settings → Models on the row of the model that failed", async () => {
     const alert = await openFailed("Whose quota ran out");
     fireEvent.click(within(alert).getByRole("button", { name: "Fix the model" }));
     await waitFor(() => expect(settings().open).toBe(true));
@@ -88,10 +97,10 @@ describe("failed session in the app", () => {
       return found as HTMLElement;
     });
     expect(row.textContent).toContain("Seed 1");
-    expect(row.textContent).toContain("Not tested");
     expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
-    const testButton = within(row).getByRole("button", { name: /^Test / });
-    expect(document.activeElement).toBe(testButton);
+    // Zibby line: no visitor-key Test button; focus lands on the row's more-actions control.
+    expect(within(row).queryByRole("button", { name: /^Test / })).toBeNull();
+    expect(document.activeElement).toBe(row.querySelector(".model-row__actions [aria-haspopup]"));
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 

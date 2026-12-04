@@ -111,7 +111,10 @@ export function ModelsTab({
     if (!row) return;
     consumed.current = focusModelId;
     row.scrollIntoView({ block: "center", behavior: isReducedMotion() ? "auto" : "smooth" });
-    row.querySelector<HTMLElement>("[data-test-button]")?.focus({ preventScroll: true });
+    const focus =
+      row.querySelector<HTMLElement>("[data-test-button]") ??
+      row.querySelector<HTMLElement>(".model-row__actions [aria-haspopup]");
+    focus?.focus({ preventScroll: true });
     setMarked(focusModelId);
   }, [focusModelId, view, library.ready]);
   useEffect(() => {
@@ -311,7 +314,6 @@ export function ModelsTab({
               t={t}
               now={now}
               canDuplicate={!full}
-              onTest={() => void library.test(entry)}
               onEdit={() => {
                 returnFocus.current = entry.id;
                 onNavigate(entry.id);

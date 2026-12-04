@@ -12,9 +12,9 @@ export function defaultZibbyModels(now = 1_700_000_000_000): ModelEntry[] {
 }
 
 /**
- * Normalize a stored library for the Zibby line: drop custom endpoints onto the catalog,
- * strip base URL / auth extras from presets. Model ids stay as stored so session history
- * still finds the same library row; `createZibbyModel` maps them onto the catalog at call time.
+ * Normalize a stored library for the Zibby line: every row's `model` becomes a real catalog
+ * id (legacy `gemini-*` / `ollama/…` ids are remapped in place so the list matches the call).
+ * Custom endpoints collapse onto the catalog. `lastTest` is kept when the row id stays.
  */
 export function sanitizeZibbyModels(entries: readonly ModelEntry[], now = Date.now()): ModelEntry[] {
   if (entries.length === 0) return defaultZibbyModels(now);
@@ -23,22 +23,16 @@ export function sanitizeZibbyModels(entries: readonly ModelEntry[], now = Date.n
   for (const entry of entries) {
     if (seen.has(entry.id)) continue;
     seen.add(entry.id);
-    if (entry.provider === "custom") {
-      const catalog = resolveZibbyTextModel(entry.model);
-      out.push(
-        createModelEntry(
-          { label: entry.label.trim() || catalog.label, provider: catalog.kind, model: catalog.id },
-          { now: entry.createdAt || now, id: entry.id },
-        ),
-      );
-      continue;
-    }
-    out.push(
-      createModelEntry(
-        { label: entry.label, provider: entry.provider, model: entry.model },
-        { now: entry.createdAt || now, id: entry.id },
-      ),
+    const catalog = resolveZibbyTextModel(entry.model);
+    const label =
+      entry.label.trim() === "" || entry.label === entry.model
+        ? catalog.label
+        : entry.label;
+    const next = createModelEntry(
+      { label, provider: catalog.kind, model: catalog.id },
+      { now: entry.createdAt || now, id: entry.id },
     );
+    out.push(entry.lastTest ? { ...next, lastTest: entry.lastTest } : next);
   }
   return out.length > 0 ? out : defaultZibbyModels(now);
 }

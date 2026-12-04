@@ -7,6 +7,10 @@ import { expect, test as base } from "@playwright/test";
 export const test = base.extend<{ noNetwork: boolean }>({
   noNetwork: [
     async ({ page, baseURL }, use) => {
+      // Production build talks to Zibby `/api/ai`; e2e enables the kit mock before the app boots.
+      await page.addInitScript(() => {
+        (window as unknown as { __zibbyAiMock: boolean }).__zibbyAiMock = true;
+      });
       const external: string[] = [];
       await page.route("**/*", (route) => {
         const url = route.request().url();

@@ -8,7 +8,6 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": path.resolve(rootDir, "src"),
-      "virtual:pwa-register": path.resolve(rootDir, "src/pwa/virtual-pwa-register-stub.ts"),
     },
   },
   test: {

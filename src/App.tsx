@@ -203,8 +203,13 @@ export default function App() {
           catalog.length !== listed.length ||
           catalog.some((row, i) => row.id !== listed[i]?.id || row.model !== listed[i]?.model || row.provider !== listed[i]?.provider)
         ) {
-          await store.clearModels().catch(() => undefined);
-          await store.putModels(catalog).catch(() => undefined);
+          try {
+            await store.clearModels();
+            await store.putModels(catalog);
+          } catch {
+            // Keep the previous list rather than leaving an empty library after a failed rewrite.
+            if (live) setError(t("storageError"));
+          }
         }
         // A run the tab did not outlive (a reload, a crash) becomes a failed session the user can continue.
         await recoverCheckpoints(store, { busy: runIsLive(Date.now()), secrets: () => vault.secrets() }).catch(() => 0);
@@ -414,6 +419,13 @@ export default function App() {
         signal: abort.signal,
         onResume: watch.onResume,
         onDeadStream: () => setAwayNotice(true),
+        confirmSessionCap: async ({ spentCr, capCr }) => {
+          const detail =
+            spentCr !== null && capCr !== null
+              ? t("zibbyCapDetail", { spent: spentCr, cap: capCr })
+              : "";
+          return window.confirm(`${t("zibbyCapTitle")}${detail ? `\n${detail}` : ""}\n\n${t("zibbyCapBody")}`);
+        },
       });
       progressBatch.flush();
       // A stopped session does not replay what it never got to: the table settles at once.

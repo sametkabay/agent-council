@@ -2,7 +2,7 @@
   "name": "agent-council",
   "private": true,
   "version": "0.1.0",
-  "description": "Open-source browser council: agents answer in parallel, score each other anonymously, and revise. No hosted backend.",
+  "description": "Open-source council for Zibby: agents answer in parallel, score each other anonymously, and revise. Zibby holds model keys and bills credits.",
   "license": "MIT",
   "homepage": "https://sametkabay.github.io/agent-council/",
   "repository": {

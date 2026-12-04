@@ -1,7 +1,7 @@
 // AGE-71: call times and the state of each seat while a session runs. A slow seat must not hold the fast ones in "writing", and the inspector shows how long each call really took.
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
-import { addModel, FAKE_KEY, mockProvider } from "./helpers.ts";
+import { addModel, mockProvider } from "./helpers.ts";
 import { chooseReferee, chooseSeat, form, pressReplay, showInspectorTab, question, startButton } from "./session.ts";
 
 const FAST_MS = 300;
@@ -48,13 +48,6 @@ test.describe("AGE-71 · per-seat timing and status", () => {
     await chooseSeat(page, 2, /gpt-slow/);
     await chooseReferee(page, /No referee/);
     await startButton(page).click();
-    const needsKey = page.locator(".error-summary").getByRole("button", { name: "Enter the key" });
-    if (await needsKey.isVisible().catch(() => false)) {
-      await needsKey.click();
-      const dialog = page.locator("dialog[open]").filter({ hasText: "Enter the API key" });
-      await dialog.getByLabel("API key", { exact: true }).fill(FAKE_KEY);
-      await dialog.getByRole("button", { name: "Save and start" }).click();
-    }
 
     const stageSeat = (n: number) => page.locator(`.cs-seat[data-seat="${n}"]`);
     // The slow seat is still writing when the fast ones have handed in their answers.
