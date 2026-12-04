@@ -82,8 +82,22 @@ html[data-motion="reduce"] .spin { animation-duration: 2.4s; }
 
 .topbar__new { margin-left: var(--sp-2); }
 
+/* GitHub star: a ghost link like the other bar controls. Two classes, so it wins over the `.btn` rules below. */
+.btn.topbar__star { position: relative; margin-right: var(--sp-2); padding: 0 var(--sp-3); font-size: var(--fs-sm); text-decoration: none; }
+.topbar__star:hover { background: var(--c-surface-2); }
+.topbar__star-count { padding-left: var(--sp-2); border-left: 1px solid var(--c-border-strong); color: var(--c-text-muted); font-variant-numeric: tabular-nums; }
+
+/* The unit ("stars") is for the accessible name only. */
+.topbar__star-unit { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Narrow: the star icon and its count stand without the words; the link keeps its name. */
+@media (max-width: 767px) {
+  .btn.topbar__star { min-width: 44px; margin-right: 0; padding: 0 var(--sp-2); }
+  .topbar__star .btn__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+
 /* Phone: the mark stands alone and "New session" keeps its name for screen readers. */
-@media (max-width: 479px) {
+@media (max-width: 559px) {
   .topbar__name,
   .topbar__new .btn__label {
     position: absolute;

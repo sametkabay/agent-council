@@ -29,6 +29,9 @@ async function failed(sid: string, question: string, models: string[]): Promise<
   return { sid, createdAt: Date.now(), question, status: "failed", winnerSeat: null, config, events: error.events, lazy: {} };
 }
 
+// The top-bar star count is the one public request of the shell; it is covered in StarButton.test.tsx.
+vi.mock("@/ui/starCount", async (original) => ({ ...(await original<typeof import("@/ui/starCount")>()), useStarCount: () => null }));
+
 const fetchSpy = vi.fn(() => Promise.reject(new Error("opening a failed session must not call a provider")));
 
 beforeEach(async () => {

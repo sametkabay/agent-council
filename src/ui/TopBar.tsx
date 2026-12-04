@@ -1,17 +1,19 @@
 import { History, Plus, Settings2 } from "lucide-react";
 import { Button, IconButton } from "./Button.tsx";
 import { LogoMark } from "./LogoMark.tsx";
+import { StarButton } from "./StarButton.tsx";
 import { Tooltip } from "./Tooltip.tsx";
-import type { MessageKey } from "@/i18n";
+import type { Locale, MessageKey } from "@/i18n";
 
 type Translate = (key: MessageKey) => string;
 
 /**
- * The 56 px glass bar (ui-ux-v2 §2.2): logo, History, Settings, New session. Language and theme
+ * The 56 px glass bar (ui-ux-v2 §2.2): logo, GitHub star, History, Settings, New session. Language and theme
  * live in Settings → General, not here.
  */
 export function TopBar({
   t,
+  locale,
   onHome,
   onNew,
   onHistory,
@@ -21,6 +23,7 @@ export function TopBar({
   halo = false,
 }: {
   t: Translate;
+  locale: Locale;
   onHome: () => void;
   onNew: () => void;
   onHistory: () => void;
@@ -39,6 +42,7 @@ export function TopBar({
         <span className="topbar__name">{t("title")}</span>
       </button>
       <div className="topbar__actions">
+        <StarButton t={t} locale={locale} />
         <IconButton label={t("navHistory")} icon={<History size={20} strokeWidth={1.75} />} disabled={busy} onClick={onHistory} />
         <IconButton
           label={t("settings")}

@@ -10,6 +10,10 @@ export const test = base.extend<{ noNetwork: boolean }>({
       const external: string[] = [];
       await page.route("**/*", (route) => {
         const url = route.request().url();
+        // The top bar asks GitHub for the star count; answer it here so no test depends on the network.
+        if (url === "https://api.github.com/repos/sametkabay/agent-council") {
+          return route.fulfill({ json: { stargazers_count: 1234 }, headers: { "access-control-allow-origin": "*" } });
+        }
         if (url.startsWith(baseURL ?? "http://localhost") || url.startsWith("data:") || url.startsWith("blob:")) return route.continue();
         external.push(url);
         return route.abort();
