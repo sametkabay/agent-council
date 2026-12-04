@@ -159,6 +159,15 @@ export function createZibbyModel(options: ZibbyModelOptions): ModelClient {
     return profile;
   };
 
+  // Seats call in parallel and hit the cap together: they share one question and its answer.
+  let capQuestion: Promise<boolean> | null = null;
+  const askSessionCap = (details: { spentCr: number | null; capCr: number | null }): Promise<boolean> => {
+    capQuestion ??= (options.confirmSessionCap?.(details) ?? Promise.resolve(false)).finally(() => {
+      capQuestion = null;
+    });
+    return capQuestion;
+  };
+
   const send = async (request: ModelRequest, hooks: ModelCallHooks | undefined): Promise<ModelResponse> => {
     const profile = profileFor(request);
     const catalog = resolveZibbyTextModel(profile.model);
@@ -235,12 +244,10 @@ export function createZibbyModel(options: ZibbyModelOptions): ModelClient {
 
       if (error instanceof ZibbyAiError) {
         if (error.code === "session_cap_reached") {
-          const ok = options.confirmSessionCap
-            ? await options.confirmSessionCap({
-                spentCr: numberDetail(error.details, "spent_cr"),
-                capCr: numberDetail(error.details, "cap_cr"),
-              })
-            : false;
+          const ok = await askSessionCap({
+            spentCr: numberDetail(error.details, "spent_cr"),
+            capCr: numberDetail(error.details, "cap_cr"),
+          });
           if (ok) return finish(await runOnce(true));
         }
         throw new ProviderError(redactText(formatZibbyError(error), secrets), error.status, {

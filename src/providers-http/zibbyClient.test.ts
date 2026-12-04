@@ -256,6 +256,39 @@ describe("createZibbyModel", () => {
     });
   });
 
+  it.each([true, false])("asks once for parallel calls at the cap and applies the answer to all (%s)", async (ok) => {
+    const stream = vi.fn(async (_request: unknown, init?: { capAck?: boolean }) => {
+      if (!init?.capAck) throw new ZibbyAiError("session_cap_reached", "cap", { status: 402 });
+      return {
+        text: "After the cap.",
+        model: "claude-haiku-4-5-20251001",
+        stopReason: "end_turn",
+        images: [],
+        terminal: { charged_cr: 1, balance_cr: 9 },
+        chargeKnown: true,
+        requestId: "r4",
+      };
+    });
+    let answerCap: (value: boolean) => void = () => {};
+    const confirm = vi.fn(() => new Promise<boolean>((resolve) => (answerCap = resolve)));
+    const client = createZibbyModel({
+      profiles: [profile],
+      seats: ["seat-0"],
+      stream: stream as unknown as typeof import("@zibby-run/app-kit").streamZibbyAi,
+      confirmSessionCap: confirm,
+    });
+    const calls = Promise.allSettled([client.complete(answer), client.complete(answer), client.complete(answer)]);
+    await vi.waitFor(() => expect(stream).toHaveBeenCalledTimes(3));
+    // Let every rejected call reach the question before it is answered.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(confirm).toHaveBeenCalledTimes(1);
+    answerCap(ok);
+    const results = await calls;
+    expect(results.map((result) => result.status)).toEqual(Array(3).fill(ok ? "fulfilled" : "rejected"));
+    expect(stream.mock.calls.filter(([, init]) => init?.capAck)).toHaveLength(ok ? 3 : 0);
+    expect(confirm).toHaveBeenCalledTimes(1);
+  });
+
   it("maps a cancelled signal to a non-retryable Cancelled error", async () => {
     const abort = new AbortController();
     abort.abort();
