@@ -172,7 +172,7 @@ export const modelsEn = {
   // About
   aboutIntro: "Agent Council lets several models answer a question in parallel, score each other without knowing who wrote what, and revise.",
   aboutOpen: "Open source, MIT licence.",
-  aboutNoBackend: "No backend and no analytics. Nothing is sent anywhere except the model calls you start.",
+  aboutNoBackend: "No backend and no analytics. Apart from the model calls you start, the app only asks GitHub for this repository's star count.",
   aboutKeys:
     "Keys live in this tab (sessionStorage) only. Closing a standalone app window clears keys that were not remembered, the same as closing a tab. If you choose to remember one, it is kept as plain text in this browser. Models and history are stored in this browser.",
   aboutTwoAccounts: "Models of one provider share its key. If you need two accounts of the same provider, add the second as a custom endpoint with that provider's URL: it keeps its own key.",
@@ -351,7 +351,7 @@ export const modelsTr: Record<keyof typeof modelsEn, string> = {
 
   aboutIntro: "Ajan Kurulu, birkaç modelin bir soruyu paralel yanıtlamasını, kimin ne yazdığını bilmeden birbirini puanlamasını ve cevabını düzeltmesini sağlar.",
   aboutOpen: "Açık kaynak, MIT lisansı.",
-  aboutNoBackend: "Backend yok, analitik yok. Başlattığın model çağrıları dışında hiçbir yere veri gitmez.",
+  aboutNoBackend: "Backend yok, analitik yok. Başlattığın model çağrıları dışında uygulama yalnızca GitHub'dan bu reponun yıldız sayısını ister.",
   aboutKeys:
     "Anahtarlar yalnız bu sekmede (sessionStorage) durur. Hatırlanmayan anahtarlar, tek başına uygulama penceresi kapanınca sekme gibi silinir. Birini hatırlamayı seçersen bu tarayıcıda düz metin olarak saklanır. Modeller ve geçmiş bu tarayıcıda tutulur.",
   aboutTwoAccounts: "Bir sağlayıcının modelleri onun anahtarını paylaşır. Aynı sağlayıcının iki hesabı gerekiyorsa ikincisini o sağlayıcının URL'siyle özel uç nokta olarak ekle: kendi anahtarını tutar.",
