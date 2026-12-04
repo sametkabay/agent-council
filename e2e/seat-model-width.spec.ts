@@ -1,25 +1,29 @@
 // AGE-198: a model id in a seat header is never cut off silently. Its end is as wide as its text, with the longest status chip beside it.
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
-import { addModel, FAKE_KEY, mockProvider, seedPrefs, storedPrefs } from "./helpers.ts";
+import { addModel, seedPrefs, storedPrefs } from "./helpers.ts";
 import { chooseReferee, chooseSeat, question } from "./session.ts";
 
-const MODELS = ["evren/gemma-4-31b", "evren/qwen3.8-flash-next", "evren/deepseek-v4.1-flash"];
+const MODELS = [
+  "claude-haiku-4-5-20251001-seat-alpha",
+  "claude-sonnet-5-seat-bravo-extra-long",
+  "gpt-5-seat-charlie-very-long-id",
+];
+const CATALOG_IDS = ["claude-haiku-4-5-20251001", "claude-sonnet-5", "gpt-5"] as const;
 const SLOW_MODEL = MODELS[2]!;
 const SLOW_MS = 4000;
 /** The longest chip a seat shows beside its name while it is done. */
 const LONGEST_CHIP = "Done · 12.9 s";
 
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-/** The first two seats answer at once; the third holds the session on the stage while they are measured. */
+/** The first two seats answer at once; the third holds via `__zibbySeatDelays` on gpt-5. */
 async function mockHeldCouncil(page: Page, slowMs = SLOW_MS): Promise<void> {
-  const reply = (text: string) => ({ json: { choices: [{ message: { role: "assistant", content: text } }] } });
-  await mockProvider(page, "https://api.openai.com/**", async ({ body }) => {
-    const parsed = JSON.parse(body ?? "{}") as { model?: string };
-    if (parsed.model === SLOW_MODEL) await wait(slowMs);
-    return reply("Close the street on weekends, and review it after a season.");
-  });
+  await page.addInitScript((ms) => {
+    (window as unknown as { __zibbySeatDelays?: Record<string, number> }).__zibbySeatDelays = {
+      "claude-haiku-4-5-20251001": 200,
+      "claude-sonnet-5": 200,
+      "gpt-5": ms,
+    };
+  }, slowMs);
 }
 
 /** The words of each locale this spec presses; the values of src/i18n*.ts. */
@@ -28,26 +32,26 @@ const COPY = {
   tr: { start: /Kurulu başlat/, referee: /Hakem yok/, enterKey: "Anahtarı gir", keyTitle: "API anahtarını gir", keyField: "API anahtarı", saveStart: "Kaydet ve başlat", longChip: /Uzun düşünüyor · \d+ sn/ },
 } as const;
 
-async function startLongNamedSession(page: Page, locale: "en" | "tr" = "en", slowMs = SLOW_MS): Promise<void> {
+async function startLongNamedSession(
+  page: Page,
+  locale: "en" | "tr" = "en",
+  slowMs = SLOW_MS,
+  opts: { tickMs?: number } = {},
+): Promise<void> {
   const copy = COPY[locale];
   await mockHeldCouncil(page, slowMs);
-  for (const model of MODELS) await addModel(page, "OpenAI", model);
+  for (const [i, model] of MODELS.entries()) await addModel(page, "OpenAI", model, CATALOG_IDS[i]);
   await page.evaluate(() => sessionStorage.clear());
   // The library is filled in English; the session runs in the locale under test.
   if (locale === "tr") await seedPrefs(page, { ...(await storedPrefs(page)), locale: "tr" });
   await page.goto("/");
   await expect(page.locator("#setup-question")).toBeVisible();
   await question(page).fill("Should the main street close at weekends?");
-  for (const [n, model] of MODELS.entries()) await chooseSeat(page, n, new RegExp(model.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+  for (const [n, model] of MODELS.entries()) await chooseSeat(page, n, model);
   await chooseReferee(page, copy.referee);
   await page.getByRole("button", { name: copy.start }).click();
-  const needsKey = page.locator(".error-summary").getByRole("button", { name: copy.enterKey });
-  if (await needsKey.isVisible().catch(() => false)) {
-    await needsKey.click();
-    const dialog = page.locator("dialog[open]").filter({ hasText: copy.keyTitle });
-    await dialog.getByLabel(copy.keyField, { exact: true }).fill(FAKE_KEY);
-    await dialog.getByRole("button", { name: copy.saveStart }).click();
-  }
+  // Playwright's fake clock freezes timers; advance enough for the fast seats to finish.
+  if (opts.tickMs !== undefined) await page.clock.runFor(opts.tickMs);
   await expect(page.locator('.cs-seat[data-seat="0"]')).toHaveAttribute("data-status", "done", { timeout: 20_000 });
 }
 
@@ -120,7 +124,7 @@ for (const locale of ["en", "tr"] as const) {
         test.setTimeout(120_000);
         await page.setViewportSize(size);
         await page.clock.install();
-        await startLongNamedSession(page, locale, 12_000);
+        await startLongNamedSession(page, locale, 12_000, { tickMs: 1_500 });
         // The held seat has waited past THINK_LONG_MS (20 s) with no first token.
         await page.clock.fastForward(25_000);
         const slow = page.locator('.cs-seat[data-seat="2"]');

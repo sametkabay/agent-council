@@ -5,7 +5,7 @@
 export const homeEn = {
   homeStageLabel: "Demo: four agents think, write, read each other and revise their answers to a question.",
   homeWelcomeTitle: "Ask a question, let the council debate.",
-  homeWelcomeBody: "Agents write in parallel, read each other and revise. Your keys stay in this browser.",
+  homeWelcomeBody: "Agents write in parallel, read each other and revise. Zibby holds the model keys and bills credits per call.",
   homeAddModel: "Add a model",
   homeHow: "How does it work?",
   homeHowTitle: "How it works",
@@ -23,7 +23,7 @@ export const homeEn = {
 export const homeTr: Record<keyof typeof homeEn, string> = {
   homeStageLabel: "Demo: dört ajan bir soruyu düşünüyor, yazıyor, birbirini okuyor ve cevaplarını revize ediyor.",
   homeWelcomeTitle: "Bir soru sor, kurul tartışsın.",
-  homeWelcomeBody: "Ajanlar paralel yazar, birbirini okur, revize eder. Anahtarların bu tarayıcıda kalır.",
+  homeWelcomeBody: "Ajanlar paralel yazar, birbirini okur, revize eder. Model anahtarlarını Zibby tutar; çağrılar krediden düşülür.",
   homeAddModel: "Model ekle",
   homeHow: "Nasıl çalışır?",
   homeHowTitle: "Nasıl çalışır",

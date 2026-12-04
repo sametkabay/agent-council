@@ -111,7 +111,7 @@ describe("a fresh composer", () => {
 
   it("says what a run costs, and how many calls", () => {
     setup();
-    expect(screen.getByText(/≈ 12 model calls, with your keys\./)).toBeTruthy();
+    expect(screen.getByText(/≈ 12 model calls, billed in Zibby credits\./)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "More agents" }));
     expect(screen.getByText(/≈ 16 model calls/)).toBeTruthy();
   });
@@ -275,12 +275,12 @@ describe("seats come from the library", () => {
     expect(seen.draft.seatModelIds[2]).toBeNull();
   });
 
-  it("a model with no key says so on the chip and in the list", () => {
+  it("on the Zibby line a catalog model is ready without a visitor key", () => {
     setup({ keys: false });
     pick(0, "GPT x");
-    expect(chip(0).getAttribute("data-state")).toBe("nokey");
+    expect(chip(0).getAttribute("data-state")).toBe("ready");
     fireEvent.click(chip(1));
-    expect(within(screen.getByRole("listbox")).getAllByText("Key missing")).toHaveLength(2);
+    expect(within(screen.getByRole("listbox")).queryByText("Key missing")).toBeNull();
   });
 
   it("a model that needs no key never says 'key missing'", () => {

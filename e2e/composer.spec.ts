@@ -1,7 +1,7 @@
 // The new-session composer (the first half of E6/E7 in the spec). No model is typed; providers are mocked.
 import { expect, test } from "./fixtures.ts";
-import { addModel, dumpIndexedDb, FAKE_KEY, mockProvider, seedPrefs } from "./helpers.ts";
-import { chooseReferee, chooseSeat, form, open, question, seat, startButton, twoModels } from "./session.ts";
+import { dumpIndexedDb, seedPrefs } from "./helpers.ts";
+import { chooseReferee, chooseSeat, chooseThreeSeats, form, open, question, seat, startButton, twoModels } from "./session.ts";
 
 test.describe("E6 · the composer", () => {
   test("no model is typed: seats come from the library, the referee starts unchosen and blocks the start", async ({ page }) => {
@@ -14,9 +14,9 @@ test.describe("E6 · the composer", () => {
     await expect(page.locator("#setup-referee")).toContainText("Choose…");
 
     await question(page).fill("Which one should we pick?");
-    await chooseSeat(page, 0, /GPT|gpt-x/);
-    await chooseSeat(page, 1, /claude-y/);
-    await chooseSeat(page, 2, /gpt-x/);
+    await chooseSeat(page, 0, /GPT-5/);
+    await chooseSeat(page, 1, /Claude Sonnet/);
+    await chooseSeat(page, 2, /Claude Haiku/);
     await startButton(page).click();
     const summary = page.locator(".error-summary");
     await expect(summary).toBeVisible();
@@ -27,10 +27,9 @@ test.describe("E6 · the composer", () => {
   test("the ready home opens at the top with Start on the first screen, and the referee starts neutral (B18, B29)", async ({ page, isMobile }) => {
     test.skip(isMobile, "the first screen of a 1440×900 desktop");
     await page.setViewportSize({ width: 1440, height: 900 });
-    // The first model: Settings closes, the question takes the focus, the page does not move.
-    await addModel(page, "OpenAI", "gpt-x");
-    await page.keyboard.press("Escape");
-    await expect(question(page)).toBeFocused();
+    // Catalog already seeds models on Zibby; open home and keep Start on the first screen.
+    await page.goto("/");
+    await expect(question(page)).toBeVisible();
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
     const box = await startButton(page).boundingBox();
     expect(box).not.toBeNull();
@@ -77,43 +76,36 @@ test.describe("E6 · the composer", () => {
     }
   });
 
-  test("a model without a key: the summary offers the key, and saving it starts the council", async ({ page }) => {
-    const seen = await mockProvider(page, "https://api.openai.com/**", () => ({ json: { choices: [{ message: { content: "{}" } }] } }));
+  test("starting a session never asks for a visitor API key", async ({ page }) => {
     await twoModels(page);
     await page.goto("/");
     await question(page).fill("Which one should we pick?");
-    for (const n of [0, 1, 2]) await chooseSeat(page, n, /gpt-x/);
+    await chooseThreeSeats(page);
     await chooseReferee(page, /No referee/);
     await startButton(page).click();
-    await page.locator(".error-summary").getByRole("button", { name: "Enter the key" }).click();
-    const dialog = page.locator("dialog[open]").filter({ hasText: "Enter the API key" });
-    await dialog.getByLabel("API key", { exact: true }).fill(FAKE_KEY);
-    await dialog.getByRole("button", { name: "Save and start" }).click();
+    await expect(page.locator("dialog[open]").filter({ hasText: "Enter the API key" })).toHaveCount(0);
     await expect(page.getByRole("list", { name: "Progress of the council" })).toBeVisible();
-    await expect.poll(() => seen.length).toBeGreaterThan(0);
-    expect(seen[0]!.headers.authorization).toBe(`Bearer ${FAKE_KEY}`);
   });
+
 
   test("the last choice comes back after a reload, and Ctrl/⌘+Enter submits the form", async ({ page, isMobile }) => {
     test.skip(isMobile, "a keyboard shortcut");
-    await mockProvider(page, "https://api.openai.com/**", () => ({ json: { choices: [{ message: { content: "{}" } }] } }));
     await twoModels(page);
     await page.goto("/");
     await question(page).fill("Which one should we pick?");
-    for (const n of [0, 1, 2]) await chooseSeat(page, n, /gpt-x/);
+    await chooseThreeSeats(page);
     await chooseReferee(page, /No referee/);
     // The record is written a moment after the choice; reloading earlier would race it.
     await expect.poll(() => dumpIndexedDb(page)).toContain('"referee":"none"');
     await page.reload();
-    await expect(seat(page, 0)).toContainText("gpt-x");
+    await expect(seat(page, 0)).toContainText("Claude Haiku");
     await expect(page.locator("#setup-referee")).toContainText("No referee");
     await expect(page.getByText("your last choice").first()).toBeVisible();
     await expect(question(page)).toHaveValue("");
 
-    // The keys are gone with the tab, so submitting by keyboard reaches the same key summary as the button.
     await question(page).fill("Again?");
     await question(page).press("ControlOrMeta+Enter");
-    await expect(page.locator(".error-summary")).toBeVisible();
+    await expect(page.getByRole("list", { name: "Progress of the council" })).toBeVisible();
   });
 
   test("single-key shortcuts work outside the question and can be turned off in General", async ({ page, isMobile }) => {

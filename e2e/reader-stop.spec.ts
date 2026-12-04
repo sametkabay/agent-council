@@ -1,110 +1,31 @@
 // AGE-157: the seat reader opens on a live session (while a seat writes and after it finishes), and the
 // user can stop a run: a confirm that starts on "Keep going", a partial result and a "Stopped" History row.
-// The provider is a fetch stand-in inside the page: the test releases each piece. No request leaves the preview.
+// Gated first-round answers use `window.__zibbyStreamGate` in the kit mock.
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
-import { addModel, FAKE_KEY, seedPrefs, storedPrefs } from "./helpers.ts";
-import { chooseReferee, chooseSeat, mockCouncil, question } from "./session.ts";
+import { seedPrefs, storedPrefs } from "./helpers.ts";
+import { chooseReferee, chooseThreeSeats, mockCouncil, question, twoModels } from "./session.ts";
 
-declare global {
-  interface Window {
-    __gate: number;
-    __calls: number;
-  }
-}
-
-/**
- * First-round answers of `api.openai.com` stream in stages released by `window.__gate`. The first call
- * (seat 1) may run to its end at gate 4; the others stop after stage 3 and wait until the request is aborted,
- * which is what a stop does. Every other call is answered by `mockCouncil` in one piece.
- */
-async function streamUntilStopped(page: Page): Promise<void> {
+async function armStreamGate(page: Page): Promise<void> {
   await page.addInitScript(() => {
-    window.__gate = 0;
-    window.__calls = 0;
-    const real = window.fetch.bind(window);
-    window.fetch = async (input, init) => {
-      const url =
-        typeof input === "string"
-          ? input
-          : input instanceof URL
-            ? input.href
-            : input.url;
-      const body = typeof init?.body === "string" ? init.body : "";
-      if (
-        !url.startsWith("https://api.openai.com/") ||
-        !body.includes('"stream":true') ||
-        !body.includes("Write your own answer")
-      ) {
-        return real(input, init);
-      }
-      const id = window.__calls;
-      window.__calls += 1;
-      const signal = init?.signal ?? undefined;
-      const encoder = new TextEncoder();
-      const event = (
-        delta: Record<string, unknown>,
-        finish: string | null = null,
-      ) =>
-        encoder.encode(
-          `data: ${JSON.stringify({ choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`,
-        );
-      const stages = [
-        [event({ reasoning_content: "Weighing both sides. " })],
-        [
-          event({ content: "Close the street " }),
-          event({ content: "on weekends " }),
-        ],
-        [event({ content: "and review it " })],
-        [
-          event({ content: "after a season." }, "stop"),
-          encoder.encode("data: [DONE]\n\n"),
-        ],
-      ];
-      const last = id === 0 ? stages.length : stages.length - 1;
-      let stage = 0;
-      let index = 0;
-      const stream = new ReadableStream<Uint8Array>({
-        async pull(controller) {
-          while (stage < last && window.__gate <= stage) {
-            if (signal?.aborted)
-              return controller.error(
-                new DOMException("Aborted", "AbortError"),
-              );
-            await new Promise((resolve) => setTimeout(resolve, 15));
-          }
-          if (stage >= last) {
-            // Nothing more is coming for this call: wait for the stop.
-            if (stage >= stages.length) return controller.close();
-            await new Promise<void>((resolve) => {
-              if (signal?.aborted) return resolve();
-              signal?.addEventListener("abort", () => resolve(), {
-                once: true,
-              });
-            });
-            return controller.error(new DOMException("Aborted", "AbortError"));
-          }
-          const chunks = stages[stage];
-          if (!chunks) return controller.close();
-          controller.enqueue(chunks[index] as Uint8Array);
-          index += 1;
-          if (index === chunks.length) {
-            stage += 1;
-            index = 0;
-          }
-        },
-      });
-      return new Response(stream, {
-        status: 200,
-        headers: { "content-type": "text/event-stream" },
-      });
+    (window as unknown as {
+      __zibbyStreamGate: { gate: number; calls: number; holdOthers: boolean; finishModel: string };
+    }).__zibbyStreamGate = {
+      gate: 0,
+      calls: 0,
+      holdOthers: true,
+      // Seat 0 is Claude Haiku — it finishes; the other seats wait for Stop.
+      finishModel: "claude-haiku-4-5-20251001",
     };
   });
 }
 
 const release = (page: Page, stage: number) =>
-  page.evaluate((value) => (window.__gate = value), stage);
+  page.evaluate((value) => {
+    (window as unknown as { __zibbyStreamGate: { gate: number } }).__zibbyStreamGate.gate = value;
+  }, stage);
+
 // The run bar on a desktop, the status bar on a phone: not the confirm's own "Stop".
 const stopButton = (page: Page, name: string) =>
   page
@@ -145,10 +66,6 @@ const COPY = {
     composer: /What do you want to ask the council\?/,
     start: /Start the council/,
     referee: /No referee/,
-    enterKey: "Enter the key",
-    keyTitle: "Enter the API key",
-    saveStart: "Save and start",
-    keyField: "API key",
     stopButton: "Stop",
     stopTitle: "Stop the session?",
     stopBody: "Finished answers are saved.",
@@ -166,10 +83,6 @@ const COPY = {
     composer: /Kurula ne sormak istersin\?/,
     start: /Kurulu başlat/,
     referee: /Hakem yok/,
-    enterKey: "Anahtarı gir",
-    keyTitle: "API anahtarını gir",
-    saveStart: "Kaydet ve başlat",
-    keyField: "API anahtarı",
     stopButton: "Durdur",
     stopTitle: "Oturum durdurulsun mu?",
     stopBody: "Tamamlanan cevaplar kaydedilir.",
@@ -195,10 +108,9 @@ for (const locale of ["en", "tr"] as const) {
       }, info) => {
         test.setTimeout(120_000);
         await page.emulateMedia({ colorScheme: theme });
+        await twoModels(page);
         await mockCouncil(page);
-        await streamUntilStopped(page);
-        await addModel(page, "OpenAI", "gpt-x");
-        await page.evaluate(() => sessionStorage.clear());
+        await armStreamGate(page);
         // The setup above runs in English; the session itself runs in the locale under test.
         if (locale === "tr") await seedPrefs(page, { ...(await storedPrefs(page)), locale: "tr" });
 
@@ -206,20 +118,9 @@ for (const locale of ["en", "tr"] as const) {
         const composer = page.getByRole("form", { name: copy.composer });
         await expect(composer).toBeVisible();
         await question(page).fill("Should the main street close at weekends?");
-        for (const n of [0, 1, 2]) await chooseSeat(page, n, /gpt-x/);
+        await chooseThreeSeats(page);
         await chooseReferee(page, copy.referee);
         await page.getByRole("button", { name: copy.start }).click();
-        const needsKey = page
-          .locator(".error-summary")
-          .getByRole("button", { name: copy.enterKey });
-        if (await needsKey.isVisible().catch(() => false)) {
-          await needsKey.click();
-          const dialog = page
-            .locator("dialog[open]")
-            .filter({ hasText: copy.keyTitle });
-          await dialog.getByLabel(copy.keyField, { exact: true }).fill(FAKE_KEY);
-          await dialog.getByRole("button", { name: copy.saveStart }).click();
-        }
 
         const readButton = (n: number) =>
           page.locator(`.cs-seat[data-seat="${n}"] .idea-card__read`);

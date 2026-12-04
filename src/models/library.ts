@@ -53,9 +53,10 @@ export function createMemoryModelsPort(): ModelsPort {
 export type KeyState = "none" | "session" | "device" | "missing";
 
 export function keyState(entry: Pick<ModelEntry, "provider" | "auth" | "keyRef">, vault: KeyVault): KeyState {
-  if (effectiveAuth(entry.provider, entry.auth) === "none") return "none";
-  if (!vault.has(entry.keyRef)) return "missing";
-  return vault.isRemembered(entry.keyRef) ? "device" : "session";
+  // Zibby line: visitors never hold provider keys; credits cover every catalog call.
+  void entry;
+  void vault;
+  return "none";
 }
 
 /** The models that read their key from this vault slot. */

@@ -39,8 +39,13 @@ describe("plain-text key warning", () => {
   it("says unremembered keys die with a standalone window", () => {
     expect(messages.en.keySessionOnlyHint).toMatch(/standalone/i);
     expect(messages.tr.keySessionOnlyHint).toMatch(/tek başına/i);
-    expect(messages.en.aboutKeys).toMatch(/standalone/i);
-    expect(messages.tr.aboutKeys).toMatch(/tek başına/i);
+  });
+
+  it("About says Zibby holds keys and bills credits", () => {
+    expect(messages.en.aboutKeys).toMatch(/Zibby/i);
+    expect(messages.en.aboutKeys).toMatch(/credits/i);
+    expect(messages.tr.aboutKeys).toMatch(/Zibby/i);
+    expect(messages.tr.aboutKeys).toMatch(/kredi/i);
   });
 });
 

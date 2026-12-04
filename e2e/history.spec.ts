@@ -34,7 +34,7 @@ test.describe("E6 · a whole session", () => {
     await runCouncil(page, "Should the main street close at weekends?");
 
     // The result card, then the inspector from the result.
-    await expect(page.locator(".result")).toContainText("Answer");
+    await expect(page.locator(".result")).toContainText("Mock reply");
     await expect(page.getByRole("button", { name: /New session|Start another session/ }).first()).toBeVisible();
     await page.getByRole("button", { name: "Inspect the process" }).click();
     await expect(replayView(page)).toBeVisible();
@@ -129,7 +129,7 @@ test.describe("E9 · History", () => {
     await mockCouncil(page);
     await twoModels(page);
     await runCouncil(page, "Should the main street close at weekends?");
-    await expect(page.locator(".result")).toContainText("Answer");
+    await expect(page.locator(".result")).toContainText("Mock reply");
     await page.goto("/#history");
     await page.reload();
     await expect(drawer(page)).toBeVisible();

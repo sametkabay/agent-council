@@ -1,5 +1,5 @@
 import type { Locale } from "./i18n";
-import { applyThemeColorMeta } from "./pwa/themeColor";
+import { applyThemeColorMeta } from "./themeColor";
 
 /** What the user picked. `system` follows the OS and is the default. */
 export type Theme = "light" | "dark" | "system";

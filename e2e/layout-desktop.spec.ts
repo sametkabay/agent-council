@@ -1,7 +1,7 @@
 // AGE-70: on a desktop screen the page does not scroll; only the log panel does. The header spans the full width.
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
-import { chooseReferee, chooseSeat, form, mockCouncil, pressReplay, question, startButton, twoModels } from "./session.ts";
+import { chooseReferee, chooseThreeSeats, form, mockCouncil, pressReplay, question, startButton, twoModels } from "./session.ts";
 
 test.use({ viewport: { width: 1440, height: 900 }, locale: "en-US" });
 
@@ -77,16 +77,9 @@ test.describe("AGE-70 · desktop layout at 1440×900", () => {
     await expect(form(page)).toBeVisible();
     await expectHeaderFlush(page);
     await question(page).fill("Should the main street close at weekends?");
-    for (const n of [0, 1, 2]) await chooseSeat(page, n, /gpt-x/);
+    await chooseThreeSeats(page);
     await chooseReferee(page, /No referee/);
     await startButton(page).click();
-    const needsKey = page.locator(".error-summary").getByRole("button", { name: "Enter the key" });
-    if (await needsKey.isVisible().catch(() => false)) {
-      await needsKey.click();
-      const dialog = page.locator("dialog[open]").filter({ hasText: "Enter the API key" });
-      await dialog.getByLabel("API key", { exact: true }).fill("sk-test-0000");
-      await dialog.getByRole("button", { name: "Save and start" }).click();
-    }
     await expect(page.getByRole("list", { name: "Progress of the council" })).toBeVisible();
     await expect(page.locator(".app")).toHaveAttribute("data-screen", "running");
     await expectHeaderFlush(page);

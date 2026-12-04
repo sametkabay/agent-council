@@ -3,7 +3,7 @@ import { redactEvent } from "@/core/redact";
 import { toCouncilConfig, type CouncilProfileConfig } from "@/core/config";
 import { shortenWithGates, type ShortenOutcome } from "@/core/summary";
 import type { CouncilEvent, LiveEvent, ModelClient } from "@/core/types";
-import { createHttpModel } from "@/providers-http";
+import { createHttpModel, createZibbyModel } from "@/providers-http";
 import { redactRecord, type SessionRecord } from "@/storage/db";
 import type { KeyVault } from "@/vault/keyVault";
 
@@ -17,7 +17,10 @@ export interface RunInput {
    * returned record replaces the stored one. `config` and `question` should be the record's own.
    */
   resume?: Pick<SessionRecord, "events" | "createdAt" | "lazy">;
-  /** Tests pass a fake fetch. The default is the browser's. */
+  /**
+   * Tests pass a fake fetch to exercise the HTTP client path. Production omits this and uses the
+   * Zibby App Kit client (no visitor keys).
+   */
   fetch?: typeof fetch;
   seed?: number;
   onEvent?: (event: CouncilEvent) => void;
@@ -38,6 +41,8 @@ export interface RunInput {
   onResume?: (listener: (away: { hiddenAt: number }) => void) => () => void;
   /** See `HttpModelOptions.onDeadStream`. */
   onDeadStream?: () => void;
+  /** Zibby contract §5: ask before retrying a `session_cap_reached` call with `capAck`. */
+  confirmSessionCap?: (details: { spentCr: number | null; capCr: number | null }) => Promise<boolean>;
 }
 
 function randomSeed(): number {
@@ -50,25 +55,41 @@ function modelFor(
   fetchImpl?: typeof fetch,
   onResume?: RunInput["onResume"],
   onDeadStream?: RunInput["onDeadStream"],
+  confirmSessionCap?: RunInput["confirmSessionCap"],
 ): ModelClient {
-  return createHttpModel({
+  const timeoutMs = (config.limits?.callTimeoutSec ?? 240) * 1000;
+  const concurrency = config.limits?.concurrency.http ?? 4;
+  // Unit tests inject `fetch` and keep the HTTP path. Production always uses Zibby.
+  if (fetchImpl !== undefined) {
+    return createHttpModel({
+      profiles: config.profiles,
+      seats: config.defaults.seats,
+      getKey: (keyRef) => vault.get(keyRef),
+      getHeaders: (keyRef, names) => vault.getHeaders(keyRef, names),
+      secrets: () => vault.secrets(),
+      timeoutMs,
+      concurrency,
+      fetch: fetchImpl,
+      ...(onResume === undefined ? {} : { onResume }),
+      ...(onDeadStream === undefined ? {} : { onDeadStream }),
+    });
+  }
+  return createZibbyModel({
     profiles: config.profiles,
     seats: config.defaults.seats,
-    getKey: (keyRef) => vault.get(keyRef),
-    getHeaders: (keyRef, names) => vault.getHeaders(keyRef, names),
+    timeoutMs,
+    concurrency,
     secrets: () => vault.secrets(),
-    timeoutMs: (config.limits?.callTimeoutSec ?? 240) * 1000,
-    concurrency: config.limits?.concurrency.http ?? 4,
-    ...(fetchImpl === undefined ? {} : { fetch: fetchImpl }),
     ...(onResume === undefined ? {} : { onResume }),
     ...(onDeadStream === undefined ? {} : { onDeadStream }),
+    ...(confirmSessionCap === undefined ? {} : { confirmSessionCap }),
   });
 }
 
 /**
- * Runs one council against the user's own providers. Nothing raw leaves here (analysis §8.4):
- * every live event goes through `redactEvent` before `onEvent` and `onProgress`, and the returned record, failed
- * or not, is `redactRecord`ed with the vault's keys. `saveSession` scrubs again; that is a no-op.
+ * Runs one council through Zibby (production) or a test HTTP fake. Nothing raw leaves here
+ * (analysis §8.4): every live event goes through `redactEvent` before `onEvent` and `onProgress`,
+ * and the returned record, failed or not, is `redactRecord`ed with the vault's keys.
  */
 export async function runSession(input: RunInput): Promise<SessionRecord> {
   const record = await runRaw(input);
@@ -80,7 +101,7 @@ export const MODEL_CALL_RETRIES = 3;
 
 async function runRaw(input: RunInput): Promise<SessionRecord> {
   const { config, question, vault } = input;
-  const model = modelFor(config, vault, input.fetch, input.onResume, input.onDeadStream);
+  const model = modelFor(config, vault, input.fetch, input.onResume, input.onDeadStream, input.confirmSessionCap);
   const resume = input.resume;
   const created = resume?.events.find((event) => event.type === "session.created");
   const seed = resume ? Number(created?.data.seed) : (input.seed ?? randomSeed());

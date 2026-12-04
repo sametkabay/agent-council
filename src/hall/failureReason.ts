@@ -14,6 +14,7 @@ export type FailureKind =
   | "endpoint_not_found"
   | "timeout"
   | "rate_limited"
+  | "insufficient_credits"
   | "provider_error"
   | "network"
   | "other";
@@ -36,6 +37,7 @@ export const FAILURE_WORD: Record<Exclude<FailureKind, "other" | "provider_error
   endpoint_not_found: "stage_reason_endpointNotFound",
   timeout: "stage_reason_timeout",
   rate_limited: "stage_reason_rateLimited",
+  insufficient_credits: "stage_reason_insufficientCredits",
   network: "stage_reason_network",
 };
 
@@ -46,6 +48,8 @@ const MODEL_NAMED =
 const TIMEOUT_WORDS = /timed? ?out|timeout/i;
 const NETWORK_WORDS = /network|cors|failed to fetch|fetch failed|load failed|connection/i;
 const MISSING_KEY = /^No API key|^No value for the/i;
+/** Zibby `insufficient_credits` (HTTP 402) — not the session spending cap. */
+const INSUFFICIENT_CREDITS = /insufficient_credits|not enough(?:\s+\w+)*\s+credits|\/credits/i;
 
 /** The failure's kind and status, from the message of a `call.failed` or `session.failed` event. */
 export function classifyFailure(message: string): FailureReason {
@@ -57,6 +61,8 @@ export function classifyFailure(message: string): FailureReason {
     if (status === 404) return { kind: MODEL_NAMED.test(message) ? "model_not_found" : "endpoint_not_found", status };
     if (status === 408) return { kind: "timeout", status };
     if (status === 429) return { kind: "rate_limited", status };
+    // Zibby bills credits on the host; 402 with a credit top-up cue is not a generic "other".
+    if (status === 402 && INSUFFICIENT_CREDITS.test(message)) return { kind: "insufficient_credits", status };
     if (status >= 500) return { kind: "provider_error", status };
     // A 400 is the request's fault. Providers answer every bad request with `invalid_request`, so only a
     // message that also names the model says it is the model; any other 400 is a plain rejected request.
@@ -67,5 +73,6 @@ export function classifyFailure(message: string): FailureReason {
   if (MISSING_KEY.test(reason)) return { kind: "key_missing", status: null };
   if (TIMEOUT_WORDS.test(reason)) return { kind: "timeout", status: null };
   if (NETWORK_WORDS.test(reason)) return { kind: "network", status: null };
+  if (INSUFFICIENT_CREDITS.test(reason)) return { kind: "insufficient_credits", status: null };
   return { kind: "other", status: null };
 }

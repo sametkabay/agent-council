@@ -7,7 +7,7 @@ import { createCheckpointWriter } from "@/hall/checkpoint";
 import { createTabWatch } from "@/hall/tabWatch";
 import { holdWakeLock } from "@/hall/wakeLock";
 import { wasStopped } from "@/hall/stopped";
-import { beatWhileRunning, canResume, missingKeys, recoverCheckpoints, runIsLive, type MissingKey } from "@/hall/resume";
+import { beatWhileRunning, canResume, recoverCheckpoints, runIsLive } from "@/hall/resume";
 import { DEMO_NAMES, DEMO_REFEREE } from "@/hall/demo";
 import { useStage } from "@/hall/useStage";
 import { HistoryDrawer } from "@/history/HistoryDrawer";
@@ -24,11 +24,9 @@ import {
   validateSetup,
   withSeat,
   type SetupDraft,
-  type SetupIssue,
 } from "@/hall/setup";
 import { HomeReady } from "@/home/HomeReady";
 import { ShortcutsDialog } from "@/home/ShortcutsDialog";
-import { KeyPromptDialog } from "@/models/KeyPromptDialog";
 import { loadDemoRecording, recordedNames } from "@/replay/demoPlayer";
 import { buildExport, downloadText, exportFileName, metaFromEvents, readImportFile } from "@/replay/io";
 import { namesFromConfig } from "@/replay/names";
@@ -40,6 +38,7 @@ import { redactText } from "@/core/redact";
 import type { CouncilEvent, LiveEvent } from "@/core/types";
 import { translate, type MessageKey } from "@/i18n";
 import { createMemoryModelsPort } from "@/models/library";
+import { sanitizeZibbyModels } from "@/models/zibbySeed";
 import { loadPrefs, PREFS_KEY } from "@/prefs";
 import { isReducedMotion } from "@/ui/reducedMotion";
 import { SettingsDialog } from "@/settings/SettingsDialog";
@@ -53,18 +52,17 @@ import {
   type SessionStore,
 } from "@/storage/db";
 import { createBrowserVault } from "@/vault/keyVault";
-import { PwaNotices } from "@/pwa/PwaNotices";
 import { Banner } from "@/ui/Banner";
 import { Button } from "@/ui/Button";
 import { ToastProvider } from "@/ui/Toast";
 import { TopBar } from "@/ui/TopBar";
+import { useConfirm } from "@/ui/useConfirm";
 import { useHashRoute } from "@/ui/useHashRoute";
 import { usePrefs } from "@/ui/usePrefs";
 import { useSettingsShortcut } from "@/ui/useSettingsShortcut";
 import { useSingleKeyShortcuts } from "@/ui/useShortcuts";
 
 type View = "setup" | "running" | "result" | "replay";
-type KeyIssue = Extract<SetupIssue, { code: "key_missing" }>;
 
 /** Names a run was started with, kept so the stage does not rename its seats when the library changes. */
 interface RunNames {
@@ -81,11 +79,7 @@ export default function App() {
   const [view, setView] = useState<View>("setup");
   const [draft, setDraft] = useState<SetupDraft>(createInitialSetup);
   const [question, setQuestion] = useState("");
-  const [keysTick, setKeysTick] = useState(0);
   const [restored, setRestored] = useState({ seats: false, referee: false });
-  const [keyPrompt, setKeyPrompt] = useState<KeyIssue | null>(null);
-  /** A resume that waits for a key: the session and the first slot it still needs. */
-  const [resumeAsk, setResumeAsk] = useState<{ record: SessionRecord; missing: MissingKey } | null>(null);
   /** The question of the session on the stage (a resumed one has its own, not the composer's). */
   const [runQuestion, setRunQuestion] = useState("");
   const [helpOpen, setHelpOpen] = useState(false);
@@ -118,8 +112,8 @@ export default function App() {
   const storeRef = useRef<SessionStore | null>(null);
   /** The running session's stop switch; `null` when none runs. */
   const runAbort = useRef<AbortController | null>(null);
-  /** True while `runAbort` holds a controller — PWA Reload would cut in-flight calls. */
-  const [liveRun, setLiveRun] = useState(false);
+  /** True while `runAbort` holds a controller (kept for session lifecycle bookkeeping). */
+  const [, setLiveRun] = useState(false);
   // The model library lives in IndexedDB; where that is not there it lives in memory, with a notice.
   const [store, setStore] = useState<SessionStore | null>(null);
   const [storageFailed, setStorageFailed] = useState(false);
@@ -149,6 +143,10 @@ export default function App() {
   }
   const focusAfterSettings = useRef(false);
   const t = (key: MessageKey, vars?: Record<string, string | number>) => translate(locale, key, vars);
+  const { ask: askConfirm, element: confirmElement } = useConfirm({
+    cancel: t("confirmCancel"),
+    close: t("confirmClose"),
+  });
 
   /**
    * Moves to the question field and shows where it is for 400 ms (§3.3). False when it is not on screen.
@@ -202,6 +200,23 @@ export default function App() {
         storeRef.current = store;
         // Once per database; a failure leaves it unmarked, so the next load tries again.
         await store.migrateLegacyConfig().catch(() => []);
+        // Zibby catalog: seed or remap the library; never keep visitor provider keys on this line.
+        vault.clearAll();
+        const listed = await store.listModels().catch(() => []);
+        const catalog = sanitizeZibbyModels(listed);
+        if (
+          catalog.length !== listed.length ||
+          catalog.some((row, i) => row.id !== listed[i]?.id || row.model !== listed[i]?.model || row.provider !== listed[i]?.provider)
+        ) {
+          try {
+            // putModels overwrites by id in one transaction; no clearModels first (a failed put
+            // would otherwise leave an empty library).
+            await store.putModels(catalog);
+          } catch {
+            // Keep the previous list rather than wiping rows after a failed rewrite.
+            if (live) setError(t("storageError"));
+          }
+        }
         // A run the tab did not outlive (a reload, a crash) becomes a failed session the user can continue.
         await recoverCheckpoints(store, { busy: runIsLive(Date.now()), secrets: () => vault.secrets() }).catch(() => 0);
         const saved = await store.loadComposer().catch(() => null);
@@ -212,8 +227,10 @@ export default function App() {
         composerLoaded.current = true;
         if (live) setStore(store);
       })
-      .catch(() => {
+      .catch(async () => {
         // Not a save error: the banner under the top bar says the session runs in memory (ui-ux-v2 §8.4).
+        vault.clearAll();
+        await memoryPort.putModels(sanitizeZibbyModels([])).catch(() => undefined);
         setStorageFailed(true);
       });
     return () => {
@@ -285,10 +302,9 @@ export default function App() {
   };
 
   const issues = useMemo(
-    () => validateSetup(draft, { question, models: library.models, hasKey: (keyRef) => vault.has(keyRef) }),
-    // `keysTick` stands for "a key changed in the vault".
-    // oxlint-disable-next-line react/exhaustive-deps
-    [draft, question, library.models, vault, keysTick],
+    // Zibby bills credits — no visitor API keys.
+    () => validateSetup(draft, { question, models: library.models, hasKey: () => true }),
+    [draft, question, library.models],
   );
 
   // A model saved from "Add a new model…" goes to the seat that asked for it.
@@ -357,14 +373,8 @@ export default function App() {
     await execute({ config, question: question.trim() });
   };
 
-  /** "Continue" on a failed or stopped session: asks for the keys the vault lacks, then goes on from the log. */
+  /** "Continue" on a failed or stopped session: Zibby needs no visitor keys. */
   const resumeSession = (target: SessionRecord) => {
-    const missing = missingKeys(target.config, (keyRef) => vault.has(keyRef));
-    if (missing[0]) {
-      setResumeAsk({ record: target, missing: missing[0] });
-      return;
-    }
-    setResumeAsk(null);
     void execute({ config: target.config, question: target.question, resume: target });
   };
 
@@ -415,6 +425,22 @@ export default function App() {
         signal: abort.signal,
         onResume: watch.onResume,
         onDeadStream: () => setAwayNotice(true),
+        confirmSessionCap: async ({ spentCr, capCr }) => {
+          const detail =
+            spentCr !== null && capCr !== null
+              ? t("zibbyCapDetail", { spent: spentCr, cap: capCr })
+              : "";
+          return askConfirm({
+            title: t("zibbyCapTitle"),
+            body: (
+              <>
+                {detail ? <p>{detail}</p> : null}
+                <p>{t("zibbyCapBody")}</p>
+              </>
+            ),
+            confirmLabel: t("zibbyCapConfirm"),
+          });
+        },
       });
       progressBatch.flush();
       // A stopped session does not replay what it never got to: the table settles at once.
@@ -551,6 +577,10 @@ export default function App() {
   const resetAll = async () => {
     await storeRef.current?.resetAll();
     vault.clearAll();
+    const store = storeRef.current;
+    if (store) await store.putModels(sanitizeZibbyModels([])).catch(() => undefined);
+    else await memoryPort.putModels(sanitizeZibbyModels([])).catch(() => undefined);
+    await library.refresh();
     globalThis.localStorage?.removeItem(PREFS_KEY);
     updatePrefs(loadPrefs(undefined, globalThis.navigator?.language ?? "en"));
     setDraft(createInitialSetup());
@@ -629,10 +659,6 @@ export default function App() {
   const startNow = () => {
     void start();
   };
-  const keyIssueModels = keyPrompt ? library.models.filter((model) => keyPrompt.modelIds.includes(model.id)) : [];
-  const startsAfterKey =
-    keyPrompt !== null &&
-    issues.every((issue) => issue.code === "key_missing" && issue.keyRef === keyPrompt.keyRef);
   const ambientHome = screen === "setup" && (homeMode === "ambient" || homeMode === "ambient-once" || exit.leaving);
   const loading = (
     <p className="panel note" role="status">
@@ -680,11 +706,6 @@ export default function App() {
             </Banner>
           </div>
         ) : null}
-        <PwaNotices
-          t={t}
-          liveSession={liveRun}
-          overlay={screen === "running" || screen === "replay"}
-        />
         <main {...(screen === "setup" ? { "data-home": homeMode } : {})}>
           {error ? (
             <p className="panel notice" role="alert">
@@ -725,7 +746,7 @@ export default function App() {
                   pendingSeat.current = { seat, known: new Set(library.models.map((model) => model.id)) };
                   openSettings("models", "new");
                 },
-                onEnterKey: setKeyPrompt,
+                onEnterKey: () => openSettings("models"),
                 onTestModel: (modelId) => {
                   setFocusModelId(modelId);
                   openSettings("models");
@@ -819,40 +840,6 @@ export default function App() {
           }}
         />
         <ShortcutsDialog t={t} open={helpOpen} singleKeys={prefs.shortcuts} onClose={() => setHelpOpen(false)} />
-        {keyPrompt ? (
-          <KeyPromptDialog
-            t={t}
-            open
-            provider={keyPrompt.provider}
-            keyRef={keyPrompt.keyRef}
-            models={keyIssueModels}
-            vault={vault}
-            submitLabel={startsAfterKey && question.trim() !== "" ? t("cmpSaveAndStart") : t("mdlSave")}
-            onSaved={() => {
-              setKeysTick((tick) => tick + 1);
-              const startToo = startsAfterKey;
-              setKeyPrompt(null);
-              if (startToo) startNow();
-            }}
-            onClose={() => setKeyPrompt(null)}
-          />
-        ) : null}
-        {resumeAsk ? (
-          <KeyPromptDialog
-            t={t}
-            open
-            provider={resumeAsk.missing.provider}
-            keyRef={resumeAsk.missing.keyRef}
-            models={resumeAsk.missing.labels.map((label) => ({ label }))}
-            vault={vault}
-            submitLabel={t("result_resumeKeys")}
-            onSaved={() => {
-              setKeysTick((tick) => tick + 1);
-              resumeSession(resumeAsk.record);
-            }}
-            onClose={() => setResumeAsk(null)}
-          />
-        ) : null}
         <SettingsDialog
           t={t}
           locale={locale}
@@ -888,6 +875,7 @@ export default function App() {
             if (library.models.length > 0) setWatching(true);
           }}
         />
+        {confirmElement}
       </div>
     </ToastProvider>
   );

@@ -224,7 +224,7 @@ describe("Settings → General", () => {
     render(<App />);
     openSettings();
     fireEvent.click(inDialog().getByRole("tab", { name: "Models" }));
-    expect(await inDialog().findByText("No models yet")).toBeTruthy();
+    expect(await inDialog().findByRole("list", { name: "Saved models" })).toBeTruthy();
     fireEvent.click(inDialog().getByRole("tab", { name: "Data" }));
     expect(inDialog().getByRole("button", { name: "Reset all local data" })).toBeTruthy();
     fireEvent.click(inDialog().getByRole("tab", { name: "About" }));

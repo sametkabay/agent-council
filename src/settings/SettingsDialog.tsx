@@ -83,6 +83,15 @@ export function SettingsDialog({
     });
   };
 
+  /** Escape / close on a model form leaves the list (same as Cancel); on the list it closes Settings. */
+  const requestClose = () => {
+    if (tab === "models" && sub) {
+      guard(() => onNavigate(null));
+      return;
+    }
+    guard(onClose);
+  };
+
   const tabs: readonly TabItem[] = [
     { id: "general", label: t("tabGeneral"), icon: <SlidersHorizontal size={18} strokeWidth={1.75} /> },
     { id: "models", label: t("tabModels"), icon: <Cpu size={18} strokeWidth={1.75} /> },
@@ -91,7 +100,7 @@ export function SettingsDialog({
   ];
   return (
     <>
-      <Dialog open={open} onClose={() => guard(onClose)} title={t("settings")} closeLabel={t("settingsClose")} size="lg" sheetOnPhone flush className="settings">
+      <Dialog open={open} onClose={requestClose} title={t("settings")} closeLabel={t("settingsClose")} size="lg" sheetOnPhone flush className="settings">
         <Tabs
           tabs={tabs}
           selected={tab}

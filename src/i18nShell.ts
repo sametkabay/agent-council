@@ -7,6 +7,12 @@ export const shellEn = {
   toastClose: "Dismiss",
   starCount: "stars",
   starHint: "Opens the repository in a new tab",
+  credits: "Credits",
+  creditsCount: "{count} cr",
+  zibbyCapTitle: "Session spending cap reached",
+  zibbyCapDetail: "Spent {spent} of {cap} credits this session.",
+  zibbyCapBody: "Continue and allow more spend for this call?",
+  zibbyCapConfirm: "Continue",
   settings: "Settings",
   settingsClose: "Close settings",
   settingsTabs: "Settings sections",
@@ -41,7 +47,7 @@ export const shellEn = {
 
   pwaOfflineTitle: "You are offline",
   pwaOfflineBody:
-    "The app shell still works. History and saved settings stay available. A model call needs the network, unless the provider is on this device (for example Ollama on localhost).",
+    "The app shell still works. History and saved settings stay available. A model call needs the network — Zibby’s AI proxy is not reachable offline.",
   pwaUpdateTitle: "A new version is ready",
   pwaUpdateBody: "Reload to use the new build. Old caches are cleared when you reload.",
   pwaUpdateBodyLive:
@@ -59,6 +65,12 @@ export const shellTr: Record<keyof typeof shellEn, string> = {
   toastClose: "Kapat",
   starCount: "yıldız",
   starHint: "Depoyu yeni sekmede açar",
+  credits: "Krediler",
+  creditsCount: "{count} kr",
+  zibbyCapTitle: "Oturum harcama limiti doldu",
+  zibbyCapDetail: "Bu oturumda {cap} kredinin {spent} kadarı harcandı.",
+  zibbyCapBody: "Devam edip bu çağrı için ek harcamaya izin verilsin mi?",
+  zibbyCapConfirm: "Devam",
   settings: "Ayarlar",
   settingsClose: "Ayarları kapat",
   settingsTabs: "Ayar bölümleri",
@@ -93,7 +105,7 @@ export const shellTr: Record<keyof typeof shellEn, string> = {
 
   pwaOfflineTitle: "Çevrimdışısın",
   pwaOfflineBody:
-    "Kabuk hâlâ açılır. Geçmiş ve kayıtlı ayarlar durur. Model çağrısı ağ ister; sağlayıcı bu cihazdaysa (örneğin localhost’taki Ollama) çalışabilir.",
+    "Kabuk hâlâ açılır. Geçmiş ve kayıtlı ayarlar durur. Model çağrısı ağ ister — Zibby AI vekili çevrimdışıyken ulaşılamaz.",
   pwaUpdateTitle: "Yeni sürüm hazır",
   pwaUpdateBody: "Yeni derlemeyi kullanmak için yenile. Yenileyince eski önbellekler temizlenir.",
   pwaUpdateBodyLive:

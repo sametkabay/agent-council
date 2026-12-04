@@ -1,4 +1,4 @@
-import { ArrowLeft, Download, Plus, Upload } from "lucide-react";
+import { Download, Plus, Upload } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ProviderId } from "@/core/config";
 import type { Locale, MessageKey } from "@/i18n";
@@ -13,12 +13,12 @@ import { Tooltip } from "@/ui/Tooltip.tsx";
 import { useToast } from "@/ui/toastContext.ts";
 import type { Confirm } from "@/ui/useConfirm.tsx";
 import { FilePicker } from "./FilePicker.tsx";
-import { ModelForm, type SaveOutcome } from "./ModelForm.tsx";
+import type { SaveOutcome } from "./ModelForm.tsx";
 import { ModelRow } from "./ModelRow.tsx";
-import { ProviderGrid } from "./ProviderGrid.tsx";
 import { providerName } from "./providerName.ts";
 import { describeExport, describeImport, downloadModelsFile, importModelsFile } from "./transfer.ts";
 import type { ModelLibrary } from "./useModelLibrary.ts";
+import { ZibbyModelForm } from "./ZibbyModelForm.tsx";
 
 type T = (key: MessageKey, vars?: Record<string, string | number>) => string;
 
@@ -77,21 +77,19 @@ export function ModelsTab({
   const toast = useToast();
   const { models, vault } = library;
   const [flow, setFlow] = useState<NewFlow>({ provider: null, from: null });
-  const [focusKey, setFocusKey] = useState(false);
   const [now] = useState(() => Date.now());
   const dirty = useRef(false);
   const full = models.length >= MODEL_LIMIT;
 
   const editing = useMemo(() => (sub && sub !== "new" ? models.find((model) => model.id === sub) : undefined), [sub, models]);
-  const view: "list" | "providers" | "new" | "edit" =
-    sub === "new" ? (flow.provider ? "new" : "providers") : editing ? "edit" : "list";
+  // Zibby line: skip the provider grid — catalog models only.
+  const view: "list" | "new" | "edit" = sub === "new" ? "new" : editing ? "edit" : "list";
 
-  // Leaving `new` forgets the pick, and leaving a form forgets "open at the key field".
+  // Leaving `new` forgets the pick / duplicate seed.
   const [seen, setSeen] = useState({ sub, view });
   if (seen.sub !== sub || seen.view !== view) {
     setSeen({ sub, view });
     if (sub !== "new") setFlow({ provider: null, from: null });
-    if (view === "list") setFocusKey(false);
   }
   // An address that names no model (deleted, or typed wrong) shows the list.
   useEffect(() => {
@@ -113,7 +111,10 @@ export function ModelsTab({
     if (!row) return;
     consumed.current = focusModelId;
     row.scrollIntoView({ block: "center", behavior: isReducedMotion() ? "auto" : "smooth" });
-    row.querySelector<HTMLElement>("[data-test-button]")?.focus({ preventScroll: true });
+    const focus =
+      row.querySelector<HTMLElement>("[data-test-button]") ??
+      row.querySelector<HTMLElement>(".model-row__actions [aria-haspopup]");
+    focus?.focus({ preventScroll: true });
     setMarked(focusModelId);
   }, [focusModelId, view, library.ready]);
   useEffect(() => {
@@ -207,6 +208,19 @@ export function ModelsTab({
     onNavigate("new");
   };
 
+  const zibbyForm = (entry?: ModelEntry, from?: ModelEntry | null) => (
+    <ZibbyModelForm
+      key={entry?.id ?? `new-${from?.id ?? "blank"}`}
+      t={t}
+      locale={locale}
+      {...(entry ? { entry } : {})}
+      {...(!entry && from ? { seed: { label: `${from.label} copy`, model: from.model } } : {})}
+      onSave={save}
+      onCancel={() => void leave()}
+      onDirty={trackDirty}
+    />
+  );
+
   const importFile = async (file: File) => {
     const summary = await importModelsFile(library, file);
     toast({ tone: summary.ok ? "success" : "danger", message: describeImport(summary, t) });
@@ -237,65 +251,17 @@ export function ModelsTab({
 
   const noticeBanner = notice ? <Banner tone="info" role="status">{notice}</Banner> : null;
 
-  if (view === "providers") {
+  if (view === "new") {
     return (
       <div className="models">
         {noticeBanner}
-        <div className="models__head">
-          <Button variant="ghost" size="sm" icon={<ArrowLeft size={16} strokeWidth={1.75} />} onClick={() => void leave()}>
-            {t("mdlBackToList")}
-          </Button>
-          <h3 className="models__title">{t("mdlPickProvider")}</h3>
-        </div>
-        <ProviderGrid t={t} onPick={(provider) => setFlow({ provider, from: null })} />
-      </div>
-    );
-  }
-
-  if (view === "new" && flow.provider) {
-    return (
-      <div className="models">
-        {noticeBanner}
-        <ModelForm
-          key={`new-${flow.provider}-${flow.from?.id ?? ""}`}
-          t={t}
-          locale={locale}
-          vault={vault}
-          provider={flow.provider}
-          {...(flow.from ? { from: flow.from } : {})}
-          onSave={save}
-          onCancel={() => void leave()}
-          {...(flow.from
-            ? {}
-            : {
-                onChangeProvider: async () => {
-                  if (dirty.current && !(await ask({ title: t("mdlDiscardTitle"), body: t("mdlDiscardBody"), confirmLabel: t("mdlDiscard"), danger: true }))) return;
-                  setFlow({ provider: null, from: null });
-                },
-              })}
-          onDirty={trackDirty}
-        />
+        {zibbyForm(undefined, flow.from)}
       </div>
     );
   }
 
   if (view === "edit" && editing) {
-    return (
-      <div className="models">
-        <ModelForm
-          key={editing.id}
-          t={t}
-          locale={locale}
-          vault={vault}
-          provider={editing.provider}
-          entry={editing}
-          focusKey={focusKey}
-          onSave={save}
-          onCancel={() => void leave()}
-          onDirty={trackDirty}
-        />
-      </div>
-    );
+    return <div className="models">{zibbyForm(editing)}</div>;
   }
 
   return (
@@ -348,7 +314,6 @@ export function ModelsTab({
               t={t}
               now={now}
               canDuplicate={!full}
-              onTest={() => void library.test(entry)}
               onEdit={() => {
                 returnFocus.current = entry.id;
                 onNavigate(entry.id);
@@ -357,7 +322,6 @@ export function ModelsTab({
               onDelete={() => void remove(entry)}
               onFixKey={() => {
                 returnFocus.current = entry.id;
-                setFocusKey(true);
                 onNavigate(entry.id);
               }}
             />

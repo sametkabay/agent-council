@@ -94,18 +94,29 @@ export async function dumpIndexedDb(page: Page): Promise<string> {
   });
 }
 
-/** Adds a preset model through Settings → Models, then closes Settings. The key is a fake one. */
-export async function addModel(page: Page, provider: string, model: string): Promise<void> {
+/**
+ * Ensures a library row whose display name is `model` (Zibby seeds the catalog on load).
+ * `provider` is kept for call-site compatibility; the form only picks a catalog id.
+ * Pass `catalogId` when the seat must bill a specific Zibby model (timing / long-thinking).
+ */
+export async function addModel(page: Page, _provider: string, model: string, catalogId = "gpt-5"): Promise<void> {
   await page.goto("/#settings/models");
   const dialog = await settingsOpen(page);
-  const first = dialog.getByRole("button", { name: "Add your first model" });
-  await (((await first.count()) > 0 ? first : dialog.getByRole("button", { name: "Add model" }).first())).click();
-  await dialog.getByRole("button", { name: new RegExp(`^${provider}`) }).click();
-  const key = dialog.getByLabel("API key", { exact: true });
-  if ((await key.count()) > 0) await key.fill(FAKE_KEY);
-  await dialog.getByLabel("Model", { exact: true }).fill(model);
+  const existing = dialog.locator("li.model-row").filter({ hasText: model });
+  if ((await existing.count()) > 0) {
+    await page.keyboard.press("Escape");
+    return;
+  }
+  await dialog.getByRole("button", { name: /^Add model$/ }).click();
+  await expect(dialog.getByLabel("API key", { exact: true })).toHaveCount(0);
+  await dialog.locator("select").selectOption(catalogId).catch(async () => {
+    await dialog.locator("select").selectOption({ index: 0 });
+  });
+  await dialog.getByLabel("Display name").fill(model);
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(dialog.locator("li.model-row").filter({ hasText: model })).toHaveCount(1);
+  // Phone rows shorten the visible label; the toast and the title attribute keep the full name.
+  await expect(page.getByText(`Model added: ${model}`)).toBeVisible({ timeout: 10_000 });
+  await page.keyboard.press("Escape");
 }
 
 /** Starts counting layout shifts that no input caused. Call before `goto`. */

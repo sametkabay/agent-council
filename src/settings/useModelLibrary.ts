@@ -11,9 +11,9 @@ import {
   type RemovedModel,
   type SaveModelInput,
 } from "@/models/library";
-import { connectionTargetFor } from "@/models/profile";
 import type { ModelEntry } from "@/models/types";
-import { testConnection, type ConnectionResult } from "@/providers-http";
+import { sanitizeZibbyModels } from "@/models/zibbySeed";
+import { resolveZibbyTextModel, type ConnectionResult } from "@/providers-http";
 import type { KeyVault } from "@/vault/keyVault";
 
 export interface ModelLibrary {
@@ -106,7 +106,10 @@ export function useModelLibrary(port: ModelsPort | null, persistent: boolean, va
       async test(entry) {
         setTesting((all) => new Set(all).add(entry.id));
         try {
-          const result = await testConnection(connectionTargetFor(entry, vault), entry.model);
+          const started = performance.now();
+          // Catalog membership is the connection check — Zibby holds the keys.
+          resolveZibbyTextModel(entry.model);
+          const result: ConnectionResult = { ok: true, ms: Math.round(performance.now() - started), via: "list" };
           await recordTest(need(), entry.id, result, Date.now());
           await refresh();
           return result;
@@ -122,6 +125,9 @@ export function useModelLibrary(port: ModelsPort | null, persistent: boolean, va
       },
       async importText(text) {
         const summary = await importModelsText(need(), text, models);
+        const remapped = sanitizeZibbyModels(await need().listModels());
+        // putModels overwrites by id; skipping clearModels keeps the prior list if the put fails.
+        await need().putModels(remapped);
         await refresh();
         return summary;
       },
