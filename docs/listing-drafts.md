@@ -13,7 +13,7 @@ count, replay of a sample session without a key.
 |---|---|---|
 | An "awesome AI agents" list | Multi-agent / orchestration | [Agent Council](https://github.com/sametkabay/agent-council) - Several models answer the same question, score each other anonymously and revise; ranking is computed in code. Runs in the browser with your own keys. |
 | An "awesome LLM apps" style list | Browser / client-side apps | [Agent Council](https://github.com/sametkabay/agent-council) - Client-side LLM council with a call inspector and step-by-step replay; no backend, no account. |
-| An "awesome LLM evaluation" style list | Comparison tools | [Agent Council](https://github.com/sametkabay/agent-council) - Compare model answers side by side with blind peer scoring and a ranked result; export and re-import sessions as JSON. |
+| An "awesome LLM evaluation" style list | Comparison tools | [Agent Council](https://github.com/sametkabay/agent-council) - Compare answers from several models with blind peer scoring and a ranked result; export and re-import sessions as JSON. |
 | A web-app directory | Developer / AI tools | Agent Council - Multi-model answer comparison that runs entirely in your browser. |
 
 ## Not planned for now
