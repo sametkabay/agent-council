@@ -2,7 +2,8 @@ import { CONFIG_VERSION, parseConfig, type CouncilProfileConfig } from "@/core/c
 import { runCouncil } from "@/core/engine";
 import { createMockModel } from "@/core/mockModel";
 import type { CouncilEvent, LiveEvent, ModelClient } from "@/core/types";
-import type { Locale } from "@/i18n";
+import { translate, type Locale } from "@/i18n";
+import { engineLang } from "@/hall/setup";
 import type { SessionRecord } from "@/storage/db";
 
 /**
@@ -14,16 +15,11 @@ export const DEMO_NAMES = ["Mock Amber", "Mock Birch", "Mock Cedar", "Mock Dune"
 export const DEMO_REFEREE = "Mock Referee";
 export const DEMO_REFEREE_ID = "demo-referee";
 
-const QUESTIONS: Record<Locale, string> = {
-  en: "Should a small team try a four-day work week?",
-  tr: "Küçük bir ekip dört günlük çalışma haftasını denemeli mi?",
-};
-
 /** Answers are short, so the summary threshold is low enough for the referee to take part. */
 const DEMO_SUMMARY_OVER = 60;
 
 export function demoQuestion(locale: Locale): string {
-  return QUESTIONS[locale];
+  return translate(locale, "demoQuestion");
 }
 
 /** Pretend latency so the hall has something to show. Deterministic from the seed. */
@@ -51,7 +47,7 @@ export function demoConfig(agentCount: number, rounds: number, lang: Locale): Co
   const parsed = parseConfig({
     version: CONFIG_VERSION,
     profiles,
-    defaults: { seats: profiles.map((profile) => profile.id), rounds, lang },
+    defaults: { seats: profiles.map((profile) => profile.id), rounds, lang: engineLang(lang) },
     referee: { profileId: null, summarizeOverChars: DEMO_SUMMARY_OVER },
   });
   if (!parsed.ok) throw new Error(parsed.issues.join("; "));

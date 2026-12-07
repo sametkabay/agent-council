@@ -1,7 +1,6 @@
 import type { Locale } from "@/i18n";
 import { diffWords, type DiffKind } from "@/inspector/wordDiff";
-import { AMBIENT_CPS } from "@/ui/motion";
-import { AMBIENT_CAPTIONS, type AmbientPhase, type AmbientScenario, type NoteKind } from "./script";
+import { AMBIENT_CAPTIONS, ambientCps, type AmbientPhase, type AmbientScenario, type NoteKind } from "./script";
 
 /**
  * The ambient demo as a pure function of time (ui-ux-v2 §6.2–6.3). `ambientFrame` takes a
@@ -143,7 +142,7 @@ interface Timeline {
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
 const easeInOut = (p: number) => (p < 0.5 ? 4 * p * p * p : 1 - (-2 * p + 2) ** 3 / 2);
 const easeOut = (p: number) => 1 - (1 - p) ** 3;
-const typed = (ms: number) => Math.floor((Math.max(0, ms) / 1000) * AMBIENT_CPS);
+const typed = (ms: number, locale: Locale) => Math.floor((Math.max(0, ms) / 1000) * ambientCps(locale));
 
 const cache = new Map<string, Timeline>();
 
@@ -165,12 +164,12 @@ function build(scenario: AmbientScenario, locale: Locale, seats: number): Timeli
   const known = cache.get(key);
   if (known) return known;
   const live = scenario.seats.slice(0, seats);
-  const writeDur = live.map((seat, index) => index * BEAT.writeStagger + BEAT.cardIn + (seat.idea[locale].length / AMBIENT_CPS) * 1000);
+  const writeDur = live.map((seat, index) => index * BEAT.writeStagger + BEAT.cardIn + (seat.idea[locale].length / ambientCps(locale)) * 1000);
   const ops = live.map((seat) => diffWords(seat.idea[locale], seat.revision[locale]));
   const addChars = ops.map((list) => list.reduce((sum, op) => sum + (op.kind === "add" ? op.text.length : 0), 0));
   const notes: [number, number] = [noteCounts(scenario, seats, 0), noteCounts(scenario, seats, 1)];
   const noteDur = (count: number) => BEAT.note + (count - 1) * BEAT.noteStagger + BEAT.notesHold;
-  const typeDur = (Math.max(...addChars) / AMBIENT_CPS) * 1000;
+  const typeDur = (Math.max(...addChars) / ambientCps(locale)) * 1000;
   const lengths: Array<[SegmentId, number]> = [
     ["think", BEAT.think],
     ["write", Math.max(...writeDur)],
@@ -334,7 +333,7 @@ export function ambientFrame(scenario: AmbientScenario, locale: Locale, tMs: num
     if (id === "write") {
       card.visible = easeOut(clamp01((local - start) / BEAT.cardIn));
       const writing = local - start - BEAT.cardIn;
-      const shown = Math.min(idea.length, typed(writing));
+      const shown = Math.min(idea.length, typed(writing, locale));
       segments = [{ kind: "same", text: idea.slice(0, shown), hidden: idea.slice(shown), alpha: 1 }];
       card.cursor = writing >= 0 && local < (line.writeDur[seat] ?? 0);
     } else if (id !== "think") {
@@ -370,8 +369,8 @@ export function ambientFrame(scenario: AmbientScenario, locale: Locale, tMs: num
       const r = id === "revise" ? local : revise.dur;
       const typeStart = BEAT.struck + BEAT.reviseGap;
       const addTotal = line.addChars[seat] ?? 0;
-      const typeEnd = typeStart + (addTotal / AMBIENT_CPS) * 1000;
-      const shown = Math.min(addTotal, typed(r - typeStart));
+      const typeEnd = typeStart + (addTotal / ambientCps(locale)) * 1000;
+      const shown = Math.min(addTotal, typed(r - typeStart, locale));
       card.flip = clamp01((r - typeStart) / BEAT.badge);
       card.version = card.flip >= 0.5 ? 2 : 1;
       card.addMark = r < typeStart ? 0 : r < typeEnd ? 1 : clamp01(1 - (r - typeEnd) / BEAT.addMark);

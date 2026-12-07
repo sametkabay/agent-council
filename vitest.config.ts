@@ -17,7 +17,7 @@ export default defineConfig({
     // A busy GitHub runner can take more than the default 5s for a heavier file or a UI wait.
     testTimeout: process.env.CI ? 20_000 : 5_000,
     hookTimeout: process.env.CI ? 20_000 : 10_000,
-    setupFiles: ["./vitest.setup.ts"],
+    setupFiles: ["./vitest.setup.ts", "./src/testing/preloadLocales.ts"],
     coverage: {
       provider: "v8",
       include: [
@@ -32,7 +32,8 @@ export default defineConfig({
         "src/hall/Markdown.tsx",
         "src/hall/HallStage.tsx",
         "src/hall/glyphs.tsx",
-        "src/i18n.ts",
+        "src/i18n/*.ts",
+        "src/localeLoader.ts",
         "src/prefs.ts",
         // UI v2 (WP1): primitives, the Settings dialog, and the contrast maths behind tokens.css.
         "src/ui/**/*.{ts,tsx}",

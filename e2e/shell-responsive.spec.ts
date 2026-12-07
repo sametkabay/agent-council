@@ -1,6 +1,6 @@
 // E10 (shell part): the shell at 360, 768 and 1280 px.
 import { expect, test } from "./fixtures.ts";
-import { settingsOpen } from "./helpers.ts";
+import { savedLanguage, settingsOpen } from "./helpers.ts";
 
 const SIZES = [
   { width: 360, height: 740 },
@@ -10,7 +10,9 @@ const SIZES = [
 
 for (const size of SIZES) {
   test.describe(`${size.width} px`, () => {
+    // Turkish words (the longest of the first two languages) come from a saved choice; the browser's language is not read.
     test.use({ viewport: size, locale: "tr-TR" });
+    test.beforeEach(async ({ page }) => savedLanguage(page, "tr"));
 
     test("the page has no horizontal scroll, with or without Settings open", async ({ page }) => {
       await page.goto("/");

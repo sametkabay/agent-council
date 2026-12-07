@@ -1,28 +1,94 @@
 // E3: Settings → General. Language, theme and their persistence, and the first paint.
 import { expect, test } from "./fixtures.ts";
-import { rootAttr, seedPrefs, settingsDialog, settingsOpen, storedPrefs } from "./helpers.ts";
+import { LANGUAGES } from "../src/i18n/languages.ts";
+import { pickLanguage, rootAttr, savedLanguage, seedPrefs, settingsDialog, settingsOpen, storedPrefs } from "./helpers.ts";
 
-test.describe("Settings → General (Turkish device)", () => {
-  test.use({ locale: "tr-TR" });
+test.describe("Settings → General (language)", () => {
+  test.describe("Turkish browser, first visit", () => {
+    test.use({ locale: "tr-TR" });
 
-  test("the top bar has no language or theme button; language switches TR → EN at once", async ({ page }) => {
-    await page.goto("/");
-    expect(await rootAttr(page, "lang")).toBe("tr");
+    test("opens in English: the browser's language is not read", async ({ page }) => {
+      await page.goto("/");
+      expect(await rootAttr(page, "lang")).toBe("en");
+      await expect(page.getByRole("button", { name: "Settings", exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Ayarlar", exact: true })).toHaveCount(0);
+    });
+  });
 
-    const bar = page.locator("header.topbar");
-    await expect(bar.getByRole("button", { name: /^(TR|EN|Light|Dark|Açık|Koyu)$/ })).toHaveCount(0);
+  test.describe("Turkish saved", () => {
+    test.use({ locale: "tr-TR" });
+    test.beforeEach(async ({ page }) => savedLanguage(page, "tr"));
 
-    await page.getByRole("button", { name: "Ayarlar", exact: true }).click();
+    test("the top bar has no language or theme button; the dropdown switches TR → EN at once", async ({ page }) => {
+      await page.goto("/");
+      expect(await rootAttr(page, "lang")).toBe("tr");
+
+      const bar = page.locator("header.topbar");
+      await expect(bar.getByRole("button", { name: /^(TR|EN|Light|Dark|Açık|Koyu)$/ })).toHaveCount(0);
+
+      await page.getByRole("button", { name: "Ayarlar", exact: true }).click();
+      const dialog = await settingsOpen(page);
+      await expect(dialog.getByRole("tab", { name: "Genel" })).toHaveAttribute("aria-selected", "true");
+      await expect(dialog.getByRole("combobox", { name: "Dil" })).toContainText("Türkçe");
+
+      await pickLanguage(page, dialog, "English");
+      // No reload: the open dialog and the top bar now speak English.
+      await expect(page.getByRole("button", { name: "Settings", exact: true })).toBeVisible();
+      await expect(dialog.getByRole("tab", { name: "General" })).toBeVisible();
+      expect(await rootAttr(page, "lang")).toBe("en");
+      await expect(settingsDialog(page)).toHaveAttribute("open", "");
+      expect((await storedPrefs(page)).locale).toBe("en");
+    });
+  });
+
+  test("the dropdown lists the ten languages by their own names, and each one applies at once and survives a reload", async ({ page }) => {
+    await page.goto("/#settings/general");
     const dialog = await settingsOpen(page);
-    await expect(dialog.getByRole("tab", { name: "Genel" })).toHaveAttribute("aria-selected", "true");
-
-    await dialog.getByRole("radio", { name: "English" }).click();
-    // No reload: the open dialog and the top bar now speak English.
-    await expect(page.getByRole("button", { name: "Settings", exact: true })).toBeVisible();
-    await expect(dialog.getByRole("tab", { name: "General" })).toBeVisible();
     expect(await rootAttr(page, "lang")).toBe("en");
+    await expect(dialog.getByRole("radiogroup", { name: "Language" })).toHaveCount(0);
+
+    await dialog.getByRole("combobox", { name: "Language" }).click();
+    await expect(page.getByRole("option")).toHaveText(LANGUAGES.map((language) => language.label));
+    await page.keyboard.press("Escape");
     await expect(settingsDialog(page)).toHaveAttribute("open", "");
-    expect((await storedPrefs(page)).locale).toBe("en");
+
+    for (const language of LANGUAGES) {
+      await dialog.getByRole("combobox").click();
+      await page.getByRole("option", { name: language.label, exact: true }).click();
+      // A language other than English is a small chunk that loads on first pick; the page switches when it is in.
+      await expect(page.locator("html")).toHaveAttribute("lang", language.code);
+      await expect.poll(async () => (await storedPrefs(page)).locale, language.code).toBe(language.code);
+      await expect(dialog.getByRole("combobox")).toContainText(language.label);
+    }
+
+    // The last one stays after a reload.
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("lang", "ru");
+    await page.goto("/#settings/general");
+    await expect(settingsDialog(page).getByRole("combobox")).toContainText("Русский");
+    // The saved language is in place on the first paint of the app, not after a flash of English.
+    await expect(page.getByRole("button", { name: "Настройки", exact: true })).toBeVisible();
+  });
+});
+
+test.describe("Settings → General (tab highlight)", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("follows the selected tab when a language switch changes its width", async ({ page }) => {
+    await page.goto("/#settings/general");
+    const dialog = await settingsOpen(page);
+    await dialog.getByRole("combobox").click();
+    await page.getByRole("option", { name: "Deutsch", exact: true }).click();
+    await expect(page.locator("html")).toHaveAttribute("lang", "de");
+
+    const tab = dialog.getByRole("tab", { selected: true });
+    await expect
+      .poll(async () => {
+        const highlight = await dialog.locator(".tabs__indicator").boundingBox();
+        const selected = await tab.boundingBox();
+        return Math.abs((highlight?.width ?? 0) - (selected?.width ?? 0));
+      })
+      .toBeLessThan(1);
   });
 });
 
@@ -57,7 +123,7 @@ test.describe("Settings → General (theme)", () => {
     await page.goto("/");
     await page.getByRole("button", { name: "Settings", exact: true }).click();
     const dialog = await settingsOpen(page);
-    await dialog.getByRole("radio", { name: "Türkçe" }).click();
+    await pickLanguage(page, dialog, "Türkçe");
     await dialog.getByRole("radio", { name: "Koyu" }).click();
     await page.keyboard.press("Escape");
     await expect(settingsDialog(page)).not.toHaveAttribute("open", "");
@@ -67,7 +133,7 @@ test.describe("Settings → General (theme)", () => {
     expect(await rootAttr(page, "data-theme")).toBe("dark");
     await page.getByRole("button", { name: "Ayarlar", exact: true }).click();
     const again = await settingsOpen(page);
-    await expect(again.getByRole("radio", { name: "Türkçe" })).toHaveAttribute("aria-checked", "true");
+    await expect(again.getByRole("combobox", { name: "Dil" })).toContainText("Türkçe");
     await expect(again.getByRole("radio", { name: "Koyu" })).toHaveAttribute("aria-checked", "true");
   });
 

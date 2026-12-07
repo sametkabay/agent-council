@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 import { describe, expect, it } from "vitest";
+import { LOCALES } from "../i18n/index.ts";
 import { applyPrefs, loadPrefs, PREFS_KEY, type PrefsRoot } from "../prefs.ts";
 
 const html = readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../index.html"), "utf8");
@@ -52,6 +53,9 @@ describe("index.html first-paint script", () => {
       "null",
       JSON.stringify({ locale: "tr", theme: "light" }),
       JSON.stringify({ locale: "en", theme: "dark" }),
+      ...LOCALES.map((locale) => JSON.stringify({ locale, theme: "system" })),
+      JSON.stringify({ locale: "xx", theme: "light" }),
+      JSON.stringify({ locale: "TR", theme: "light" }),
       JSON.stringify({ locale: "tr", theme: "system", motion: "reduce", shortcuts: false }),
       JSON.stringify({ theme: "bogus", motion: "bogus" }),
     ];
@@ -61,11 +65,30 @@ describe("index.html first-paint script", () => {
           const painted = runFirstPaint({ stored: value, prefersDark, language });
           const expected: PrefsRoot = { lang: "", dataset: {} };
           const memory = { getItem: (key: string) => (key === PREFS_KEY ? value : null), setItem: () => {} };
-          applyPrefs(expected, loadPrefs(memory, language), prefersDark);
+          applyPrefs(expected, loadPrefs(memory), prefersDark);
           expect(painted.dataset, `${value} dark=${prefersDark} ${language}`).toEqual(expected.dataset);
           expect(painted.lang).toBe(expected.lang);
         }
       }
+    }
+  });
+
+  it("lists the same languages as the app, in the same order", () => {
+    const listed = /var locales = (\[[^\]]*\]);/.exec(script)?.[1] ?? "[]";
+    expect(JSON.parse(listed)).toEqual([...LOCALES]);
+  });
+
+  it("starts in English when nothing valid is stored, whatever the browser language is", () => {
+    for (const language of ["tr-TR", "tr", "de-DE", "ja", "ru-RU", "en-US", ""]) {
+      for (const stored of [null, "not json", JSON.stringify({ theme: "dark" }), JSON.stringify({ locale: "xx" })]) {
+        expect(runFirstPaint({ stored, prefersDark: false, language }).lang, `${language} ${stored}`).toBe("en");
+      }
+    }
+  });
+
+  it("paints a saved language of any of the ten", () => {
+    for (const locale of LOCALES) {
+      expect(runFirstPaint({ stored: JSON.stringify({ locale }), prefersDark: false, language: "en-US" }).lang).toBe(locale);
     }
   });
 

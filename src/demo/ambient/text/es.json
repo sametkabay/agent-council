@@ -1,0 +1,97 @@
+{
+  "captions": {
+    "thinking": "Pensando",
+    "writing": "Escribiendo",
+    "reading": "Leyendo",
+    "noting": "Dejando notas",
+    "revising": "Revisando",
+    "round2": "Empieza la ronda 2",
+    "converging": "Convergiendo"
+  },
+  "scenarios": {
+    "cafe-menu": {
+      "question": "¿Debería una cafetería acortar su menú de la mañana?",
+      "seats": [
+        {
+          "idea": "Reduce el menú a seis productos: la preparación es más rápida y las colas son más cortas. Compensa las ventas perdidas con un especial semanal.",
+          "revision": "Reduce el menú a ocho productos: la preparación es más rápida y las colas son más cortas. Sigue las ventas perdidas con datos y mantén los dos más vendidos."
+        },
+        {
+          "idea": "Mantén el menú completo. Los habituales vienen por la variedad, y un menú menor podría enviarlos a la cafetería de al lado.",
+          "revision": "Mantén casi todo el menú pero quita los tres platos más lentos. Los habituales vienen por la variedad, así que prueba cada recorte dos semanas antes."
+        },
+        {
+          "idea": "Acórtalo solo en la hora punta, de ocho a diez. Los demás siguen teniendo el menú completo y conservan un favorito.",
+          "revision": "Acórtalo solo en la hora punta, de ocho a diez, y avísalo en una pizarra junto a la puerta. El resto del día se queda el menú completo."
+        },
+        {
+          "idea": "Pregunta al personal qué platos frenan la cola. Quita esos, no un número fijo, y observa qué hace la cola.",
+          "revision": "Pregunta al personal y mira los datos de caja de los platos que frenan la cola. Quita esos, no un número fijo, y revísalo cada mes."
+        }
+      ]
+    },
+    "four-day-week": {
+      "question": "¿Debería un equipo pequeño probar una semana laboral de cuatro días?",
+      "seats": [
+        {
+          "idea": "Sí, como prueba de seis semanas. Menos días empujan al equipo a recortar reuniones inútiles, y la gente vuelve descansada.",
+          "revision": "Sí, como prueba de seis semanas con un objetivo claro. Menos días empujan al equipo a recortar reuniones inútiles, y los clientes saben del cambio primero."
+        },
+        {
+          "idea": "Todavía no. Los clientes esperan respuestas los viernes, y el equipo ya va al límite. Arregla primero la carga de trabajo.",
+          "revision": "Todavía no. Los clientes esperan respuestas el viernes, así que cúbrelas con un turno. Arregla primero la carga de trabajo, y luego haz la prueba."
+        },
+        {
+          "idea": "Pruébalo con la mitad del equipo. Compara el rendimiento y el ánimo con la otra mitad antes de decidir para todos.",
+          "revision": "Pruébalo con la mitad del equipo durante un mes. Compara el rendimiento y el ánimo con la otra mitad, y pregunta también a los clientes."
+        },
+        {
+          "idea": "Mantén cinco días pero haz los viernes tranquilos: sin reuniones, sin llamadas. Da casi todo el enfoque sin el riesgo.",
+          "revision": "Mantén cinco días pero haz los viernes tranquilos: sin reuniones, sin llamadas, y protege esa regla un trimestre antes de juzgarla."
+        }
+      ]
+    },
+    "rewrite-or-patch": {
+      "question": "¿Reescribimos la app antigua o seguimos parcheándola?",
+      "seats": [
+        {
+          "idea": "Sigue parcheando. Reescribir congela las funciones nuevas durante meses y suele repetir los viejos errores en código nuevo.",
+          "revision": "Sigue parcheando, pero aísla el peor módulo y reconstruye solo ese. Reescribir todo congela las funciones nuevas durante meses."
+        },
+        {
+          "idea": "Reescríbela. Cada arreglo tarda el doble de lo debido, y los recién llegados no pueden seguir el código en absoluto.",
+          "revision": "Reescríbela por partes. Cada arreglo tarda el doble de lo debido, así que sustituye una pantalla cada vez detrás de la app antigua."
+        },
+        {
+          "idea": "Mide primero. Cuenta cuántos errores y arreglos lentos vienen del código antiguo antes de gastar meses en cualquiera de los caminos.",
+          "revision": "Mide primero durante dos semanas. Cuenta cuántos errores y arreglos lentos vienen del código antiguo, y luego elige el camino más barato."
+        },
+        {
+          "idea": "Añade pruebas a la app antigua ya. Con pruebas, tanto reescribir como parchear da mucho menos miedo.",
+          "revision": "Añade pruebas a la app antigua ya, empezando por las pantallas que más se usan. Así reescribir o parchear da mucho menos miedo."
+        }
+      ]
+    },
+    "car-free-street": {
+      "question": "¿Debería una ciudad cerrar su calle principal a los coches los fines de semana?",
+      "seats": [
+        {
+          "idea": "Sí. Los peatones llenan la calle, las tiendas venden más y el aire es más limpio. Empieza por los sábados y mide la afluencia.",
+          "revision": "Sí. Los peatones llenan la calle, las tiendas venden más y el aire es más limpio. Empieza por los sábados, mide la afluencia y las ventas de las tiendas."
+        },
+        {
+          "idea": "No. Las furgonetas de reparto y los taxis aún necesitan la calle, y las calles laterales se atascarán. Déjala abierta.",
+          "revision": "No todo el día. Las furgonetas de reparto y los taxis aún necesitan la calle, así que ciérrala de mediodía a las ocho y deja pasar las furgonetas antes."
+        },
+        {
+          "idea": "Haz una prueba de tres meses con unas pocas macetas y bancos. La gente juzga mejor una calle real que un plan.",
+          "revision": "Haz una prueba de tres meses con macetas, bancos y una encuesta. La gente juzga mejor una calle real que un plan."
+        },
+        {
+          "idea": "Pregunta primero a los dueños de las tiendas. Si la mayoría está en contra, la calle no funcionará, digan lo que digan las cifras.",
+          "revision": "Pregunta primero a los dueños de las tiendas y a los vecinos. Si la mayoría está en contra, la calle no funcionará, así que escucha antes de planificar."
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,97 @@
+{
+  "captions": {
+    "thinking": "Denkt nach",
+    "writing": "Schreibt",
+    "reading": "Liest",
+    "noting": "Notiert",
+    "revising": "Überarbeitet",
+    "round2": "Runde 2 beginnt",
+    "converging": "Einigung"
+  },
+  "scenarios": {
+    "cafe-menu": {
+      "question": "Soll ein Café seine Frühstückskarte kürzen?",
+      "seats": [
+        {
+          "idea": "Kürze die Karte auf sechs Gerichte: Die Zubereitung wird schneller und die Schlangen werden kürzer. Gleiche entgangene Umsätze mit einem Wochenangebot aus.",
+          "revision": "Kürze die Karte auf acht Gerichte: Die Zubereitung wird schneller und die Schlangen werden kürzer. Erfasse entgangene Umsätze mit Daten und behalte die zwei Bestseller."
+        },
+        {
+          "idea": "Behalte die volle Karte. Stammgäste kommen wegen der Vielfalt, und eine kleinere Karte könnte sie ins Café nebenan treiben.",
+          "revision": "Behalte fast die ganze Karte, streiche aber die drei langsamsten Gerichte. Stammgäste kommen wegen der Vielfalt, also teste jede Streichung zuerst zwei Wochen."
+        },
+        {
+          "idea": "Kürze sie nur zur Stoßzeit, von acht bis zehn. Alle anderen bekommen weiter die volle Karte und behalten einen Favoriten.",
+          "revision": "Kürze sie nur zur Stoßzeit, von acht bis zehn, und sag das auf einer Tafel an der Tür. Den Rest des Tages bleibt die volle Karte."
+        },
+        {
+          "idea": "Frag das Personal, welche Gerichte die Schlange bremsen. Streiche diese, keine feste Anzahl, und beobachte, was die Schlange macht.",
+          "revision": "Frag das Personal und lies die Kassendaten zu den Gerichten, die die Schlange bremsen. Streiche diese, keine feste Anzahl, und prüfe es monatlich."
+        }
+      ]
+    },
+    "four-day-week": {
+      "question": "Soll ein kleines Team eine Viertagewoche testen?",
+      "seats": [
+        {
+          "idea": "Ja, als sechswöchiger Test. Weniger Tage zwingen das Team, sinnlose Meetings zu streichen, und alle kommen erholt zurück.",
+          "revision": "Ja, als sechswöchiger Test mit klarem Ziel. Weniger Tage zwingen das Team, sinnlose Meetings zu streichen, und Kunden erfahren zuerst von der Änderung."
+        },
+        {
+          "idea": "Noch nicht. Kunden erwarten freitags Antworten, und das Team ist schon am Limit. Behebe zuerst die Arbeitslast.",
+          "revision": "Noch nicht. Kunden erwarten freitags Antworten, deck sie daher mit einem Dienstplan ab. Behebe zuerst die Arbeitslast, dann starte den Test."
+        },
+        {
+          "idea": "Probiere es mit dem halben Team. Vergleiche Ergebnis und Stimmung mit der anderen Hälfte, bevor du für alle entscheidest.",
+          "revision": "Probiere es einen Monat lang mit dem halben Team. Vergleiche Ergebnis und Stimmung mit der anderen Hälfte und frag auch die Kunden."
+        },
+        {
+          "idea": "Bleib bei fünf Tagen, aber mach die Freitage ruhig: keine Meetings, keine Anrufe. Das bringt den meisten Fokus ohne das Risiko.",
+          "revision": "Bleib bei fünf Tagen, aber mach die Freitage ruhig: keine Meetings, keine Anrufe, und halte die Regel ein Quartal durch, bevor du urteilst."
+        }
+      ]
+    },
+    "rewrite-or-patch": {
+      "question": "Sollen wir die alte App neu schreiben oder weiter flicken?",
+      "seats": [
+        {
+          "idea": "Flicke weiter. Ein Neubau stoppt neue Funktionen für Monate und wiederholt meist die alten Fehler in neuem Code.",
+          "revision": "Flicke weiter, grenze aber das schlimmste Modul ab und baue nur das neu. Ein kompletter Neubau stoppt neue Funktionen für Monate."
+        },
+        {
+          "idea": "Schreib sie neu. Jede Korrektur dauert doppelt so lange wie nötig, und Neueinsteiger verstehen den Code gar nicht.",
+          "revision": "Schreib sie scheibchenweise neu. Jede Korrektur dauert doppelt so lange wie nötig, also ersetze einen Bildschirm nach dem anderen hinter der alten App."
+        },
+        {
+          "idea": "Miss zuerst. Zähle, wie viele Bugs und langsame Korrekturen vom alten Code kommen, bevor du Monate in einen der Wege steckst.",
+          "revision": "Miss zuerst zwei Wochen lang. Zähle, wie viele Bugs und langsame Korrekturen vom alten Code kommen, und wähle dann den günstigeren Weg."
+        },
+        {
+          "idea": "Füge jetzt Tests um die alte App hinzu. Mit Tests wird ein Neubau oder ein Flicken viel weniger beängstigend.",
+          "revision": "Füge jetzt Tests um die alte App hinzu, beginnend mit den Bildschirmen, die Nutzer am meisten berühren. Dann wird ein Neubau oder ein Flicken viel weniger beängstigend."
+        }
+      ]
+    },
+    "car-free-street": {
+      "question": "Soll eine Stadt ihre Hauptstraße am Wochenende für Autos sperren?",
+      "seats": [
+        {
+          "idea": "Ja. Fußgänger füllen die Straße, Läden verkaufen mehr und die Luft wird sauberer. Starte mit Samstagen und miss die Passantenzahl.",
+          "revision": "Ja. Fußgänger füllen die Straße, Läden verkaufen mehr und die Luft wird sauberer. Starte mit Samstagen und miss die Passantenzahl und die Ladenumsätze."
+        },
+        {
+          "idea": "Nein. Lieferwagen und Taxis brauchen die Straße weiter, und die Nebenstraßen verstopfen. Lass sie offen.",
+          "revision": "Nicht ganztägig. Lieferwagen und Taxis brauchen die Straße weiter, also sperre sie von 12 bis 20 Uhr und lass davor Lieferwagen hinein."
+        },
+        {
+          "idea": "Starte einen dreimonatigen Test mit ein paar Pflanzkübeln und Bänken. Menschen beurteilen eine echte Straße besser als einen Plan.",
+          "revision": "Starte einen dreimonatigen Test mit Pflanzkübeln, Bänken und einer Umfrage. Menschen beurteilen eine echte Straße besser als einen Plan."
+        },
+        {
+          "idea": "Frag zuerst die Ladenbesitzer. Sind die meisten dagegen, funktioniert die Straße nicht, egal was die Zahlen sagen.",
+          "revision": "Frag zuerst die Ladenbesitzer und die Anwohner. Sind die meisten dagegen, funktioniert die Straße nicht, also hör zu, bevor du planst."
+        }
+      ]
+    }
+  }
+}

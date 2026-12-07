@@ -19,6 +19,7 @@ import { buildResultView } from "@/hall/resultView";
 import {
   createInitialSetup,
   draftToConfig,
+  engineLang,
   fromComposerRecord,
   toComposerRecord,
   validateSetup,
@@ -348,7 +349,7 @@ export default function App() {
   const start = async () => {
     let config: CouncilProfileConfig;
     try {
-      config = draftToConfig(draft, library.models, { lang: locale, theme });
+      config = draftToConfig(draft, library.models, { lang: engineLang(locale), theme });
     } catch (failure) {
       setError(scrub(failure instanceof Error ? failure.message : String(failure)));
       setView("setup");
@@ -552,7 +553,7 @@ export default function App() {
     await storeRef.current?.resetAll();
     vault.clearAll();
     globalThis.localStorage?.removeItem(PREFS_KEY);
-    updatePrefs(loadPrefs(undefined, globalThis.navigator?.language ?? "en"));
+    updatePrefs(loadPrefs(undefined));
     setDraft(createInitialSetup());
     setQuestion("");
     setHistory([]);

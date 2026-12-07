@@ -1,4 +1,4 @@
-import type { Locale, MessageKey } from "@/i18n";
+import { intlTag, type Locale, type MessageKey } from "@/i18n";
 import { glyphChar } from "./glyphChars";
 import { FAILURE_WORD, type FailureKind } from "./failureReason";
 import { formatMeasured, seatStatusKey } from "@/stage/liveView";
@@ -8,7 +8,7 @@ import type { Note, SeatState } from "./stage";
 export type Translate = (key: MessageKey, vars?: Record<string, string | number>) => string;
 
 export function numberFormat(locale: Locale): Intl.NumberFormat {
-  return new Intl.NumberFormat(locale === "tr" ? "tr-TR" : "en-US", { maximumFractionDigits: 1 });
+  return new Intl.NumberFormat(intlTag(locale), { maximumFractionDigits: 1 });
 }
 
 export function seatName(names: readonly string[], seat: number, t: Translate): string {

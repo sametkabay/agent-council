@@ -67,7 +67,7 @@ Open the URL the command prints (`npm run preview` normally uses <http://localho
 - **Privacy.** Keys are never written to logs, saved sessions or exports. Stored records are scrubbed before they are saved.
 - **Installable (PWA).** Add to your home screen or install as a standalone window. The app shell works offline; model calls still need the network (or a loopback provider such as Ollama). A prompt appears when a new build is ready — reload runs only in the tab where you choose Reload; other open tabs keep their prompt until you reload them too. During a live council run the prompt warns that Reload will end that session.
 - **GitHub star count.** The top bar asks the public GitHub API for the repository's star count, without a token, cookie or referrer. If that fails, only the number is missing.
-- **Language and theme.** English and Turkish. Light, dark or system theme, set in **Settings → General**. Reduced motion follows the system setting.
+- **Language and theme.** Ten languages (English, Türkçe, Español, 简体中文, Português, Français, Deutsch, 日本語, 한국어, Русский), chosen from a dropdown; English is the default and the browser's language is not read. Light, dark or system theme, set in **Settings → General**. Reduced motion follows the system setting.
 
 ## Gallery
 

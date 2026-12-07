@@ -90,14 +90,21 @@ test.describe("Settings dialog, keyboard only", () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto("/#settings/general");
     const dialog = await settingsOpen(page);
-    // Leave the tab rail (the panel is the next stop), land on the first radio group (Language),
-    // pick Türkçe with the arrow keys.
+    // Leave the tab rail (the panel is the next stop), land on the Language dropdown, open it with
+    // the keyboard and pick Türkçe with the arrow keys.
     await page.keyboard.press("Tab");
     await expect(dialog.getByRole("tabpanel")).toBeFocused();
     await page.keyboard.press("Tab");
-    await expect(dialog.getByRole("radio", { name: "English" })).toBeFocused();
-    await page.keyboard.press("ArrowRight");
-    await expect(dialog.getByRole("radio", { name: "Türkçe" })).toHaveAttribute("aria-checked", "true");
+    const language = dialog.getByRole("combobox", { name: "Language" });
+    await expect(language).toBeFocused();
+    await expect(language).toContainText("English");
+    await page.keyboard.press("Enter");
+    await expect(language).toHaveAttribute("aria-expanded", "true");
+    await page.keyboard.press("ArrowDown");
+    await expect(page.getByRole("option", { name: "Türkçe" })).toHaveClass(/select__option--active/);
+    await page.keyboard.press("Enter");
+    await expect(language).toHaveAttribute("aria-expanded", "false");
+    await expect(dialog.getByRole("combobox", { name: "Dil" })).toContainText("Türkçe");
     await expect(page.getByRole("button", { name: "Ayarlar", exact: true })).toBeVisible();
   });
 });

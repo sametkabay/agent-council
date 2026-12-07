@@ -1,6 +1,6 @@
 import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { BookOpen, Check, ChevronRight, Crown, Download, GitCompare, Info, Microscope, Play, Plus, Wrench } from "lucide-react";
-import { translate, type Locale, type MessageKey } from "@/i18n";
+import { intlTag, translate, type Locale, type MessageKey } from "@/i18n";
 import type { CouncilEvent } from "@/core/types";
 import { DiffView } from "@/inspector/DiffView";
 import type { LazySummary, SessionRecord } from "@/storage/db";
@@ -411,7 +411,7 @@ function durationText(ms: number, t: Translator): string {
 
 /** "today 14:20", "yesterday 09:05", or "29 Nov 2026, 14:20": when the session was made. */
 function whenText(createdAt: number, locale: Locale, now: number): string {
-  const tag = locale === "tr" ? "tr-TR" : "en-US";
+  const tag = intlTag(locale);
   const time = new Intl.DateTimeFormat(tag, { hour: "2-digit", minute: "2-digit" }).format(createdAt);
   const day = (value: number) => new Date(value).setHours(0, 0, 0, 0);
   const apart = Math.round((day(createdAt) - day(now)) / 86_400_000);

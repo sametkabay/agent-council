@@ -1,22 +1,21 @@
-import type { MessageKey } from "@/i18n";
-import type { Locale } from "@/i18n";
+import { intlTag, translate, type Locale, type MessageKey } from "@/i18n";
 import type { CouncilEvent, EventPhase } from "@/core/types";
 
 export type Translate = (key: MessageKey, vars?: Record<string, string | number>) => string;
 
 export function numberFormatter(locale: Locale, digits = 1): Intl.NumberFormat {
-  return new Intl.NumberFormat(locale === "tr" ? "tr-TR" : "en-US", { maximumFractionDigits: digits });
+  return new Intl.NumberFormat(intlTag(locale), { maximumFractionDigits: digits });
 }
 
 /**
- * `820 ms` under a second, `1,2 sn` / `1.2 s` from there. A time that rounds to nothing is `<1 ms`, never `0 ms`
+ * `820 ms` under a second, `1,2 sn` / `1.2 s` (the language's own separator and unit) from there. A time that rounds to nothing is `<1 ms`, never `0 ms`
  * (AGENTS.md: no 0 ms). `null` is a missing value.
  */
 export function formatDuration(ms: number | null, locale: Locale): string {
   if (ms === null || !Number.isFinite(ms)) return "—";
   const whole = Math.round(ms);
   if (whole < 1000) return whole < 1 ? "<1 ms" : `${whole} ms`;
-  return `${numberFormatter(locale).format(ms / 1000)} ${locale === "tr" ? "sn" : "s"}`;
+  return `${numberFormatter(locale).format(ms / 1000)} ${translate(locale, "unitSeconds")}`;
 }
 
 /** Monotonic event time as `m:ss.mmm`. */

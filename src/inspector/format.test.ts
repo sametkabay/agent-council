@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { translate } from "@/i18n";
+import { LOCALES, translate } from "@/i18n";
 import { sampleEvents } from "@/testing/sampleEvents";
 import { eventSummary, formatClock, formatDuration, formatPercent, groupOf, LOG_GROUPS, phaseLabel, seatShort } from "./format";
 
@@ -18,6 +18,17 @@ describe("format", () => {
     expect(formatClock(37_412)).toBe("0:37.412");
     expect(formatClock(61_005)).toBe("1:01.005");
     expect(formatPercent(0.1234, "tr")).toBe("12%");
+  });
+
+  it("writes a second with the language's own separator and unit, in every language", () => {
+    const sep = { en: ".", tr: ",", es: ",", zh: ".", pt: ",", fr: ",", de: ",", ja: ".", ko: ".", ru: "," } as const;
+    for (const locale of LOCALES) {
+      const text = formatDuration(1200, locale);
+      expect(text, locale).toBe(`1${sep[locale]}2 ${translate(locale, "unitSeconds")}`);
+      expect(formatDuration(820, locale), locale).toBe("820 ms");
+    }
+    expect(formatDuration(1200, "ru")).toBe("1,2 с");
+    expect(formatDuration(1200, "ja")).toBe("1.2 秒");
   });
 
   it("names seats and phases", () => {

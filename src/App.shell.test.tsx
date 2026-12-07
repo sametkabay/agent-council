@@ -3,6 +3,7 @@ import "fake-indexeddb/auto";
 import { IDBFactory } from "fake-indexeddb";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { LANGUAGES, LOCALES, translate } from "@/i18n";
 import { DARK_QUERY, PREFS_KEY } from "@/prefs";
 import { installDialogPolyfill, installMatchMedia, type MediaController } from "@/testing/domHelpers";
 import { seedModels } from "@/testing/seedModel";
@@ -110,7 +111,8 @@ describe("Settings dialog", () => {
     history.replaceState(null, "", "/#settings/general");
     render(<App />);
     await waitFor(() => expect(dialog().open).toBe(true));
-    expect(inDialog().getByRole("radiogroup", { name: "Language" })).toBeTruthy();
+    expect(inDialog().getByRole("combobox", { name: "Language" })).toBeTruthy();
+    expect(inDialog().queryByRole("radiogroup", { name: "Language" })).toBeNull();
   });
 
   it("Esc closes it, and the back button of a phone closes it too", async () => {
@@ -165,11 +167,17 @@ describe("Settings dialog", () => {
   });
 });
 
+/** Opens the language dropdown and picks a language by its own name. */
+function pickLanguage(label: string): void {
+  fireEvent.click(inDialog().getByRole("combobox", { name: "Language" }));
+  fireEvent.click(screen.getByRole("option", { name: label }));
+}
+
 describe("Settings → General", () => {
   it("language applies at once to the whole app and survives a reload", () => {
     const first = render(<App />);
     openSettings();
-    fireEvent.click(inDialog().getByRole("radio", { name: "Türkçe" }));
+    pickLanguage("Türkçe");
     expect(root.lang).toBe("tr");
     expect(screen.getByRole("button", { name: "Yeni oturum" })).toBeTruthy();
     expect(inDialog().getByRole("tab", { name: "Genel" })).toBeTruthy();
@@ -179,7 +187,45 @@ describe("Settings → General", () => {
     render(<App />);
     expect(root.lang).toBe("tr");
     expect(screen.getByRole("button", { name: "Yeni oturum" })).toBeTruthy();
-    expect(screen.getByRole("radio", { name: "Türkçe" }).getAttribute("aria-checked")).toBe("true");
+    openSettings();
+    expect(screen.getByRole("combobox", { name: "Dil" }).textContent).toContain("Türkçe");
+  });
+
+  it("the picker is a dropdown listing the ten languages by their own names, in order", () => {
+    render(<App />);
+    openSettings();
+    const trigger = inDialog().getByRole("combobox", { name: "Language" });
+    expect(trigger.textContent).toContain("English");
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(trigger);
+    expect(trigger.getAttribute("aria-expanded")).toBe("true");
+    const options = screen.getAllByRole("option");
+    expect(options.map((option) => option.textContent)).toEqual([
+      "English", "Türkçe", "Español", "简体中文", "Português", "Français", "Deutsch", "日本語", "한국어", "Русский",
+    ]);
+    expect(options.map((option) => option.querySelector("[lang]")?.getAttribute("lang"))).toEqual(LOCALES);
+    expect(options[0]?.getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("every language applies at once: lang, the app's words and the saved choice", () => {
+    render(<App />);
+    openSettings();
+    for (const language of LANGUAGES) {
+      fireEvent.click(inDialog().getByRole("combobox"));
+      fireEvent.click(screen.getByRole("option", { name: language.label }));
+      expect(root.lang, language.code).toBe(language.code);
+      expect(JSON.parse(localStorage.getItem(PREFS_KEY) ?? "null").locale).toBe(language.code);
+      expect(screen.getByRole("button", { name: translate(language.code, "navNew") }), language.code).toBeTruthy();
+      expect(screen.getByRole("combobox", { name: translate(language.code, "genLanguage") }).textContent).toContain(language.label);
+    }
+  });
+
+  it("a first visit is English even when the browser says Turkish", () => {
+    vi.stubGlobal("navigator", { ...globalThis.navigator, language: "tr-TR", languages: ["tr-TR", "tr"] });
+    render(<App />);
+    expect(root.lang).toBe("en");
+    expect(screen.getByRole("button", { name: "New session" })).toBeTruthy();
+    expect(JSON.parse(localStorage.getItem(PREFS_KEY) ?? "null").locale).toBe("en");
   });
 
   it("theme: dark, light and system apply at once and survive a reload", () => {

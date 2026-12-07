@@ -5,6 +5,7 @@ import {
   type CouncilProfileConfig,
 } from "@/core/config";
 import { LIMITS } from "@/core/types";
+import type { Locale } from "@/i18n";
 import type { ComposerRecord } from "@/models/composer";
 import { toProfile } from "@/models/profile";
 import type { ModelEntry } from "@/models/types";
@@ -133,6 +134,14 @@ export const REFEREE_PROFILE_ID = "referee";
 
 export function seatProfileId(seat: number): string {
   return `seat-${seat + 1}`;
+}
+
+/**
+ * The council engine keeps its own two-language setting (`defaults.lang` of the saved config and of
+ * what goes to a provider). The interface has ten languages; every one but Turkish maps to `en`.
+ */
+export function engineLang(locale: Locale): "en" | "tr" {
+  return locale === "tr" ? "tr" : "en";
 }
 
 export interface SaveOptions {

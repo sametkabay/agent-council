@@ -1,0 +1,97 @@
+{
+  "captions": {
+    "thinking": "Thinking",
+    "writing": "Writing",
+    "reading": "Reading",
+    "noting": "Leaving notes",
+    "revising": "Revising",
+    "round2": "Round 2 begins",
+    "converging": "Converging"
+  },
+  "scenarios": {
+    "cafe-menu": {
+      "question": "Should a café shorten its morning menu?",
+      "seats": [
+        {
+          "idea": "Cut the menu to six items: prep gets faster and queues get shorter. Make up the lost sales with a weekly special.",
+          "revision": "Cut the menu to eight items: prep gets faster and queues get shorter. Track the lost sales with data and keep the top two sellers."
+        },
+        {
+          "idea": "Keep the full menu. Regulars come for the variety, and a smaller menu could send them to the café next door.",
+          "revision": "Keep most of the menu but drop the three slowest dishes. Regulars come for the variety, so test each cut for two weeks first."
+        },
+        {
+          "idea": "Shorten it only at rush hour, from eight to ten. Everyone else still gets the full menu and keeps a favourite.",
+          "revision": "Shorten it only at rush hour, from eight to ten, and say so on a board by the door. The rest of the day the full menu stays."
+        },
+        {
+          "idea": "Ask the staff which dishes slow the line down. Remove those, not a fixed number, and watch what the queue does.",
+          "revision": "Ask the staff and read the till data for the dishes that slow the line down. Remove those, not a fixed number, and review it monthly."
+        }
+      ]
+    },
+    "four-day-week": {
+      "question": "Should a small team try a four-day work week?",
+      "seats": [
+        {
+          "idea": "Yes, as a six-week trial. Fewer days push the team to cut pointless meetings, and people come back rested.",
+          "revision": "Yes, as a six-week trial with a clear goal. Fewer days push the team to cut pointless meetings, and customers hear about the change first."
+        },
+        {
+          "idea": "Not yet. Customers expect replies on Fridays, and the team is already stretched. Fix the workload first.",
+          "revision": "Not yet. Customers expect Friday replies, so cover them with a rota. Fix the workload first, then run the trial."
+        },
+        {
+          "idea": "Try it with half the team. Compare output and mood against the other half before deciding for everyone.",
+          "revision": "Try it with half the team for a month. Compare output and mood against the other half, and ask the customers too."
+        },
+        {
+          "idea": "Keep five days but make Fridays quiet: no meetings, no calls. It gives most of the focus without the risk.",
+          "revision": "Keep five days but make Fridays quiet: no meetings, no calls, and protect that rule for a quarter before judging it."
+        }
+      ]
+    },
+    "rewrite-or-patch": {
+      "question": "Should we rewrite the old app or keep patching it?",
+      "seats": [
+        {
+          "idea": "Keep patching. A rewrite freezes new features for months and usually repeats the old mistakes in new code.",
+          "revision": "Keep patching, but fence off the worst module and rebuild only that. A full rewrite freezes new features for months."
+        },
+        {
+          "idea": "Rewrite it. Every fix takes twice as long as it should, and new hires cannot follow the code at all.",
+          "revision": "Rewrite it in slices. Every fix takes twice as long as it should, so replace one screen at a time behind the old app."
+        },
+        {
+          "idea": "Measure first. Count how many bugs and slow fixes come from the old code before spending months on either path.",
+          "revision": "Measure first for two weeks. Count how many bugs and slow fixes come from the old code, then pick the cheaper path."
+        },
+        {
+          "idea": "Add tests around the old app now. With tests in place, either a rewrite or a patch becomes much less scary.",
+          "revision": "Add tests around the old app now, starting with the screens users touch most. Then a rewrite or a patch is far less scary."
+        }
+      ]
+    },
+    "car-free-street": {
+      "question": "Should a city close its main street to cars at weekends?",
+      "seats": [
+        {
+          "idea": "Yes. Walkers fill the street, shops sell more, and the air is cleaner. Start with Saturdays and measure the footfall.",
+          "revision": "Yes. Walkers fill the street, shops sell more, and the air is cleaner. Start with Saturdays, measure the footfall and the shop sales."
+        },
+        {
+          "idea": "No. Delivery vans and taxis still need the street, and the side roads will jam. Keep it open.",
+          "revision": "Not all day. Delivery vans and taxis still need the street, so close it from noon to eight and let vans in before that."
+        },
+        {
+          "idea": "Run a three-month trial with a few planters and benches. People can judge a real street better than a plan.",
+          "revision": "Run a three-month trial with planters, benches and a survey. People can judge a real street better than a plan."
+        },
+        {
+          "idea": "Ask the shop owners first. If most of them are against it, the street will not work, whatever the numbers say.",
+          "revision": "Ask the shop owners and the residents first. If most of them are against it, the street will not work, so listen before you plan."
+        }
+      ]
+    }
+  }
+}

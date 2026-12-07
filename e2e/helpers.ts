@@ -19,6 +19,22 @@ export async function storedPrefs(page: Page): Promise<Record<string, unknown>> 
   return page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? "{}") as Record<string, unknown>, PREFS_KEY);
 }
 
+/** Opens every page of this test in Turkish: a saved language, since the browser's language is never read. */
+export async function savedLanguage(page: Page, locale: string): Promise<void> {
+  await page.addInitScript(
+    ([key, value]) => {
+      if (!localStorage.getItem(key as string)) localStorage.setItem(key as string, JSON.stringify({ locale: value }));
+    },
+    [PREFS_KEY, locale],
+  );
+}
+
+/** Picks a language in the Settings → General dropdown by its own name. */
+export async function pickLanguage(page: Page, dialog: Locator, name: string): Promise<void> {
+  await dialog.getByRole("combobox", { name: /^(Language|Dil|Idioma|语言|Idioma|Langue|Sprache|言語|언어|Язык)$/ }).click();
+  await page.getByRole("option", { name, exact: true }).click();
+}
+
 export const rootAttr = (page: Page, name: string): Promise<string | null> =>
   page.evaluate((attr) => document.documentElement.getAttribute(attr), name);
 

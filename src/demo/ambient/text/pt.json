@@ -1,0 +1,97 @@
+{
+  "captions": {
+    "thinking": "Pensando",
+    "writing": "Escrevendo",
+    "reading": "Lendo",
+    "noting": "Anotando",
+    "revising": "Revisando",
+    "round2": "Começa a rodada 2",
+    "converging": "Convergindo"
+  },
+  "scenarios": {
+    "cafe-menu": {
+      "question": "Uma cafeteria deveria encurtar o cardápio da manhã?",
+      "seats": [
+        {
+          "idea": "Reduza o cardápio a seis itens: o preparo fica mais rápido e as filas ficam menores. Compense as vendas perdidas com um prato especial da semana.",
+          "revision": "Reduza o cardápio a oito itens: o preparo fica mais rápido e as filas ficam menores. Acompanhe as vendas perdidas com dados e mantenha os dois mais vendidos."
+        },
+        {
+          "idea": "Mantenha o cardápio completo. Os clientes fiéis vêm pela variedade, e um cardápio menor pode mandá-los para a cafeteria ao lado.",
+          "revision": "Mantenha quase todo o cardápio, mas tire os três pratos mais lentos. Os clientes fiéis vêm pela variedade, então teste cada corte por duas semanas antes."
+        },
+        {
+          "idea": "Encurte só no horário de pico, das oito às dez. Todo o resto do dia ainda tem o cardápio completo e cada um mantém seu favorito.",
+          "revision": "Encurte só no horário de pico, das oito às dez, e avise num quadro na porta. No resto do dia o cardápio completo continua."
+        },
+        {
+          "idea": "Pergunte à equipe quais pratos atrasam a fila. Tire esses, não um número fixo, e observe o que a fila faz.",
+          "revision": "Pergunte à equipe e leia os dados do caixa sobre os pratos que atrasam a fila. Tire esses, não um número fixo, e reveja todo mês."
+        }
+      ]
+    },
+    "four-day-week": {
+      "question": "Uma equipe pequena deveria testar a semana de trabalho de quatro dias?",
+      "seats": [
+        {
+          "idea": "Sim, como teste de seis semanas. Menos dias empurram a equipe a cortar reuniões inúteis, e as pessoas voltam descansadas.",
+          "revision": "Sim, como teste de seis semanas com uma meta clara. Menos dias empurram a equipe a cortar reuniões inúteis, e os clientes ficam sabendo da mudança primeiro."
+        },
+        {
+          "idea": "Ainda não. Os clientes esperam respostas às sextas, e a equipe já está no limite. Resolva primeiro a carga de trabalho.",
+          "revision": "Ainda não. Os clientes esperam respostas às sextas, então cubra isso com um rodízio. Resolva primeiro a carga de trabalho, depois faça o teste."
+        },
+        {
+          "idea": "Teste com metade da equipe. Compare produção e humor com a outra metade antes de decidir para todos.",
+          "revision": "Teste com metade da equipe por um mês. Compare produção e humor com a outra metade, e pergunte aos clientes também."
+        },
+        {
+          "idea": "Mantenha cinco dias, mas deixe as sextas tranquilas: sem reuniões, sem ligações. Dá quase todo o foco sem o risco.",
+          "revision": "Mantenha cinco dias, mas deixe as sextas tranquilas: sem reuniões, sem ligações, e proteja essa regra por um trimestre antes de julgá-la."
+        }
+      ]
+    },
+    "rewrite-or-patch": {
+      "question": "Devemos reescrever o app antigo ou continuar remendando?",
+      "seats": [
+        {
+          "idea": "Continue remendando. Uma reescrita congela as novas funções por meses e costuma repetir os velhos erros em código novo.",
+          "revision": "Continue remendando, mas isole o pior módulo e reconstrua só ele. Uma reescrita completa congela as novas funções por meses."
+        },
+        {
+          "idea": "Reescreva. Cada correção leva o dobro do tempo que deveria, e quem entra na equipe não consegue acompanhar o código.",
+          "revision": "Reescreva em partes. Cada correção leva o dobro do tempo que deveria, então troque uma tela por vez atrás do app antigo."
+        },
+        {
+          "idea": "Meça primeiro. Conte quantos bugs e correções lentas vêm do código antigo antes de gastar meses em qualquer caminho.",
+          "revision": "Meça primeiro por duas semanas. Conte quantos bugs e correções lentas vêm do código antigo, depois escolha o caminho mais barato."
+        },
+        {
+          "idea": "Adicione testes ao redor do app antigo agora. Com testes prontos, tanto reescrever quanto remendar assusta muito menos.",
+          "revision": "Adicione testes ao redor do app antigo agora, começando pelas telas que os usuários mais tocam. Aí reescrever ou remendar assusta bem menos."
+        }
+      ]
+    },
+    "car-free-street": {
+      "question": "Uma cidade deveria fechar a rua principal para carros nos fins de semana?",
+      "seats": [
+        {
+          "idea": "Sim. Os pedestres enchem a rua, as lojas vendem mais e o ar fica mais limpo. Comece pelos sábados e meça o fluxo de pessoas.",
+          "revision": "Sim. Os pedestres enchem a rua, as lojas vendem mais e o ar fica mais limpo. Comece pelos sábados, meça o fluxo de pessoas e as vendas das lojas."
+        },
+        {
+          "idea": "Não. As vans de entrega e os táxis ainda precisam da rua, e as ruas laterais vão engarrafar. Mantenha aberta.",
+          "revision": "Não o dia todo. As vans de entrega e os táxis ainda precisam da rua, então feche do meio-dia às oito e deixe as vans entrarem antes disso."
+        },
+        {
+          "idea": "Faça um teste de três meses com alguns vasos e bancos. As pessoas julgam melhor uma rua de verdade do que um projeto.",
+          "revision": "Faça um teste de três meses com vasos, bancos e uma pesquisa. As pessoas julgam melhor uma rua de verdade do que um projeto."
+        },
+        {
+          "idea": "Pergunte primeiro aos donos das lojas. Se a maioria for contra, a rua não vai funcionar, digam o que disserem os números.",
+          "revision": "Pergunte primeiro aos donos das lojas e aos moradores. Se a maioria for contra, a rua não vai funcionar, então ouça antes de planejar."
+        }
+      ]
+    }
+  }
+}

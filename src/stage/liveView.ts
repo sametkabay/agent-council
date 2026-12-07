@@ -1,4 +1,4 @@
-import type { Locale } from "@/i18n";
+import { intlTag, translate, type Locale } from "@/i18n";
 import type { SeatState, StageState } from "@/hall/stage";
 import { isStoppedMessage } from "@/hall/stopped";
 import { THINK_LONG_MS } from "@/ui/motion";
@@ -49,8 +49,8 @@ export function formatMeasured(ms: number | null, locale: Locale): string | null
   if (ms === null || !Number.isFinite(ms) || ms <= 0) return null;
   const whole = Math.round(ms);
   if (whole < 1000) return whole < 1 ? "<1 ms" : `${whole} ms`;
-  const seconds = new Intl.NumberFormat(locale === "tr" ? "tr-TR" : "en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(ms / 1000);
-  return `${seconds} ${locale === "tr" ? "sn" : "s"}`;
+  const seconds = new Intl.NumberFormat(intlTag(locale), { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(ms / 1000);
+  return `${seconds} ${translate(locale, "unitSeconds")}`;
 }
 
 export type CardKindKey = { key: "answer" | "revising" | "revised"; round: number };
