@@ -71,6 +71,27 @@ test.describe("Settings → General (language)", () => {
   });
 });
 
+test.describe("Settings → General (tab highlight)", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("follows the selected tab when a language switch changes its width", async ({ page }) => {
+    await page.goto("/#settings/general");
+    const dialog = await settingsOpen(page);
+    await dialog.getByRole("combobox").click();
+    await page.getByRole("option", { name: "Deutsch", exact: true }).click();
+    await expect(page.locator("html")).toHaveAttribute("lang", "de");
+
+    const tab = dialog.getByRole("tab", { selected: true });
+    await expect
+      .poll(async () => {
+        const highlight = await dialog.locator(".tabs__indicator").boundingBox();
+        const selected = await tab.boundingBox();
+        return Math.abs((highlight?.width ?? 0) - (selected?.width ?? 0));
+      })
+      .toBeLessThan(1);
+  });
+});
+
 test.describe("Settings → General (theme)", () => {
   test("Light, Dark and System apply at once", async ({ page }) => {
     await page.emulateMedia({ colorScheme: "light" });

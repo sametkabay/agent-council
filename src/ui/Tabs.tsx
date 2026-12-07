@@ -66,6 +66,8 @@ export function Tabs({
     if (!list || typeof ResizeObserver !== "function") return;
     const observer = new ResizeObserver(measure);
     observer.observe(list);
+    // A label can change width on its own (language switch, late font) while the strip keeps its size.
+    for (const tab of tabRefs.current) if (tab) observer.observe(tab);
     return () => observer.disconnect();
   }, [measure, orientation, tabs.length]);
 
