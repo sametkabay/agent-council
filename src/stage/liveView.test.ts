@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { LOCALES } from "@/i18n";
 import { initialStage, type SeatState, type StageState } from "@/hall/stage";
 import { THINK_LONG_MS } from "@/ui/motion";
 import { agentName, modelLabels, SEAT_AGENT_NAMES } from "./agentNames";
@@ -39,6 +40,11 @@ describe("formatMeasured", () => {
   it("is one decimal in seconds from a second on, in the language's own separator", () => {
     expect(formatMeasured(7040, "en")).toBe("7.0 s");
     expect(formatMeasured(7040, "tr")).toBe("7,0 sn");
+    expect(formatMeasured(7040, "de")).toBe("7,0 s");
+    expect(formatMeasured(7040, "ru")).toBe("7,0 с");
+    expect(formatMeasured(7040, "ja")).toBe("7.0 秒");
+    expect(formatMeasured(7040, "ko")).toBe("7.0 초");
+    expect(formatMeasured(7040, "zh")).toBe("7.0 秒");
     expect(formatMeasured(72_300, "en")).toBe("72.3 s");
   });
 
@@ -120,6 +126,7 @@ describe("agent names", () => {
   it("has six per language, and the demo's four are the first four", () => {
     expect(SEAT_AGENT_NAMES.en).toHaveLength(6);
     expect(SEAT_AGENT_NAMES.tr).toHaveLength(6);
+    for (const locale of LOCALES) expect(SEAT_AGENT_NAMES[locale], locale).toHaveLength(6);
     expect(agentName("en", 1)).toBe("Birch");
     expect(agentName("tr", 5)).toBe("Yosun");
   });

@@ -38,7 +38,9 @@ Before opening a pull request, run `npm run lint`, `npm test` and `npm run build
 
 ## Translations
 
-UI strings live in `src/i18n*.ts`, with English (`en`) and Turkish (`tr`) side by side. When you add a string, add it to both locales. `src/i18n.test.ts` checks that they match.
+The interface has ten languages, listed once in `src/i18n/languages.ts` (English, Turkish, Spanish, Chinese, Portuguese, French, German, Japanese, Korean and Russian). UI strings live in one JSON file per language, `src/i18n/locales/<code>.json`, and the home-screen demo's sentences in `src/demo/ambient/text/<code>.json`. English is the source: when you add or change a string, add it to all ten files. `src/i18n/i18n.test.ts` checks that every language has the same keys, no empty value, matching `{placeholders}` and no English left over (a word that is the same in a language, such as a brand or a loan word, goes in the test's short allow list). The type checker also fails on a missing key. The council engine keeps its own `en`/`tr` setting; every other language maps to `en` there (`engineLang`).
+
+To add a language: add it to `LANGUAGES`, to the loader tables in `src/i18n/index.ts` and `src/demo/ambient/script.ts`, to the `locales` list in the first-paint script in `index.html` (`src/build/firstPaint.test.ts` compares it), and write the two JSON files.
 
 ## Providers
 

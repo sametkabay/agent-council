@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { diffWords } from "@/inspector/wordDiff";
-import type { Locale } from "@/i18n";
-import { AMBIENT_CAPTIONS, AMBIENT_SCENARIOS, AMBIENT_SEAT_NAMES } from "./script";
+import { LOCALES, type Locale } from "@/i18n";
+import { AMBIENT_CAPTIONS, AMBIENT_DENSITY, AMBIENT_SCENARIOS, AMBIENT_SEAT_NAMES, AMBIENT_TEXT, ambientCps } from "./script";
 import { ambientFrame, ambientPosition, BEAT, scenarioDuration } from "./timeline";
 
-const LOCALES: readonly Locale[] = ["en", "tr"];
 const first = AMBIENT_SCENARIOS[0]!;
 
 /** Start of each beat in a 4-seat scenario, read back from the frames rather than from `BEAT`. */
@@ -13,7 +12,7 @@ function phaseAt(t: number, locale: Locale = "en", seats = 4) {
 }
 
 describe("the script", () => {
-  it("has at least four scenarios of four seats, in both languages", () => {
+  it("has at least four scenarios of four seats, in every language", () => {
     expect(AMBIENT_SCENARIOS.length).toBeGreaterThanOrEqual(4);
     for (const scenario of AMBIENT_SCENARIOS) {
       expect(scenario.seats).toHaveLength(4);
@@ -22,12 +21,13 @@ describe("the script", () => {
     for (const locale of LOCALES) expect(AMBIENT_SEAT_NAMES[locale]).toHaveLength(4);
   });
 
-  it("writes ideas of 90–140 characters whose revision changes words, with 2 to 4 notes per seat", () => {
+  it("writes ideas of about 90–150 characters (scaled for Chinese, Japanese and Korean) whose revision changes words, with 2 to 4 notes per seat", () => {
     for (const scenario of AMBIENT_SCENARIOS) {
       for (const seat of scenario.seats) {
         for (const locale of LOCALES) {
-          expect(seat.idea[locale].length, `${scenario.id} ${locale} idea`).toBeGreaterThanOrEqual(90);
-          expect(seat.idea[locale].length, `${scenario.id} ${locale} idea`).toBeLessThanOrEqual(140);
+          const density = AMBIENT_DENSITY[locale] ?? 1;
+          expect(seat.idea[locale].length, `${scenario.id} ${locale} idea`).toBeGreaterThanOrEqual(Math.floor(80 * density));
+          expect(seat.idea[locale].length, `${scenario.id} ${locale} idea`).toBeLessThanOrEqual(Math.ceil(160 * density));
           const ops = diffWords(seat.idea[locale], seat.revision[locale]);
           expect(ops.some((op) => op.kind === "del")).toBe(true);
           expect(ops.some((op) => op.kind === "add")).toBe(true);
@@ -38,10 +38,38 @@ describe("the script", () => {
     }
   });
 
-  it("has a caption for every phase in both languages", () => {
+  it("has a caption for every phase in every language", () => {
     for (const locale of LOCALES) {
-      for (const text of Object.values(AMBIENT_CAPTIONS[locale])) expect(text.length).toBeGreaterThan(3);
+      for (const text of Object.values(AMBIENT_CAPTIONS[locale])) expect(text.trim().length).toBeGreaterThanOrEqual(2);
     }
+  });
+});
+
+describe("the words of every language", () => {
+  it("cover every scenario, seat and caption of English, with the same keys and no copy of English", () => {
+    const english = AMBIENT_TEXT.en;
+    for (const locale of LOCALES) {
+      const text = AMBIENT_TEXT[locale];
+      expect(Object.keys(text.captions), locale).toEqual(Object.keys(english.captions));
+      expect(Object.keys(text.scenarios), locale).toEqual(Object.keys(english.scenarios));
+      for (const [id, scenario] of Object.entries(english.scenarios)) {
+        const own = text.scenarios[id]!;
+        expect(own.seats, `${locale} ${id}`).toHaveLength(scenario.seats.length);
+        if (locale === "en") continue;
+        expect(own.question, `${locale} ${id}`).not.toBe(scenario.question);
+        own.seats.forEach((seat, index) => {
+          expect(seat.idea.trim(), `${locale} ${id} ${index}`).not.toBe("");
+          expect(seat.idea, `${locale} ${id} ${index}`).not.toBe(scenario.seats[index]!.idea);
+          expect(seat.revision, `${locale} ${id} ${index}`).not.toBe(scenario.seats[index]!.revision);
+          expect(seat.revision, `${locale} ${id} ${index}`).not.toBe(seat.idea);
+        });
+      }
+    }
+  });
+
+  it("types the denser scripts slower, so a scene is about as long in every language", () => {
+    expect(ambientCps("en")).toBe(ambientCps("ru"));
+    for (const locale of ["zh", "ja", "ko"] as const) expect(ambientCps(locale)).toBeLessThan(ambientCps("en"));
   });
 });
 

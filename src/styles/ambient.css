@@ -130,8 +130,10 @@
   .home-ambient__close { top: var(--sp-2); right: var(--sp-3); }
   .home-ambient__foot { padding-top: var(--sp-1); padding-bottom: var(--sp-4); }
   .home-ambient__welcome { gap: var(--sp-2); padding: var(--sp-3); }
-  /* Both buttons on one row, so "How does it work?" is on the first screen too (§4.1). */
-  .home-ambient__actions { flex-wrap: nowrap; }
+  /* Both buttons on one row, so "How does it work?" is on the first screen too (§4.1). A language whose two labels
+     do not fit 360 px (German, Russian) wraps the second button instead of pushing the card wider than the screen. */
+  .home-ambient__welcome { grid-template-columns: minmax(0, 1fr); }
+  .home-ambient__actions { flex-wrap: wrap; }
   .home-ambient__actions .btn { padding-inline: var(--sp-3); white-space: nowrap; }
   .home-ambient__title { font-size: var(--fs-body); line-height: var(--lh-body); }
 }

@@ -1,0 +1,97 @@
+{
+  "captions": {
+    "thinking": "Réflexion",
+    "writing": "Rédaction",
+    "reading": "Lecture",
+    "noting": "Remarques",
+    "revising": "Révision",
+    "round2": "Tour 2 en vue",
+    "converging": "Convergence"
+  },
+  "scenarios": {
+    "cafe-menu": {
+      "question": "Un café doit-il raccourcir sa carte du matin ?",
+      "seats": [
+        {
+          "idea": "Réduire la carte à six articles : la préparation s’accélère et les files raccourcissent. Compenser les ventes perdues avec une suggestion hebdomadaire.",
+          "revision": "Réduire la carte à huit articles : la préparation s’accélère et les files raccourcissent. Suivre les ventes perdues avec des données et garder les deux meilleures ventes."
+        },
+        {
+          "idea": "Garder la carte complète. Les habitués viennent pour la variété, et une carte plus courte pourrait les envoyer au café d’à côté.",
+          "revision": "Garder presque toute la carte mais retirer les trois plats les plus lents. Les habitués viennent pour la variété, donc tester chaque retrait deux semaines d’abord."
+        },
+        {
+          "idea": "La raccourcir seulement au coup de feu, de huit à dix heures. Tous les autres gardent la carte complète et conservent un favori.",
+          "revision": "La raccourcir seulement au coup de feu, de huit à dix heures, et l’afficher sur un panneau près de la porte. Le reste de la journée, la carte complète reste."
+        },
+        {
+          "idea": "Demander à l’équipe quels plats ralentissent la file. Retirer ceux-là, pas un nombre fixe, et observer ce que fait la file.",
+          "revision": "Demander à l’équipe et lire les données de caisse sur les plats qui ralentissent la file. Retirer ceux-là, pas un nombre fixe, et faire le point chaque mois."
+        }
+      ]
+    },
+    "four-day-week": {
+      "question": "Une petite équipe devrait-elle essayer la semaine de quatre jours ?",
+      "seats": [
+        {
+          "idea": "Oui, en essai de six semaines. Moins de jours pousse l’équipe à supprimer les réunions inutiles, et chacun revient reposé.",
+          "revision": "Oui, en essai de six semaines avec un objectif clair. Moins de jours pousse l’équipe à supprimer les réunions inutiles, et les clients sont prévenus du changement en premier."
+        },
+        {
+          "idea": "Pas encore. Les clients attendent des réponses le vendredi, et l’équipe est déjà tendue. Régler d’abord la charge de travail.",
+          "revision": "Pas encore. Les clients attendent des réponses le vendredi, donc les couvrir avec un roulement. Régler d’abord la charge de travail, puis lancer l’essai."
+        },
+        {
+          "idea": "L’essayer avec la moitié de l’équipe. Comparer production et ambiance avec l’autre moitié avant de décider pour tous.",
+          "revision": "L’essayer avec la moitié de l’équipe pendant un mois. Comparer production et ambiance avec l’autre moitié, et demander aussi l’avis des clients."
+        },
+        {
+          "idea": "Garder cinq jours mais rendre les vendredis calmes : pas de réunions, pas d’appels. On gagne l’essentiel de la concentration sans le risque.",
+          "revision": "Garder cinq jours mais rendre les vendredis calmes : pas de réunions, pas d’appels, et protéger cette règle un trimestre avant de la juger."
+        }
+      ]
+    },
+    "rewrite-or-patch": {
+      "question": "Faut-il réécrire l’ancienne appli ou continuer à la rafistoler ?",
+      "seats": [
+        {
+          "idea": "Continuer à rafistoler. Une réécriture gèle les nouveautés pendant des mois et répète souvent les anciennes erreurs dans du nouveau code.",
+          "revision": "Continuer à rafistoler, mais isoler le pire module et refaire seulement celui-là. Une réécriture complète gèle les nouveautés pendant des mois."
+        },
+        {
+          "idea": "La réécrire. Chaque correctif prend deux fois trop de temps, et les nouvelles recrues ne comprennent pas du tout le code.",
+          "revision": "La réécrire par tranches. Chaque correctif prend deux fois trop de temps, donc remplacer un écran à la fois derrière l’ancienne appli."
+        },
+        {
+          "idea": "Mesurer d’abord. Compter combien de bugs et de correctifs lents viennent de l’ancien code avant de passer des mois sur l’une ou l’autre voie.",
+          "revision": "Mesurer d’abord pendant deux semaines. Compter combien de bugs et de correctifs lents viennent de l’ancien code, puis choisir la voie la moins chère."
+        },
+        {
+          "idea": "Ajouter des tests autour de l’ancienne appli dès maintenant. Avec des tests en place, réécrire ou rafistoler fait bien moins peur.",
+          "revision": "Ajouter des tests autour de l’ancienne appli dès maintenant, en commençant par les écrans les plus utilisés. Ensuite, réécrire ou rafistoler fait bien moins peur."
+        }
+      ]
+    },
+    "car-free-street": {
+      "question": "Une ville devrait-elle fermer sa rue principale aux voitures le week-end ?",
+      "seats": [
+        {
+          "idea": "Oui. Les piétons envahissent la rue, les commerces vendent plus et l’air est plus propre. Commencer par les samedis et mesurer la fréquentation.",
+          "revision": "Oui. Les piétons envahissent la rue, les commerces vendent plus et l’air est plus propre. Commencer par les samedis, mesurer la fréquentation et les ventes des commerces."
+        },
+        {
+          "idea": "Non. Les camionnettes de livraison et les taxis ont encore besoin de la rue, et les rues voisines vont se bloquer. La laisser ouverte.",
+          "revision": "Pas toute la journée. Les camionnettes de livraison et les taxis ont encore besoin de la rue, donc la fermer de midi à vingt heures et laisser passer les camionnettes avant."
+        },
+        {
+          "idea": "Lancer un essai de trois mois avec quelques jardinières et bancs. Les gens jugent mieux une vraie rue qu’un plan.",
+          "revision": "Lancer un essai de trois mois avec jardinières, bancs et un sondage. Les gens jugent mieux une vraie rue qu’un plan."
+        },
+        {
+          "idea": "Demander d’abord aux commerçants. Si la plupart sont contre, la rue ne fonctionnera pas, quoi que disent les chiffres.",
+          "revision": "Demander d’abord aux commerçants et aux habitants. Si la plupart sont contre, la rue ne fonctionnera pas, donc écouter avant de planifier."
+        }
+      ]
+    }
+  }
+}

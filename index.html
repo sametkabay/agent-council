@@ -82,9 +82,9 @@
         root.dataset.theme = pick === "system" ? (dark ? "dark" : "light") : pick;
         root.dataset.themePref = pick;
         root.dataset.motion = prefs && prefs.motion === "reduce" ? "reduce" : "system";
-        var lang = prefs && (prefs.locale === "tr" || prefs.locale === "en") ? prefs.locale : null;
-        if (!lang) lang = String(navigator.language || "").toLowerCase().indexOf("tr") === 0 ? "tr" : "en";
-        root.lang = lang;
+        // Same list as LANGUAGES in src/i18n/languages.ts (firstPaint.test.ts compares them). The browser's language is not read.
+        var locales = ["en", "tr", "es", "zh", "pt", "fr", "de", "ja", "ko", "ru"];
+        root.lang = prefs && locales.indexOf(prefs.locale) !== -1 ? prefs.locale : "en";
         try {
           var meta = document.querySelector('meta[name="theme-color"]');
           if (meta) meta.setAttribute("content", root.dataset.theme === "dark" ? "#0b0d12" : "#f6f7fb");

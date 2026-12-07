@@ -1,0 +1,97 @@
+{
+  "captions": {
+    "thinking": "Düşünüyor",
+    "writing": "Yazıyor",
+    "reading": "Okuyor",
+    "noting": "Not bırakıyor",
+    "revising": "Revize ediyor",
+    "round2": "2. tur başlıyor",
+    "converging": "Uzlaşıyor"
+  },
+  "scenarios": {
+    "cafe-menu": {
+      "question": "Bir kafe sabah menüsünü kısaltmalı mı?",
+      "seats": [
+        {
+          "idea": "Menüyü 6 ürüne indir; hazırlık süresi düşer, sıra kısalır. Kaybolan satışı haftalık özel ürünle telafi et.",
+          "revision": "Menüyü 8 ürüne indir; hazırlık süresi düşer, sıra kısalır. Kaybolan satışı veriyle izle ve en çok satan 2 ürünü koru."
+        },
+        {
+          "idea": "Menüyü olduğu gibi koru. Müdavimler çeşit için geliyor; küçük bir menü onları yan kafeye gönderebilir.",
+          "revision": "Menünün çoğunu koru, en yavaş üç yemeği çıkar. Müdavimler çeşit için geliyor; her kesintiyi önce iki hafta dene."
+        },
+        {
+          "idea": "Menüyü yalnız yoğun saatte, sekiz ile on arasında kısalt. Diğer saatlerde tam menü sürsün, herkes favorisini bulsun.",
+          "revision": "Menüyü yalnız yoğun saatte, sekiz ile on arasında kısalt ve kapıdaki panoda duyur. Günün geri kalanında tam menü sürsün."
+        },
+        {
+          "idea": "Ekibe hangi yemeklerin sırayı yavaşlattığını sor. Sabit bir sayı değil, onları çıkar ve sıranın ne yaptığına bak.",
+          "revision": "Ekibe sor ve sırayı yavaşlatan yemekler için kasa verisine bak. Sabit bir sayı değil, onları çıkar ve ayda bir gözden geçir."
+        }
+      ]
+    },
+    "four-day-week": {
+      "question": "Küçük bir ekip dört günlük çalışma haftasını denemeli mi?",
+      "seats": [
+        {
+          "idea": "Evet, altı haftalık bir deneme olarak. Daha az gün, anlamsız toplantıları kesmeye iter; insanlar dinlenmiş döner.",
+          "revision": "Evet, net bir hedefle altı haftalık deneme olarak. Daha az gün, anlamsız toplantıları kesmeye iter; müşteriler değişikliği önce duyar."
+        },
+        {
+          "idea": "Henüz değil. Müşteriler cuma günü de yanıt bekliyor ve ekip zaten zorlanıyor. Önce iş yükünü düzelt.",
+          "revision": "Henüz değil. Müşteriler cuma yanıtı bekliyor; bunu nöbet düzeniyle karşıla. Önce iş yükünü düzelt, sonra denemeyi yap."
+        },
+        {
+          "idea": "Ekibin yarısıyla dene. Herkes için karar vermeden önce çıktıyı ve moral durumunu diğer yarıyla karşılaştır.",
+          "revision": "Ekibin yarısıyla bir ay dene. Çıktıyı ve moral durumunu diğer yarıyla karşılaştır; müşterilere de sor."
+        },
+        {
+          "idea": "Beş günü koru ama cumayı sakin yap: toplantı yok, arama yok. Riski almadan odağın çoğunu sağlar.",
+          "revision": "Beş günü koru ama cumayı sakin yap: toplantı yok, arama yok. Karar vermeden önce bu kuralı bir çeyrek boyunca koru."
+        }
+      ]
+    },
+    "rewrite-or-patch": {
+      "question": "Eski uygulamayı yeniden yazmalı mıyız, yamamaya devam mı?",
+      "seats": [
+        {
+          "idea": "Yamamaya devam et. Yeniden yazım aylarca yeni özelliği dondurur ve çoğu zaman eski hataları yeni kodda tekrarlar.",
+          "revision": "Yamamaya devam et, ama en kötü modülü ayır ve yalnız onu yeniden kur. Tam yeniden yazım aylarca yeni özelliği dondurur."
+        },
+        {
+          "idea": "Yeniden yaz. Her düzeltme olması gerekenin iki katı sürüyor ve yeni gelenler kodu hiç takip edemiyor.",
+          "revision": "Dilim dilim yeniden yaz. Her düzeltme olması gerekenin iki katı sürüyor; eski uygulamanın arkasında her seferinde bir ekranı değiştir."
+        },
+        {
+          "idea": "Önce ölç. İki yola aylarını harcamadan önce hataların ve yavaş düzeltmelerin kaçının eski koddan geldiğini say.",
+          "revision": "Önce iki hafta ölç. Hataların ve yavaş düzeltmelerin kaçının eski koddan geldiğini say, sonra daha ucuz yolu seç."
+        },
+        {
+          "idea": "Eski uygulamanın etrafına şimdi test ekle. Testler varken yeniden yazım da yama da çok daha az korkutucu olur.",
+          "revision": "Eski uygulamanın etrafına şimdi test ekle, en çok kullanılan ekranlardan başla. Sonra yeniden yazım da yama da çok daha az korkutucu."
+        }
+      ]
+    },
+    "car-free-street": {
+      "question": "Bir şehir ana caddesini hafta sonları arabalara kapatmalı mı?",
+      "seats": [
+        {
+          "idea": "Evet. Yayalar caddeyi doldurur, dükkânlar daha çok satar, hava temizlenir. Cumartesilerle başla ve yaya sayısını ölç.",
+          "revision": "Evet. Yayalar caddeyi doldurur, dükkânlar daha çok satar, hava temizlenir. Cumartesilerle başla; yaya sayısını ve dükkân satışlarını ölç."
+        },
+        {
+          "idea": "Hayır. Teslimat araçları ve taksiler caddeye hâlâ ihtiyaç duyuyor, yan yollar tıkanır. Caddeyi açık tut.",
+          "revision": "Gün boyu değil. Teslimat araçları ve taksiler caddeye hâlâ ihtiyaç duyuyor; öğleden akşam sekize kadar kapat, öncesinde araçları al."
+        },
+        {
+          "idea": "Birkaç saksı ve bankla üç aylık bir deneme yap. İnsanlar gerçek bir caddeyi bir plandan daha iyi değerlendirir.",
+          "revision": "Saksı, bank ve bir anketle üç aylık deneme yap. İnsanlar gerçek bir caddeyi bir plandan daha iyi değerlendirir."
+        },
+        {
+          "idea": "Önce dükkân sahiplerine sor. Çoğu karşıysa, sayılar ne derse desin, cadde işlemez; kimse sevmediği bir caddeyi korumaz.",
+          "revision": "Önce dükkân sahiplerine ve sakinlere sor. Çoğu karşıysa cadde işlemez; planlamadan önce dinle."
+        }
+      ]
+    }
+  }
+}

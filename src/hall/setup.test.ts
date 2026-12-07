@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { LOCALES } from "@/i18n";
 import { PROVIDER_LIST } from "@/providers-http";
 import { LIMITS } from "@/core/types";
 import { parseComposer } from "@/models/composer";
@@ -20,6 +21,7 @@ import {
   withReferee,
   withRounds,
   withSeat,
+  engineLang,
   type SetupDraft,
 } from "./setup.ts";
 
@@ -119,7 +121,7 @@ describe("validateSetup", () => {
     expect(check(draft)[0]).toEqual({ code: "seat_model_missing", seat: 1 });
   });
 
-  it("every issue has a message in both languages", () => {
+  it("every issue has a message in every language", () => {
     const issues = [
       ...check(createInitialSetup(), "", hasNone),
       { code: "seat_model_missing" as const, seat: 0 },
@@ -127,12 +129,27 @@ describe("validateSetup", () => {
       { code: "key_missing" as const, provider: "openai" as const, keyRef: "openai", modelIds: ["m-lib0"] },
     ];
     for (const issue of issues) {
-      for (const locale of ["en", "tr"] as const) {
+      for (const locale of LOCALES) {
         expect(describeIssue(locale, issue).length).toBeGreaterThan(3);
       }
     }
     expect(describeIssue("en", { code: "seat_empty", seat: 2 })).toContain("3");
     expect(describeIssue("en", issues.at(-1)!)).toContain("OpenAI");
+  });
+});
+
+describe("engineLang", () => {
+  it("keeps the engine's two languages: Turkish stays Turkish, every other interface language is English", () => {
+    expect(engineLang("tr")).toBe("tr");
+    for (const locale of LOCALES.filter((value) => value !== "tr")) expect(engineLang(locale), locale).toBe("en");
+  });
+
+  it("writes only en or tr into the saved config, whatever the interface language", () => {
+    const draft = { ...createInitialSetup(), seatModelIds: models.map((model) => model.id), agentCount: 4, referee: "none" as const };
+    for (const locale of LOCALES) {
+      const config = draftToConfig(draft, models, { lang: engineLang(locale), theme: "dark" });
+      expect(config.defaults.lang, locale).toBe(locale === "tr" ? "tr" : "en");
+    }
   });
 });
 

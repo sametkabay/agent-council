@@ -11,6 +11,8 @@ export interface ListboxOption {
   label: string;
   description?: string;
   disabled?: boolean;
+  /** Language of the label when it differs from the page's (a language picker lists each in its own). */
+  lang?: string;
 }
 
 /**
@@ -142,7 +144,7 @@ export function Listbox({
         }}
         onKeyDown={onKeyDown}
       >
-        <span className={cx("select__value", !selected && "select__value--placeholder")}>{selected?.label ?? placeholder ?? ""}</span>
+        <span lang={selected?.lang} className={cx("select__value", !selected && "select__value--placeholder")}>{selected?.label ?? placeholder ?? ""}</span>
         <ChevronDown className="select__chevron" size={18} strokeWidth={1.75} aria-hidden="true" />
       </button>
       <FloatingPanel anchorRef={anchorRef} open={open} matchWidth onDismiss={close} className="select__panel">
@@ -166,7 +168,7 @@ export function Listbox({
                 onClick={() => commit(index)}
               >
                 <span className="select__option-text">
-                  <span>{option.label}</span>
+                  <span lang={option.lang}>{option.label}</span>
                   {option.description ? <span className="select__option-desc">{option.description}</span> : null}
                 </span>
                 {index === selectedIndex ? <Check size={16} strokeWidth={1.75} aria-hidden="true" /> : null}

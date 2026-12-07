@@ -1,10 +1,17 @@
-import { Globe, Monitor, Moon, Sun } from "lucide-react";
+import { Monitor, Moon, Sun } from "lucide-react";
 import type { ReactNode } from "react";
-import type { MessageKey } from "@/i18n";
+import { isLocale, LANGUAGES, type MessageKey } from "@/i18n";
 import type { MotionPref, Prefs, Theme } from "@/prefs";
-import type { Locale } from "@/i18n";
+import { Listbox, type ListboxOption } from "@/ui/Listbox.tsx";
 import { Segmented } from "@/ui/Segmented.tsx";
 import { Switch } from "@/ui/Switch.tsx";
+
+/** Each language in its own name and script, so a reader who cannot read the current one can still find theirs. */
+const LANGUAGE_OPTIONS: readonly ListboxOption[] = LANGUAGES.map((language) => ({
+  value: language.code,
+  label: language.label,
+  lang: language.code,
+}));
 
 function Row({ title, help, children }: { title: string; help: string; children: ReactNode }) {
   return (
@@ -31,14 +38,14 @@ export function GeneralTab({
   return (
     <div className="settings-general">
       <Row title={t("genLanguage")} help={t("genLanguageHelp")}>
-        <Segmented<Locale>
+        <Listbox
+          id="settings-language"
           label={t("genLanguage")}
           value={prefs.locale}
-          onChange={(locale) => onChange({ locale })}
-          options={[
-            { value: "tr", label: t("langTr"), icon: <Globe size={16} strokeWidth={1.75} /> },
-            { value: "en", label: t("langEn"), icon: <Globe size={16} strokeWidth={1.75} /> },
-          ]}
+          onChange={(locale) => {
+            if (isLocale(locale)) onChange({ locale });
+          }}
+          options={LANGUAGE_OPTIONS}
         />
       </Row>
       <Row title={t("genTheme")} help={t("genThemeHelp")}>

@@ -3,7 +3,8 @@ import { parseConfig, parseLegacyConfig, type CouncilProfileConfig } from "@/cor
 import { memoryStorage } from "@/testing/memoryStorage";
 import { KeyVault } from "@/vault/keyVault";
 import { CONNECTION_CODES } from "@/providers-http";
-import { connectionMessage } from "./messages.ts";
+import { LOCALES } from "@/i18n";
+import { connectionMessage, connectionShort } from "./messages.ts";
 import { entriesFromLegacyConfig } from "./migrate.ts";
 import { connectionTargetFor, toProfile } from "./profile.ts";
 import {
@@ -106,10 +107,16 @@ describe("ModelEntry", () => {
 });
 
 describe("connectionMessage", () => {
-  it("has English and Turkish text for every code, and the §4.3.2 wording", () => {
+  it("has text for every code in every language, and the §4.3.2 wording", () => {
     for (const code of CONNECTION_CODES) {
       expect(connectionMessage(code, "en").length, code).toBeGreaterThan(5);
       expect(connectionMessage(code, "tr").length, code).toBeGreaterThan(5);
+    }
+    for (const locale of LOCALES) {
+      for (const code of CONNECTION_CODES) {
+        expect(connectionMessage(code, locale).length, `${locale} ${code}`).toBeGreaterThan(3);
+        expect(connectionShort(code, locale).length, `${locale} ${code} short`).toBeGreaterThan(1);
+      }
     }
     expect(connectionMessage("auth", "tr")).toBe("Anahtar geçersiz ya da bu modele izni yok.");
     expect(connectionMessage("timeout", "tr")).toBe("Yanıt gelmedi (20 sn).");

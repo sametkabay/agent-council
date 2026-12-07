@@ -4,6 +4,15 @@ All notable changes to Agent Council are recorded here. The format follows [Keep
 
 ## [Unreleased]
 
+### Added
+
+- Ten interface languages: English, Türkçe, Español, 简体中文, Português, Français, Deutsch, 日本語, 한국어 and Русский. Each loads only when you pick it.
+
+### Changed
+
+- The language is chosen from a dropdown in **Settings → General** (each language in its own name) instead of a two-button switch. It applies at once and is remembered on this device.
+- A first visit is always in English. The app no longer picks Turkish from the browser's language; a language you saved before keeps working.
+
 ## [0.1.0] - 2026-12-07
 
 First tagged release. It records what was on `main` and live on [GitHub Pages](https://sametkabay.github.io/agent-council/) when the version was set to `0.1.0`.

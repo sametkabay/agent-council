@@ -1,4 +1,4 @@
-import type { Locale } from "./i18n";
+import { DEFAULT_LOCALE, isLocale, type Locale } from "./i18n";
 import { applyThemeColorMeta } from "./pwa/themeColor";
 
 /** What the user picked. `system` follows the OS and is the default. */
@@ -33,10 +33,13 @@ export interface PrefsRoot {
 
 export const DARK_QUERY = "(prefers-color-scheme: dark)";
 
-/** Language, theme, motion, shortcuts and the inspector's last pick only. No keys, no questions. */
-export function loadPrefs(storage: PrefStorage | undefined, navigatorLanguage: string): Prefs {
+/**
+ * Language, theme, motion, shortcuts and the inspector's last pick only. No keys, no questions.
+ * The language is the saved one if it is a known code, else English: the browser's language is never read.
+ */
+export function loadPrefs(storage: PrefStorage | undefined): Prefs {
   const fallback: Prefs = {
-    locale: navigatorLanguage.toLowerCase().startsWith("tr") ? "tr" : "en",
+    locale: DEFAULT_LOCALE,
     theme: "system",
     motion: "system",
     shortcuts: true,
@@ -46,7 +49,7 @@ export function loadPrefs(storage: PrefStorage | undefined, navigatorLanguage: s
     // Older records hold only `locale` and `theme` ("light" | "dark"); they read as they are.
     const raw = JSON.parse(storage?.getItem(PREFS_KEY) ?? "null") as Partial<Record<keyof Prefs, unknown>> | null;
     return {
-      locale: raw?.locale === "tr" || raw?.locale === "en" ? raw.locale : fallback.locale,
+      locale: isLocale(raw?.locale) ? raw.locale : fallback.locale,
       theme: raw?.theme === "light" || raw?.theme === "dark" || raw?.theme === "system" ? raw.theme : fallback.theme,
       motion: raw?.motion === "reduce" || raw?.motion === "system" ? raw.motion : fallback.motion,
       shortcuts: typeof raw?.shortcuts === "boolean" ? raw.shortcuts : fallback.shortcuts,
