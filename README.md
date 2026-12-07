@@ -11,6 +11,9 @@
 <p align="center">
   <a href="https://github.com/sametkabay/agent-council/actions/workflows/ci.yml"><img src="https://github.com/sametkabay/agent-council/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
+  <a href="https://sametkabay.github.io/agent-council/"><img src="https://img.shields.io/badge/live%20demo-GitHub%20Pages-6250F0.svg" alt="Live demo on GitHub Pages"></a>
+  <a href="#features"><img src="https://img.shields.io/badge/PWA-installable-5A0FC8.svg" alt="PWA: installable, runs in the browser"></a>
+  <a href="#faq"><img src="https://img.shields.io/badge/BYOK-bring%20your%20own%20keys-2E7D32.svg" alt="BYOK: bring your own keys, no backend"></a>
 </p>
 
 <p align="center">
@@ -23,6 +26,8 @@
     <img src="docs/readme/hero.gif" alt="The council hall on the home screen: four seats write, read each other and revise in the built-in demo" width="900">
   </picture>
 </p>
+
+> **Sister project:** [Agent Arena](https://github.com/sametkabay/agent-arena), a browser-native 3D multi-agent playground ([live demo](https://sametkabay.github.io/agent-arena/)). Same approach: bring your own keys, no backend.
 
 ## Why it's interesting
 

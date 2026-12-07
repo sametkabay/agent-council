@@ -62,6 +62,8 @@ export default defineConfig(({ command }) => {
           clientsClaim: true,
           navigateFallback: "index.html",
           globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2,webmanifest}"],
+          // Link-preview image for crawlers only; the app never loads it.
+          globIgnores: ["social-preview.png"],
         },
         devOptions: {
           enabled: false,
