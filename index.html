@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Agent Council</title>
+    <title>Agent Council — LLM council in your browser, bring your own keys</title>
     <meta name="theme-color" content="#f6f7fb" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -15,8 +15,56 @@
     />
     <meta
       name="description"
-      content="Open-source browser council. Agents answer, score each other, and revise. No hosted backend."
+      content="Open-source LLM council that runs in your browser. Several models answer in parallel, score each other anonymously, and revise. Bring your own keys: no backend, no account, no analytics."
     />
+    <link rel="canonical" href="https://sametkabay.github.io/agent-council/" />
+    <meta name="robots" content="index, follow" />
+    <meta property="og:site_name" content="Agent Council" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://sametkabay.github.io/agent-council/" />
+    <meta property="og:title" content="Agent Council — LLM council in your browser" />
+    <meta
+      property="og:description"
+      content="Several models answer in parallel, score each other anonymously, and revise. Open source, installable as a PWA, bring your own keys. No backend."
+    />
+    <meta property="og:image" content="https://sametkabay.github.io/agent-council/social-preview.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+    <meta
+      property="og:image:alt"
+      content="Agent Council: several agents answer, score each other anonymously and revise in the council hall."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Agent Council — LLM council in your browser" />
+    <meta
+      name="twitter:description"
+      content="Several models answer in parallel, score each other anonymously, and revise. Open source, installable as a PWA, bring your own keys. No backend."
+    />
+    <meta name="twitter:image" content="https://sametkabay.github.io/agent-council/social-preview.png" />
+    <meta
+      name="twitter:image:alt"
+      content="Agent Council: several agents answer, score each other anonymously and revise in the council hall."
+    />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "Agent Council",
+        "url": "https://sametkabay.github.io/agent-council/",
+        "description": "Open-source LLM council that runs in the browser. Several models answer in parallel, score each other anonymously, and revise. Bring your own keys; no backend.",
+        "applicationCategory": "DeveloperApplication",
+        "operatingSystem": "Any",
+        "browserRequirements": "Requires a modern browser with JavaScript",
+        "isAccessibleForFree": true,
+        "license": "https://opensource.org/licenses/MIT",
+        "codeRepository": "https://github.com/sametkabay/agent-council",
+        "image": "https://sametkabay.github.io/agent-council/social-preview.png",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "author": { "@type": "Person", "name": "Samet Kabay", "url": "https://github.com/sametkabay" }
+      }
+    </script>
     <script>
       // Theme, motion and language before the first paint, so nothing flashes. Same storage key and
       // same rule as src/prefs.ts (`resolveTheme`, `applyPrefs`); src/build/firstPaint.test.ts keeps them in step.
